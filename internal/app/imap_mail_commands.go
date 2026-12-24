@@ -687,8 +687,8 @@ func (a App) cmdMessageIMAP(action string, args []string, g globalOptions, cfg c
 		if err != nil {
 			return nil, false, err
 		}
-		payload := map[string]any{"draftId": opts.draftID, "confirm": opts.confirm, "force": opts.force, "to": d.To, "subject": d.Subject, "body": d.Body, "headers": draftThreadHeaders(d)}
-		if found, cached, err := idempotencyLookup(st, opts.idempotencyKey, "message.send", payload); err != nil {
+		request := bridgeSendRequest{operation: "message.send", draftID: opts.draftID, confirm: opts.confirm, force: opts.force, draft: &d}
+		if found, cached, err := request.lookup(st, opts.idempotencyKey); err != nil {
 			return nil, false, err
 		} else if found {
 			return cached, false, nil
@@ -703,7 +703,8 @@ func (a App) cmdMessageIMAP(action string, args []string, g globalOptions, cfg c
 			return sendPlanResponse{Action: "send", DraftID: imapMessageIDForMailbox(mailbox, uid), WouldSend: true, DryRun: true, SendPath: "smtp", Source: "imap"}, true, nil
 		}
 		pass := strings.TrimSpace(password)
-		if err := reserveSend(st, opts.idempotencyKey, "message.send", payload, imapMessageIDForMailbox(mailbox, uid), a.checkpoint); err != nil {
+		payload := request.payload()
+		if err := reserveSend(st, opts.idempotencyKey, request.operation, payload, imapMessageIDForMailbox(mailbox, uid), a.checkpoint); err != nil {
 			return nil, false, err
 		}
 		err = bridge.Send(bridgeSMTPConfig(cfg, username, pass, c.TLSPolicy()), bridge.SendInput{From: username, To: d.To, Subject: d.Subject, Body: d.Body, ExtraHeaders: draftThreadHeaders(d)})
@@ -717,7 +718,7 @@ func (a App) cmdMessageIMAP(action string, args []string, g globalOptions, cfg c
 			Source   string `json:"source"`
 			SentAt   string `json:"sentAt"`
 		}{Sent: true, DraftID: imapMessageIDForMailbox(mailbox, uid), SendPath: "smtp", Source: "imap", SentAt: time.Now().UTC().Format(time.RFC3339)}
-		if err := completeSend(st, opts.idempotencyKey, "message.send", payload, resp, resp.DraftID, a.checkpoint); err != nil {
+		if err := completeSend(st, opts.idempotencyKey, request.operation, payload, resp, resp.DraftID, a.checkpoint); err != nil {
 			failure := sendCheckpointError(err, "SMTP accepted "+resp.DraftID+" but its receipt could not be saved")
 			return resp, false, failure
 		}
@@ -817,8 +818,8 @@ func (a App) cmdMessageIMAP(action string, args []string, g globalOptions, cfg c
 				results = append(results, batchItemResponse{Index: i, DraftID: it.DraftID, ErrorCode: errorCodeFromErr(err, "validation_error"), Error: err.Error()})
 				continue
 			}
-			payload := map[string]any{"draftId": it.DraftID, "confirm": it.ConfirmSend, "to": d.To, "subject": d.Subject, "body": d.Body, "headers": draftThreadHeaders(d)}
-			if found, cached, err := idempotencyLookup(st, it.IdempotencyKey, "imap.message.send-item", payload); err != nil {
+			request := bridgeSendRequest{operation: "imap.message.send-item", draftID: it.DraftID, confirm: it.ConfirmSend, draft: &d}
+			if found, cached, err := request.lookup(st, it.IdempotencyKey); err != nil {
 				if errorCodeFromErr(err, "") == "imap_send_uncertain" {
 					return batchResult(), false, err
 				}
@@ -850,7 +851,8 @@ func (a App) cmdMessageIMAP(action string, args []string, g globalOptions, cfg c
 				success++
 				continue
 			}
-			if err := reserveSend(st, it.IdempotencyKey, "imap.message.send-item", payload, imapMessageIDForMailbox(mailbox, uid), a.checkpoint); err != nil {
+			payload := request.payload()
+			if err := reserveSend(st, it.IdempotencyKey, request.operation, payload, imapMessageIDForMailbox(mailbox, uid), a.checkpoint); err != nil {
 				failure := cliError{exit: 1, code: "state_save_failed", msg: err.Error()}
 				_ = errors.As(err, &failure)
 				failure.msg = fmt.Sprintf("batch item %d (%s) was not dispatched: %s", i, imapMessageIDForMailbox(mailbox, uid), failure.msg)
@@ -871,7 +873,7 @@ func (a App) cmdMessageIMAP(action string, args []string, g globalOptions, cfg c
 			result := batchItemResponse{Index: i, OK: true, DraftID: imapMessageIDForMailbox(mailbox, uid), SendPath: "smtp", SentAt: time.Now().UTC().Format(time.RFC3339)}
 			results = append(results, result)
 			success++
-			if err := completeSend(st, it.IdempotencyKey, "imap.message.send-item", payload, result, result.DraftID, a.checkpoint); err != nil {
+			if err := completeSend(st, it.IdempotencyKey, request.operation, payload, result, result.DraftID, a.checkpoint); err != nil {
 				failure := pendingSendError(fmt.Sprintf("SMTP accepted batch item %d (%s) but its receipt could not be saved: %v", i, result.DraftID, err))
 				if errors.Is(err, store.ErrCheckpointUncertain) {
 					failure.msg = fmt.Sprintf("Receipt for accepted batch item %d (%s) was published, but its durability could not be confirmed", i, result.DraftID)
@@ -1029,6 +1031,39 @@ func draftFetchError(err error) cliError {
 		return cliError{exit: 5, code: "not_found", msg: "draft not found"}
 	}
 	return cliError{exit: 4, code: "imap_draft_fetch_failed", msg: err.Error()}
+}
+
+type bridgeSendRequest struct {
+	operation string
+	draftID   string
+	confirm   string
+	force     bool
+	draft     *bridge.DraftMessage
+}
+
+func (r bridgeSendRequest) lookup(st *model.State, key string) (bool, any, error) {
+	if key == "" {
+		return false, nil, nil
+	}
+	rec, ok := st.Idempotency[key]
+	if !ok {
+		return false, nil, nil
+	}
+	return replayReceipt(st, key, r.operation, rec, r.payload())
+}
+
+func (r bridgeSendRequest) payload() map[string]any {
+	d := r.draft
+	payload := map[string]any{
+		"draftId": r.draftID, "confirm": r.confirm,
+		"to": d.To, "subject": d.Subject, "body": d.Body,
+		"headers": draftThreadHeaders(*d),
+	}
+	// Single-send receipts include force even when false. Item receipts omit it.
+	if r.operation == "message.send" {
+		payload["force"] = r.force
+	}
+	return payload
 }
 
 func draftThreadHeaders(d bridge.DraftMessage) map[string]string {

@@ -103,6 +103,11 @@ command compares the manifest and returns the recorded exit status without
 fetching the drafts again. Use item keys alone when each retry should check the
 current content of its draft.
 
+For a new single-send or item key, lookup skips building and hashing the
+receipt payload. The CLI still fetches the draft, applies confirmation
+policy, and saves the pending intent before SMTP dispatch. A dry run
+never reserves a key.
+
 Completed single-send and item-send keys retain the exact source mailbox. A
 retry verifies the full request and message content against that source, even
 if another folder has since acquired the Drafts role, and returns the saved
