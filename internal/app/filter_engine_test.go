@@ -109,7 +109,7 @@ func FuzzFilterMatch(f *testing.F) {
 	}
 	f.Fuzz(func(t *testing.T, subject, body, query string) {
 		want := strings.Contains(strings.ToLower(subject+" "+body), strings.ToLower(query))
-		if got := compileFilter(query).matches(subject, body); got != want {
+		if got := compilePattern(query).matches(subject, body); got != want {
 			t.Fatalf("match = %t, want %t", got, want)
 		}
 	})

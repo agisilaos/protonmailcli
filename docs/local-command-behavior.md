@@ -18,6 +18,13 @@ With `PMAIL_USE_LOCAL_STATE=1`, both single and bulk sends simulate delivery in
 the local state file without credentials or an SMTP connection. Confirmation
 and force policy still apply. Successful sends report `sendPath: local_state`.
 
+With `PMAIL_USE_LOCAL_STATE=1`, `search messages` and `search drafts` match
+`--query` against the subject, body and To addresses in that order. The
+search applies Unicode lowercase to both sides and preserves whitespace.
+Fields and successive addresses are separated by a single space, including
+the space after the body when the To list is empty. A query may span those
+boundaries. An empty query returns every record.
+
 `filter test` and `filter apply` search local messages. A filter matches a
 substring of the subject and body joined by one space, with Unicode lowercase
 applied to both the search text and the message. A phrase can span that

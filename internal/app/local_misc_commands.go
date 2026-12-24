@@ -3,7 +3,6 @@ package app
 import (
 	"fmt"
 	"sort"
-	"strings"
 	"time"
 
 	"protonmailcli/internal/model"
@@ -40,11 +39,11 @@ func cmdSearch(action string, args []string, g globalOptions, st *model.State) (
 	} else if handled {
 		return helpData, false, nil
 	}
-	q := strings.ToLower(opts.query)
+	pattern := compilePattern(opts.query)
 	if action == "drafts" {
 		out := []model.Draft{}
 		for _, d := range st.Drafts {
-			if q == "" || strings.Contains(strings.ToLower(d.Subject+" "+d.Body+" "+strings.Join(d.To, " ")), q) {
+			if pattern.matchesSearch(d.Subject, d.Body, d.To) {
 				out = append(out, d)
 			}
 		}
@@ -52,7 +51,7 @@ func cmdSearch(action string, args []string, g globalOptions, st *model.State) (
 	}
 	out := []model.Message{}
 	for _, m := range st.Messages {
-		if q == "" || strings.Contains(strings.ToLower(m.Subject+" "+m.Body+" "+strings.Join(m.To, " ")), q) {
+		if pattern.matchesSearch(m.Subject, m.Body, m.To) {
 			out = append(out, m)
 		}
 	}
