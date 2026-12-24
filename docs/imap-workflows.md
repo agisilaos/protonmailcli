@@ -90,6 +90,10 @@ newlines. Update changes only supplied fields; explicit `--subject ''` and
 EXAMINE. Message reads use BODY.PEEK so inspection preserves both unread flags
 and other clients’ ability to observe recent mail. Follow-up creation and replay
 fetch the source UID directly from its mailbox.
+A follow-up uses the source Message-ID as `In-Reply-To`. It keeps the first
+occurrence of each normalized ID in `References`, preserving order and case,
+and appends the source ID only if absent. Without a subject override, it
+keeps an existing `Re:` prefix in any capitalization or adds one if missing.
 Updates and sends preserve `In-Reply-To` and
 `References` from the draft.
 

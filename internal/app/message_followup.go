@@ -9,11 +9,11 @@ import (
 )
 
 func followUpSubject(override, original string) string {
-	if strings.TrimSpace(override) != "" {
-		return strings.TrimSpace(override)
+	if trimmed := strings.TrimSpace(override); trimmed != "" {
+		return trimmed
 	}
 	subject := strings.TrimSpace(original)
-	if strings.HasPrefix(strings.ToLower(subject), "re:") {
+	if len(subject) >= 3 && strings.EqualFold(subject[:3], "Re:") {
 		return subject
 	}
 	if subject == "" {
@@ -33,7 +33,10 @@ func localFollowUpRecipients(msg model.Message, self string) []string {
 }
 
 func normalizeMessageID(v string) string {
-	id := strings.TrimSpace(v)
+	return bracketMessageID(strings.TrimSpace(v))
+}
+
+func bracketMessageID(id string) string {
 	if id == "" {
 		return ""
 	}
@@ -43,28 +46,47 @@ func normalizeMessageID(v string) string {
 	return "<" + strings.Trim(id, "<>") + ">"
 }
 
-func parseReferenceIDs(v string) []string {
-	parts := strings.Fields(strings.TrimSpace(v))
-	out := make([]string, 0, len(parts))
-	for _, p := range parts {
-		id := normalizeMessageID(p)
-		if id != "" && !slices.Contains(out, id) {
-			out = append(out, id)
-		}
-	}
-	return out
-}
-
 func threadHeaders(messageID, references string) (string, []string) {
-	id := normalizeMessageID(messageID)
-	if id == "" {
+	parent := normalizeMessageID(messageID)
+	if parent == "" {
 		return "", nil
 	}
-	refs := parseReferenceIDs(references)
-	if !slices.Contains(refs, id) {
-		refs = append(refs, id)
+
+	const linearLimit = 24
+	// Estimate capacity from opening brackets, allowing at least three
+	// bytes per bracketed ID. Bare IDs can grow the slice as needed.
+	hint := min(strings.Count(references, "<"), len(references)/3)
+	refs := make([]string, 0, hint+1)
+	var seen map[string]struct{}
+	scanned := 0
+	for field := range strings.FieldsSeq(references) {
+		id := bracketMessageID(field)
+		if seen == nil {
+			scanned++
+			if scanned <= linearLimit {
+				if !slices.Contains(refs, id) {
+					refs = append(refs, id)
+				}
+				continue
+			}
+			// A repeated prefix needs only a small index, even on a long thread.
+			if len(refs) < linearLimit {
+				hint = len(refs)
+			}
+			seen = make(map[string]struct{}, hint)
+			for _, prev := range refs {
+				seen[prev] = struct{}{}
+			}
+		}
+		if _, ok := seen[id]; !ok {
+			seen[id] = struct{}{}
+			refs = append(refs, id)
+		}
 	}
-	return id, refs
+	if !slices.Contains(refs, parent) {
+		refs = append(refs, parent)
+	}
+	return parent, refs
 }
 
 func imapFollowUpRecipients(originalFrom string, originalTo []string, self string) []string {
