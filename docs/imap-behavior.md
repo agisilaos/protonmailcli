@@ -28,8 +28,15 @@ original criteria unchanged in `UID SEARCH`.
 
 The CLI checks all search fields for ASCII control characters before trimming
 whitespace. It omits blank fields, escapes each backslash and double quote
-once in quoted values, and uses `ALL` when no criteria remain. Keyword,
-UID and date validation follow the control-character check in that order.
+once in quoted values, and uses `ALL` when no criteria remain.
+
+After checking for control characters, the CLI validates the keyword,
+parses `--since-id` as a positive integer that fits the platform's `int`,
+then checks `--after` and `--before`. The Bridge client enforces the
+32-bit UID limit when it validates the assembled criteria. On 64-bit
+systems, `--since-id 4294967296 --after bad` therefore reports the invalid
+date first. With a valid date, the Bridge client rejects that UID before
+sending `EXAMINE` or `UID SEARCH`.
 
 Message reads, listings, and searches fetch `BODY.PEEK[]`, preserving unread
 state. A successful fetch with no response for the requested UID is classified as
