@@ -59,12 +59,13 @@ func TestOfflineHelpRespectsValuesAndModeFlags(t *testing.T) {
 	for _, local := range []string{"", "1"} {
 		t.Setenv("PMAIL_USE_LOCAL_STATE", local)
 		for _, args := range [][]string{{"draft", "create", "--subject", "--help"}, {"draft", "create", "--subject=--help"}, {"draft", "create", "--", "--help"}, {"draft", "create", "value", "--help"}, {"draft", "create", "--unknown", "--help"}} {
-			_, handled, err := offlineHelp(args, globalOptions{})
+			leaf := leafCommand{args: args}
+			_, handled, err := leaf.offlineHelp(globalOptions{})
 			if handled || err != nil {
 				t.Fatalf("%v unexpectedly handled help: %v", args, err)
 			}
 		}
-		fs := offlineHelpFlags("draft create", local == "1")
+		fs := leafFlags("draft create", local == "1")
 		if (fs.Lookup("tag") != nil) != (local == "1") || (fs.Lookup("idempotency-key") != nil) != (local != "1") {
 			t.Fatalf("mode flag drift: %s", local)
 		}
@@ -75,9 +76,41 @@ func TestOfflineHelpSpellings(t *testing.T) {
 	for _, arg := range []string{"-h", "--h", "-help", "--help", "-h=", "--help=true", "-help=false", "--h=0"} {
 		for _, path := range []string{"setup", "draft create", "bridge account use"} {
 			args := append(strings.Fields(path), arg)
-			_, handled, err := offlineHelp(args, globalOptions{mode: "json"})
+			leaf := leafCommand{args: args}
+			_, handled, err := leaf.offlineHelp(globalOptions{mode: "json"})
 			if !handled || err != nil {
 				t.Fatalf("%q handled=%v err=%v", args, handled, err)
+			}
+		}
+	}
+}
+
+func TestHelpAndValidationPrecedence(t *testing.T) {
+	for _, mode := range []string{"0", "1"} {
+		t.Setenv("PMAIL_USE_LOCAL_STATE", mode)
+		for _, tc := range []struct {
+			cmd  string
+			help bool
+			want error
+		}{
+			{"draft create --subject --help", false, nil},
+			{"draft create --subject --help -h", true, nil},
+			{"draft create --subject --help --json", false, cliError{exit: 2, code: "usage_error", msg: "global flag --json must appear before the resource", hint: "Example: protonmailcli --json draft list"}},
+			{"draft list -- --help", false, cliError{exit: 2, code: "usage_error", msg: "unexpected arguments: --help"}},
+			{"bridge account list --bad -h", false, cliError{exit: 2, code: "usage_error", msg: "flag provided but not defined: -bad"}},
+			{"bridge account list -h --bad", true, nil},
+			{"completion bash --help", false, cliError{exit: 2, code: "usage_error", msg: "completion accepts one shell name"}},
+			{"completion --help bash", true, nil},
+			{"unknown leaf --help", false, nil},
+		} {
+			args := strings.Fields(tc.cmd)
+			leaf := leafCommand{args: args}
+			_, handled, err := leaf.offlineHelp(globalOptions{mode: "json"})
+			if !handled && err == nil {
+				err = leaf.validateArguments()
+			}
+			if handled != tc.help || err != tc.want {
+				t.Errorf("mode=%s %q: handled=%v error=%#v, want %v %#v", mode, tc.cmd, handled, err, tc.help, tc.want)
 			}
 		}
 	}
@@ -93,9 +126,10 @@ func FuzzOfflineHelp(f *testing.F) {
 		}
 		args := strings.Split(s, " ")
 		for _, path := range []string{"draft create", "search messages", "setup", "bridge account use"} {
-			fs := offlineHelpFlags(path, useLocalStateMode())
+			fs := leafFlags(path, useLocalStateMode())
 			want := errors.Is(fs.Parse(args), flag.ErrHelp)
-			_, got, err := offlineHelp(append(strings.Fields(path), args...), globalOptions{mode: "json"})
+			leaf := leafCommand{args: append(strings.Fields(path), args...)}
+			_, got, err := leaf.offlineHelp(globalOptions{mode: "json"})
 			if err != nil || got != want {
 				t.Fatalf("%s %q handled=%v err=%v want %v", path, args, got, err, want)
 			}
@@ -119,6 +153,7 @@ func BenchmarkOfflineHelp(b *testing.B) {
 		{"help", "search messages --help", "check"},
 		{"value", "draft create --subject --help", "check"},
 		{"validate", search, "validate"},
+		{"validateHelpValue", "draft create --subject --help", "validate"},
 		{"validateDraft", "draft create --to a@example.org --body hello", "validate"},
 		{"localRun", search, "run"},
 		{"localUnfiltered", "search messages", "run"},
@@ -142,12 +177,13 @@ func BenchmarkOfflineHelp(b *testing.B) {
 					}
 					continue
 				}
-				_, handled, err := offlineHelp(args, g)
+				leaf := leafCommand{args: args}
+				_, handled, err := leaf.offlineHelp(g)
 				if err != nil || handled != (tc.name == "help") {
 					b.Fatalf("handled=%v err=%v", handled, err)
 				}
 				if tc.stage == "validate" && !handled {
-					if err := validateLeafArguments(args); err != nil {
+					if err := leaf.validateArguments(); err != nil {
 						b.Fatal(err)
 					}
 				}

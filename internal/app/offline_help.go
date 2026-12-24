@@ -3,140 +3,33 @@ package app
 import (
 	"errors"
 	"flag"
-	"io"
 	"strings"
 )
 
-func offlineHelp(rest []string, g globalOptions) (any, bool, error) {
+func (cmd *leafCommand) offlineHelp(g globalOptions) (any, bool, error) {
+	rest := cmd.args
 	// A possible help flag may be a value or follow "--". Only the
 	// command's flag parser can decide whether it actually requests help.
 	for i := 1; i < len(rest); i++ {
 		arg := rest[i]
-		if !strings.HasPrefix(arg, "-h") && !strings.HasPrefix(arg, "--h") {
+		if len(arg) < 2 || arg[0] != '-' {
 			continue
 		}
-		name, _, _ := strings.Cut(arg, "=")
+		name := strings.TrimPrefix(arg[1:], "-")
+		if !strings.HasPrefix(name, "h") {
+			continue
+		}
+		name, _, _ = strings.Cut(name, "=")
 		switch name {
-		case "-h", "--h", "-help", "--help":
-			return parseOfflineHelp(rest, g)
-		}
-	}
-	return nil, false, nil
-}
-
-func parseOfflineHelp(rest []string, g globalOptions) (any, bool, error) {
-	for n := min(3, len(rest)); n > 0; n-- {
-		path := strings.Join(rest[:n], " ")
-		fs := offlineHelpFlags(path, useLocalStateMode())
-		if fs == nil {
-			continue
-		}
-		if err := fs.Parse(rest[n:]); !errors.Is(err, flag.ErrHelp) {
+		case "h", "help":
+			cmd.parse()
+			if errors.Is(cmd.parseErr, flag.ErrHelp) {
+				return renderFlagHelp(cmd.flags, g, cmd.path, runtimeStdout)
+			}
 			return nil, false, nil
 		}
-		return renderFlagHelp(fs, g, path, runtimeStdout)
 	}
 	return nil, false, nil
-}
-
-func offlineHelpFlags(path string, local bool) *flag.FlagSet {
-	switch path {
-	case "setup":
-		fs, _ := newSetupFlags()
-		return fs
-	case "message follow-up":
-		fs, _ := newIMAPMessageFollowUpFlags()
-		return fs
-	case "message send-many":
-		if local {
-			fs, _ := newLocalMessageSendManyFlags()
-			return fs
-		}
-		fs, _ := newIMAPMessageSendManyFlags()
-		return fs
-	case "message send":
-		if local {
-			fs, _ := newLocalMessageSendFlags()
-			return fs
-		}
-		fs, _ := newIMAPMessageSendFlags()
-		return fs
-	case "message get":
-		fs, _ := newIMAPMessageGetFlags()
-		return fs
-	case "draft delete":
-		fs, _ := newIMAPDraftDeleteFlags()
-		return fs
-	case "draft update":
-		fs, _ := newIMAPDraftUpdateFlags()
-		return fs
-	case "draft create-many":
-		if local {
-			fs, _ := newLocalDraftCreateManyFlags()
-			return fs
-		}
-		fs, _ := newIMAPDraftCreateManyFlags()
-		return fs
-	case "draft create":
-		if local {
-			fs, _ := newLocalDraftCreateFlags()
-			return fs
-		}
-		fs, _ := newIMAPDraftCreateFlags()
-		return fs
-	case "draft get":
-		fs, _ := newIMAPDraftGetFlags()
-		return fs
-	case "draft list":
-		if local {
-			return emptyHelpFlags(path)
-		}
-		fs, _ := newIMAPDraftListFlags()
-		return fs
-	case "tag add", "tag remove":
-		fs, _ := newIMAPTagAddRemoveFlags()
-		return fs
-	case "tag create":
-		fs, _ := newIMAPTagCreateFlags()
-		return fs
-	case "tag list":
-		fs := emptyHelpFlags("tag list")
-		return fs
-	case "search messages", "search drafts":
-		if local {
-			fs, _ := newLocalSearchFlags()
-			return fs
-		}
-		fs, _ := newIMAPSearchFlags()
-		return fs
-	case "mailbox resolve":
-		fs, _ := newMailboxResolveFlags()
-		return fs
-	case "filter test", "filter apply":
-		fs, _ := newLocalFilterTestApplyFlags()
-		return fs
-	case "filter delete":
-		fs, _ := newLocalFilterDeleteFlags()
-		return fs
-	case "filter create":
-		fs, _ := newLocalFilterCreateFlags()
-		return fs
-	case "bridge account use":
-		fs, _ := newBridgeAccountUseFlags()
-		return fs
-	case "auth login":
-		fs, _ := newAuthLoginFlags()
-		return fs
-	case "mailbox list", "filter list", "auth status", "auth logout", "bridge account list", "doctor", "completion":
-		return emptyHelpFlags(path)
-	default:
-		return nil
-	}
-}
-func emptyHelpFlags(name string) *flag.FlagSet {
-	fs := flag.NewFlagSet(name, flag.ContinueOnError)
-	fs.SetOutput(io.Discard)
-	return fs
 }
 
 func commandHelpNotes(name string) string {

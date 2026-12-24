@@ -9,7 +9,7 @@ func TestLeafArgumentBoundaries(t *testing.T) {
 	for _, mode := range []string{"0", "1"} {
 		t.Setenv("PMAIL_USE_LOCAL_STATE", mode)
 		for _, resource := range strings.Fields("auth draft filter mailbox message search tag") {
-			if offlineHelpFlags(resource, mode == "1") != nil {
+			if leafFlags(resource, mode == "1") != nil {
 				t.Fatalf("%s now accepts flags directly, revisit two-token validation", resource)
 			}
 		}
@@ -31,7 +31,8 @@ func TestLeafArgumentBoundaries(t *testing.T) {
 			{[]string{"search", "messages", "--bad"}, cliError{exit: 2, code: "usage_error", msg: "flag provided but not defined: -bad"}},
 			{[]string{"bridge", "account", "list", "--json"}, cliError{exit: 2, code: "usage_error", msg: "global flag --json must appear before the resource", hint: "Example: protonmailcli --json draft list"}},
 		} {
-			if got := validateLeafArguments(tc.args); got != tc.want {
+			leaf := leafCommand{args: tc.args}
+			if got := leaf.validateArguments(); got != tc.want {
 				t.Errorf("mode=%s args=%q got %#v, want %#v", mode, tc.args, got, tc.want)
 			}
 		}
@@ -46,7 +47,8 @@ func BenchmarkLeafArguments(b *testing.B) {
 			b.ReportAllocs()
 			var err error
 			for b.Loop() {
-				err = validateLeafArguments(args)
+				leaf := leafCommand{args: args}
+				err = leaf.validateArguments()
 			}
 			if (err != nil) != (cmd == "draft list extra") {
 				b.Fatalf("unexpected validation result for %q: %v", cmd, err)

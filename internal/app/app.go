@@ -119,7 +119,8 @@ func (a App) runCommand(args []string) int {
 		return 0
 	}
 
-	if data, handled, err := offlineHelp(rest, g); handled {
+	leaf := leafCommand{args: rest}
+	if data, handled, err := leaf.offlineHelp(g); handled {
 		if err != nil {
 			fmt.Fprintf(a.Stderr, "output: %v\n", err)
 			return 1
@@ -130,7 +131,7 @@ func (a App) runCommand(args []string) int {
 		}
 		return 0
 	}
-	if err := validateLeafArguments(rest); err != nil {
+	if err := leaf.validateArguments(); err != nil {
 		return a.exitWithError(err, fallbackMode(g.mode), g.profile, requestID, start)
 	}
 

@@ -35,6 +35,9 @@ access. For example, `draft create --help` shows usage. In
 `draft create --subject --help`, the parser consumes `--help` as the subject
 value. A `--` terminator also ends flag parsing. Commands without a possible
 help flag skip the preliminary help parse and still validate their arguments.
+Help and validation use the longest matching command path and the flags for
+the active mode. When a possible help flag is a value, validation reuses
+the parse result, including any errors that follow the value.
 
 For commands such as `search messages` with no trailing arguments, the CLI
 skips an empty flag parse. Command handlers still check required options.
