@@ -41,6 +41,27 @@ func (d draftCreatePayload) lookup(st *model.State, key, op string) (bool, any, 
 	return replayReceipt(st, key, op, rec, d)
 }
 
+const localSendOperation = "local.message.send-item"
+
+// Match the original map's sorted JSON keys, including empty values.
+type localSendPayload struct {
+	Body    string   `json:"body"`
+	DraftID string   `json:"draftId"`
+	Subject string   `json:"subject"`
+	To      []string `json:"to"`
+}
+
+func (p localSendPayload) lookup(st *model.State, key string) (bool, any, error) {
+	if key == "" {
+		return false, nil, nil
+	}
+	rec, ok := st.Idempotency[key]
+	if !ok {
+		return false, nil, nil
+	}
+	return replayReceipt(st, key, localSendOperation, rec, p)
+}
+
 func idempotencyLookup(st *model.State, key, op string, payload any) (bool, any, error) {
 	if key == "" {
 		return false, nil, nil
@@ -144,6 +165,10 @@ func payloadHash(v any) (string, error) {
 	case draftCreatePayload:
 		if !utf8.ValidString(payload.Body) {
 			v = map[string]any{"to": payload.To, "subject": payload.Subject, "body": rawBodyFingerprint(payload.Body)}
+		}
+	case localSendPayload:
+		if !utf8.ValidString(payload.Body) {
+			v = map[string]any{"draftId": payload.DraftID, "to": payload.To, "subject": payload.Subject, "body": rawBodyFingerprint(payload.Body)}
 		}
 	case map[string]any:
 		if body, ok := payload["body"].(string); ok && !utf8.ValidString(body) {

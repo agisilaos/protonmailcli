@@ -262,8 +262,8 @@ func cmdMessage(action string, args []string, g globalOptions, cfg config.Config
 				results = append(results, batchItemResponse{Index: i, OK: false, ErrorCode: code, Error: code, DraftID: it.DraftID})
 				continue
 			}
-			payload := map[string]any{"draftId": d.ID, "to": d.To, "subject": d.Subject, "body": d.Body}
-			if found, cached, err := idempotencyLookup(st, it.IdempotencyKey, "local.message.send-item", payload); err != nil {
+			payload := localSendPayload{DraftID: d.ID, To: d.To, Subject: d.Subject, Body: d.Body}
+			if found, cached, err := payload.lookup(st, it.IdempotencyKey); err != nil {
 				results = append(results, batchItemResponse{Index: i, DraftID: it.DraftID, ErrorCode: errorCodeFromErr(err, "idempotency_conflict"), Error: err.Error()})
 				continue
 			} else if found {
@@ -294,7 +294,7 @@ func cmdMessage(action string, args []string, g globalOptions, cfg config.Config
 			st.Drafts[d.ID] = d
 			changed = true
 			result := batchItemResponse{Index: i, OK: true, DraftID: it.DraftID, SendPath: "local_state", SentAt: now.Format(time.RFC3339)}
-			if err := idempotencyStore(st, it.IdempotencyKey, "local.message.send-item", payload, result); err != nil {
+			if err := idempotencyStore(st, it.IdempotencyKey, localSendOperation, payload, result); err != nil {
 				return nil, false, err
 			}
 			results = append(results, result)

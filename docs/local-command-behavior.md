@@ -35,6 +35,12 @@ space. Matching stops at the first occurrence in each message.
 apply counts the same matches but reports zero changes if every matching
 message already has that tag.
 
+Local `message send-many` checks each row’s confirmation before looking up
+its receipt, including on retries. A new item key skips hashing during
+lookup. Saving or verifying a receipt still covers the draft ID, ordered
+recipients, subject, and body. A later row with the same key can replay a
+result saved earlier in the same batch.
+
 Local batch manifests honor item `idempotency_key` values. Repeating a key with
 the same recipient/content payload (and draft ID for sends) replays its receipt.
 A changed payload conflicts. Keep the same state file between invocations;
