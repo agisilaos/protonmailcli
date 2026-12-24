@@ -952,15 +952,17 @@ func (a App) cmdMessageIMAP(action string, args []string, g globalOptions, cfg c
 		if err := bridge.ValidateMessageHeaders(username, recipients, followSubject, map[string]string{"In-Reply-To": inReplyTo, "References": strings.Join(refs, " ")}); err != nil {
 			return nil, false, cliError{exit: 2, code: "validation_error", msg: err.Error()}
 		}
-		payload := map[string]any{
-			"messageId":  imapMessagePayloadID(mailbox, uid),
-			"to":         recipients,
-			"subject":    followSubject,
-			"body":       bodyText,
-			"inReplyTo":  inReplyTo,
-			"references": refs,
+		buildPayload := func() map[string]any {
+			return map[string]any{
+				"messageId":  imapMessagePayloadID(mailbox, uid),
+				"to":         recipients,
+				"subject":    followSubject,
+				"body":       bodyText,
+				"inReplyTo":  inReplyTo,
+				"references": refs,
+			}
 		}
-		if found, cached, err := followUpIdempotencyLookup(st, opts.idempotencyKey, mailbox, uid, payload); err != nil {
+		if found, cached, err := followUpIdempotencyLookup(st, opts.idempotencyKey, mailbox, uid, buildPayload); err != nil {
 			return nil, false, err
 		} else if found {
 			return cached, false, nil
@@ -984,6 +986,7 @@ func (a App) cmdMessageIMAP(action string, args []string, g globalOptions, cfg c
 				References:      refs,
 			}, true, nil
 		}
+		payload := buildPayload()
 		extraHeaders := map[string]string{
 			"In-Reply-To": inReplyTo,
 			"References":  strings.Join(refs, " "),

@@ -122,6 +122,11 @@ Saved source IDs and older raw item receipt IDs accept surrounding whitespace
 consistently with command ID parsing. Mailbox-name whitespace inside an ID and
 the original request payload used for conflict detection remain unchanged.
 
+For a new follow-up key, the CLI still fetches the source and validates
+the reply and its thread headers. It builds the receipt payload when
+reserving the draft. A retry verifies the source ID, ordered recipients,
+subject, body, `In-Reply-To`, and `References` before replay.
+
 Follow-up keys created before mailbox whitespace was preserved can replay their
 legacy payload hash when the full request still matches and mailbox listing
 identifies one exact source under the old normalization. It trimmed surrounding

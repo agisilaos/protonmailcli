@@ -334,16 +334,22 @@ func cmdMessage(action string, args []string, g globalOptions, cfg config.Config
 			return nil, false, cliError{exit: 2, code: "validation_error", msg: err.Error()}
 		}
 		followUpSubject := followUpSubject(opts.subject, orig.Subject)
-		payload := map[string]any{
-			"messageId": opts.msgID,
-			"to":        recipients,
-			"subject":   followUpSubject,
-			"body":      bodyText,
+		buildPayload := func() map[string]any {
+			return map[string]any{
+				"messageId": opts.msgID,
+				"to":        recipients,
+				"subject":   followUpSubject,
+				"body":      bodyText,
+			}
 		}
-		if found, cached, err := idempotencyLookup(st, opts.idempotencyKey, "message.follow-up", payload); err != nil {
-			return nil, false, err
-		} else if found {
-			return cached, false, nil
+		if rec, ok := st.Idempotency[opts.idempotencyKey]; opts.idempotencyKey != "" && ok {
+			found, cached, err := replayReceipt(st, opts.idempotencyKey, "message.follow-up", rec, buildPayload())
+			if err != nil {
+				return nil, false, err
+			}
+			if found {
+				return cached, false, nil
+			}
 		}
 		if g.dryRun {
 			return messageFollowUpPlanResponse{
@@ -368,7 +374,7 @@ func cmdMessage(action string, args []string, g globalOptions, cfg config.Config
 		}
 		st.Drafts[id] = d
 		resp := localMessageFollowUpResponse{Draft: d, CreatePath: "local_state", Source: "local"}
-		_ = idempotencyStore(st, opts.idempotencyKey, "message.follow-up", payload, resp)
+		_ = idempotencyStore(st, opts.idempotencyKey, "message.follow-up", buildPayload(), resp)
 		return resp, true, nil
 	default:
 		return nil, false, cliError{exit: 2, code: "usage_error", msg: "unknown message action: " + action}

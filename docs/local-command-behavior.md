@@ -41,6 +41,10 @@ lookup. Saving or verifying a receipt still covers the draft ID, ordered
 recipients, subject, and body. A later row with the same key can replay a
 result saved earlier in the same batch.
 
+Local `message follow-up` previews still resolve recipients and read the
+body. With a new key they skip building a receipt. A saved key requires
+the same message ID, ordered recipients, subject, and body to replay.
+
 Local batch manifests honor item `idempotency_key` values. Repeating a key with
 the same recipient/content payload (and draft ID for sends) replays its receipt.
 A changed payload conflicts. Keep the same state file between invocations;
