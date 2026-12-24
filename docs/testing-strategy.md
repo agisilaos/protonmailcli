@@ -204,6 +204,12 @@ receipts, and a completed draft receipt. They bypass disk state loading
 and stop before any Bridge connection. Use the mock-server tests to check
 connection handling and protocol behavior.
 
+Run `go test ./internal/app -run '^$' -bench '^BenchmarkIMAPDraft(Batch|Fallback)$' -benchmem -cpu 1`
+to measure replay from a ten-item manifest and draft creation with fake
+IMAP and SMTP clients. The fallback cases check that an explicit APPEND
+rejection triggers one send and a move. A successful or uncertain APPEND
+must trigger neither. Timings exclude network latency.
+
 ## Agent contract workflow
 
 For agent-safe releases:

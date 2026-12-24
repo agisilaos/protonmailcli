@@ -11,20 +11,7 @@ import (
 	"protonmailcli/internal/model"
 )
 
-type imapDraftClient interface {
-	TLSPolicy() *bridge.TLSPolicy
-	AppendDraft(raw string) (string, error)
-	DraftMailboxName() (string, error)
-	ExamineDraftDestination() error
-	SearchUIDs(mailbox, criteria string) ([]string, error)
-	MoveUID(srcMailbox, uid, dstMailbox string) error
-	Close() error
-}
-
 var smtpSendFn = bridge.Send
-var openBridgeClientFn = func(cfg config.Config, st *model.State, policy *bridge.TLSPolicy) (imapDraftClient, string, string, error) {
-	return bridgeClientWithPolicy(cfg, st, "", policy)
-}
 
 func cmdMailboxIMAP(action string, args []string, g globalOptions, cfg config.Config, st *model.State) (any, bool, error) {
 	if action != "list" && action != "resolve" {
