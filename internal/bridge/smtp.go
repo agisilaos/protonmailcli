@@ -6,7 +6,6 @@ import (
 	"net"
 	"net/smtp"
 	"net/textproto"
-	"sort"
 	"strings"
 	"time"
 )
@@ -46,24 +45,7 @@ func Send(cfg SMTPConfig, in SendInput) error {
 		return err
 	}
 	addr := net.JoinHostPort(cfg.Host, fmt.Sprint(cfg.Port))
-	headers := []string{
-		fmt.Sprintf("From: %s", in.From),
-		fmt.Sprintf("To: %s", strings.Join(in.To, ", ")),
-		fmt.Sprintf("Subject: %s", in.Subject),
-		"MIME-Version: 1.0",
-		"Content-Type: text/plain; charset=UTF-8",
-	}
-	if len(in.ExtraHeaders) > 0 {
-		keys := make([]string, 0, len(in.ExtraHeaders))
-		for k := range in.ExtraHeaders {
-			keys = append(keys, k)
-		}
-		sort.Strings(keys)
-		for _, k := range keys {
-			headers = append(headers, fmt.Sprintf("%s: %s", k, in.ExtraHeaders[k]))
-		}
-	}
-	msg := strings.Join(headers, "\r\n") + "\r\n\r\n" + in.Body
+	msg := buildOutgoingMessage(in, "")
 	var auth smtp.Auth
 	if cfg.Username != "" && cfg.Password != "" {
 		auth = smtp.PlainAuth("", cfg.Username, cfg.Password, cfg.Host)
@@ -188,33 +170,4 @@ func readSMTPDataReply(reader *textproto.Reader, expectedCode int) error {
 			return &textproto.Error{Code: code, Msg: message.String()}
 		}
 	}
-}
-
-// ValidateMessageHeaders rejects line injection before constructing a message
-// for either SMTP delivery or IMAP storage. The body may contain newlines.
-func ValidateMessageHeaders(from string, to []string, subject string, extraHeaders map[string]string) error {
-	for name, value := range map[string]string{"From": from, "Subject": subject} {
-		if strings.ContainsAny(value, "\r\n") {
-			return fmt.Errorf("%s header must not contain CR or LF", name)
-		}
-	}
-	for _, value := range to {
-		if strings.ContainsAny(value, "\r\n") {
-			return fmt.Errorf("To header must not contain CR or LF")
-		}
-	}
-	for name, value := range extraHeaders {
-		if name == "" {
-			return fmt.Errorf("message header name must not be empty")
-		}
-		for _, c := range name {
-			if c < 33 || c > 126 || c == ':' {
-				return fmt.Errorf("invalid message header name %q", name)
-			}
-		}
-		if strings.ContainsAny(value, "\r\n") {
-			return fmt.Errorf("%s header must not contain CR or LF", name)
-		}
-	}
-	return nil
 }

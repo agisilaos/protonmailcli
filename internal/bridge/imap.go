@@ -9,7 +9,6 @@ import (
 	"net"
 	"os"
 	"regexp"
-	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -393,32 +392,6 @@ func (c *IMAPClient) fetchUID(mailbox, uid string) (DraftMessage, error) {
 			return DraftMessage{}, fmt.Errorf("imap fetch failed: %s", line)
 		}
 	}
-}
-
-func BuildRawMessage(from string, to []string, subject, body string) string {
-	return BuildRawMessageWithHeaders(from, to, subject, body, nil)
-}
-
-func BuildRawMessageWithHeaders(from string, to []string, subject, body string, extraHeaders map[string]string) string {
-	headers := []string{
-		fmt.Sprintf("From: %s", from),
-		fmt.Sprintf("To: %s", strings.Join(to, ", ")),
-		fmt.Sprintf("Subject: %s", subject),
-		fmt.Sprintf("Date: %s", time.Now().UTC().Format(time.RFC1123Z)),
-		"MIME-Version: 1.0",
-		"Content-Type: text/plain; charset=UTF-8",
-	}
-	if len(extraHeaders) > 0 {
-		keys := make([]string, 0, len(extraHeaders))
-		for k := range extraHeaders {
-			keys = append(keys, k)
-		}
-		sort.Strings(keys)
-		for _, k := range keys {
-			headers = append(headers, fmt.Sprintf("%s: %s", k, extraHeaders[k]))
-		}
-	}
-	return strings.Join(headers, "\r\n") + "\r\n\r\n" + body
 }
 
 func (c *IMAPClient) simple(cmd string) error {

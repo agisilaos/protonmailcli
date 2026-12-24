@@ -84,6 +84,12 @@ operation issues a flag change. Search treats `--since-id N` as an inclusive
 lower bound, even when N is larger than the server's highest UID. Search text
 quotes and backslashes are escaped; control characters are rejected.
 
+Outgoing messages start with `From`, `To` and `Subject` in that order.
+IMAP draft construction adds a UTC `Date` before the MIME headers. SMTP
+does not add a date. Both paths append extra headers
+in sorted name order after `MIME-Version` and `Content-Type`. An SMTP
+envelope override does not change the visible `To` header.
+
 Draft creation and updates reject CR/LF in header inputs. Body text may contain
 newlines. Update changes only supplied fields; explicit `--subject ''` and
 `--body ''` clear those fields. Inspection, search, previews and source verification open mailboxes with IMAP
