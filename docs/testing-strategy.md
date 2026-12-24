@@ -186,12 +186,17 @@ the lookup itself allocation-free with inputs prepared before measurement.
 Replay and recovery tests also check that a stored failure survives a retry
 and that only a payload mismatch can trigger legacy mailbox matching.
 
+`BenchmarkReceiptCheckpoint` measures draft and send receipts with in-memory
+checkpoints. The complete cases reserve and finish a key with an 8 KiB body.
+The pending cases read an unfinished receipt and check its recovery error.
+These measurements exclude disk writes and remote dispatch.
+
 Compare a suite run with a single case in a separate process to catch
 state leaking between cases. Check bytes and allocations per operation
 alongside timing, which can vary with machine load.
 
 ```sh
-go test ./internal/app -run '^$' -bench '^Benchmark(BatchReceipt|DraftLookup|BridgeReceipt|LocalSend|FollowReceipt)$' -benchmem -cpu 1
+go test ./internal/app -run '^$' -bench '^Benchmark(BatchReceipt|DraftLookup|BridgeReceipt|LocalSend|FollowReceipt|ReceiptCheckpoint)$' -benchmem -cpu 1
 go test ./internal/app -run '^$' -bench '^BenchmarkFollowReceipt$/^full512$' -benchmem -cpu 1
 ```
 
