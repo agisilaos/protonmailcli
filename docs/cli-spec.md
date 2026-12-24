@@ -36,6 +36,10 @@ access. For example, `draft create --help` shows usage. In
 value. A `--` terminator also ends flag parsing. Commands without a possible
 help flag skip the preliminary help parse and still validate their arguments.
 
+For commands such as `search messages` with no trailing arguments, the CLI
+skips an empty flag parse. Command handlers still check required options.
+For example, `draft create` still requires a recipient and a body source.
+
 ## 5. Command tree
 
 ```text

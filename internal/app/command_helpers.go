@@ -14,6 +14,18 @@ import (
 // intentionally stops at a positional argument; none of our leaf commands accepts
 // positional data except completion's one shell name.
 func validateLeafArguments(rest []string) error {
+	// Parsing an empty argument list always succeeds. These resources have
+	// no standalone flags, so their second token can only name an action.
+	// Dispatch still checks the action and any required options.
+	if len(rest) == 1 {
+		return nil
+	}
+	if len(rest) == 2 {
+		switch rest[0] {
+		case "auth", "draft", "filter", "mailbox", "message", "search", "tag":
+			return nil
+		}
+	}
 	if rest[0] == "completion" {
 		if len(rest) > 2 {
 			return cliError{exit: 2, code: "usage_error", msg: "completion accepts one shell name"}

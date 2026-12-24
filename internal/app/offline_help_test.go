@@ -121,6 +121,7 @@ func BenchmarkOfflineHelp(b *testing.B) {
 		{"validate", search, "validate"},
 		{"validateDraft", "draft create --to a@example.org --body hello", "validate"},
 		{"localRun", search, "run"},
+		{"localUnfiltered", "search messages", "run"},
 	} {
 		b.Run(tc.name, func(b *testing.B) {
 			args := strings.Fields(tc.cmd)
