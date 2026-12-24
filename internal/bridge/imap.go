@@ -4,13 +4,10 @@ import (
 	"bufio"
 	"bytes"
 	"crypto/tls"
-	"encoding/base64"
 	"errors"
 	"fmt"
 	"io"
 	"mime"
-	"mime/multipart"
-	"mime/quotedprintable"
 	"net"
 	"net/mail"
 	"os"
@@ -569,11 +566,7 @@ func parseRawMessage(raw []byte) (DraftMessage, error) {
 			}
 		}
 	}
-	bodyBytes, err := io.ReadAll(m.Body)
-	if err != nil {
-		return DraftMessage{}, err
-	}
-	body, err := decodeBestBody(m.Header, bodyBytes)
+	body, err := decodeMessageBody(m.Header, m.Body)
 	if err != nil {
 		return DraftMessage{}, err
 	}
@@ -808,103 +801,6 @@ func uidInt(uid string) int {
 		return 0
 	}
 	return n
-}
-
-func decodeBestBody(h mail.Header, body []byte) (string, error) {
-	text, _, err := decodeBodyPart(h, body)
-	return text, err
-}
-
-// A plain inline body outranks HTML; attachments (including multipart
-// attachments) never participate in choosing the message body.
-func decodeBodyPart(h mail.Header, body []byte) (string, int, error) {
-	if disposition := h.Get("Content-Disposition"); disposition != "" {
-		kind, params, err := mime.ParseMediaType(disposition)
-		if err != nil {
-			return "", 0, fmt.Errorf("parse Content-Disposition: %w", err)
-		}
-		if strings.EqualFold(kind, "attachment") || params["filename"] != "" {
-			return "", 0, nil
-		}
-	}
-	mediaType := "text/plain"
-	params := map[string]string{}
-	if contentType := h.Get("Content-Type"); contentType != "" {
-		var err error
-		mediaType, params, err = mime.ParseMediaType(contentType)
-		if err != nil {
-			return "", 0, fmt.Errorf("parse Content-Type: %w", err)
-		}
-	}
-	if params["name"] != "" {
-		return "", 0, nil
-	}
-	decoded := decodeByTransferEncoding(h.Get("Content-Transfer-Encoding"), body)
-	if strings.HasPrefix(strings.ToLower(mediaType), "multipart/") {
-		boundary := params["boundary"]
-		if boundary == "" {
-			return "", 0, errors.New("missing multipart boundary")
-		}
-		reader := multipart.NewReader(bytes.NewReader(decoded), boundary)
-		var best string
-		var firstDecodeError error
-		bestRank := 0
-		for {
-			part, err := reader.NextRawPart()
-			if err == io.EOF {
-				break
-			}
-			if err != nil {
-				return "", 0, fmt.Errorf("read MIME part: %w", err)
-			}
-			partBody, err := io.ReadAll(part)
-			if err != nil {
-				return "", 0, fmt.Errorf("read MIME body: %w", err)
-			}
-			text, rank, err := decodeBodyPart(mail.Header(part.Header), partBody)
-			if err != nil {
-				if firstDecodeError == nil {
-					firstDecodeError = err
-				}
-				continue
-			}
-			if rank > bestRank {
-				best, bestRank = text, rank
-			}
-		}
-		if bestRank == 0 && firstDecodeError != nil {
-			return "", 0, firstDecodeError
-		}
-		return best, bestRank, nil
-	}
-	rank := 0
-	switch strings.ToLower(mediaType) {
-	case "text/plain":
-		rank = 2
-	case "text/html":
-		rank = 1
-	default:
-		return "", 0, nil
-	}
-	text, err := decodeTextCharset(params["charset"], decoded)
-	return text, rank, err
-}
-
-func decodeByTransferEncoding(encoding string, data []byte) []byte {
-	switch strings.ToLower(strings.TrimSpace(encoding)) {
-	case "quoted-printable":
-		r := quotedprintable.NewReader(bytes.NewReader(data))
-		out, err := io.ReadAll(r)
-		if err == nil {
-			return out
-		}
-	case "base64":
-		out, err := io.ReadAll(base64.NewDecoder(base64.StdEncoding, bytes.NewReader(data)))
-		if err == nil {
-			return out
-		}
-	}
-	return data
 }
 
 func validateUID(uid string) error {

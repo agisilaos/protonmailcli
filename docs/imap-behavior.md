@@ -38,5 +38,11 @@ names do not replace the message body. Indentation, trailing spaces, and blank
 lines in decoded content are preserved; MIME boundary separators are not body
 content.
 
+The parser keeps the first usable body at each preference level. It skips
+transfer decoding for unsupported non-text content and leaves the body empty
+when there is no eligible part and no decoding error. After selecting plain
+text, it still reads the remaining multipart framing so a truncated part
+reports an error. These optimizations do not change the IMAP fetch size.
+
 Regression tests use disposable in-process IMAP peers and synthetic messages.
 They do not require Bridge credentials, access real mailboxes, or deliver mail.
