@@ -1,7 +1,9 @@
 package bridge
 
 import (
+	"bufio"
 	"fmt"
+	"io"
 	"slices"
 	"strings"
 	"testing"
@@ -143,4 +145,75 @@ func TestListMailboxesMergesFlagsForExactNames(t *testing.T) {
 		!slices.Equal(boxes[0].Flags, []string{`\HasNoChildren`, `\Drafts`}) {
 		t.Fatalf("listed mailboxes=%+v err=%v", boxes, err)
 	}
+}
+
+func TestDraftDiscoveryPinsOnlySuccessfulResolution(t *testing.T) {
+	listings := 0
+	err, commands := runIMAPExchange(t, func(c *IMAPClient) error {
+		if _, err := c.ResolveDraftMailbox(); err == nil {
+			return fmt.Errorf("accepted unavailable Drafts mailbox")
+		}
+		if err := c.ExamineDraftDestination(); err != nil {
+			return err
+		}
+		return c.ExamineDraftDestination()
+	}, func(tag, cmd string) string {
+		if cmd != `LIST "" "*"` {
+			return ""
+		}
+		listings++
+		if listings == 1 {
+			return "* LIST (\\Drafts \\Noselect) NIL Drafts\r\n" + tag + " OK listed\r\n"
+		}
+		return "* LIST (\\Drafts) NIL Brouillons\r\n" + tag + " OK listed\r\n"
+	})
+	want := []string{`A0001 LIST "" "*"`, `A0002 LIST "" "*"`, `A0003 EXAMINE "Brouillons"`, `A0004 EXAMINE "Brouillons"`}
+	if err != nil || !slices.Equal(commands, want) {
+		t.Fatalf("commands=%q err=%v, want %q", commands, err, want)
+	}
+}
+
+func BenchmarkDraftMailboxResolution(b *testing.B) {
+	const role = "* LIST (\\Drafts) NIL Brouillons\r\n"
+	const fallback = "* LIST () NIL Drafts\r\n"
+	const unavailable = "* LIST (\\Noselect) NIL Brouillons\r\n"
+	for _, tc := range []struct {
+		name, rows, selected string
+		candidates           []string
+	}{
+		{"role", role, "Brouillons", []string{"Brouillons"}},
+		{"fallback", fallback, "Drafts", []string{"Drafts"}},
+		{"legacy", role + fallback + role, "Brouillons", []string{"Brouillons", "Drafts"}},
+		{"unavailable", role + unavailable + fallback, "", []string{"Brouillons", "Drafts"}},
+	} {
+		b.Run(tc.name, func(b *testing.B) {
+			wire := tc.rows + "A0000 OK listed\r\n"
+			var reader strings.Reader
+			c := IMAPClient{r: bufio.NewReader(&reader), w: bufio.NewWriter(io.Discard)}
+			b.ReportAllocs()
+			for b.Loop() {
+				reader.Reset(wire)
+				c.r.Reset(&reader)
+				c.tag = 0
+				c.draftMailbox = nil
+				got, err := c.ResolveDraftMailbox()
+				if (err != nil) != (tc.selected == "") || got.Name != tc.selected || got.AmbiguousLegacyID != (len(tc.candidates) > 1) || !slices.Equal(got.LegacyCandidates, tc.candidates) {
+					b.Fatalf("got %+v err=%v", got, err)
+				}
+			}
+		})
+	}
+	b.Run("pinned", func(b *testing.B) {
+		c := IMAPClient{r: bufio.NewReader(strings.NewReader(role + "A0000 OK listed\r\n")), w: bufio.NewWriter(io.Discard)}
+		if _, err := c.ResolveDraftMailbox(); err != nil {
+			b.Fatal(err)
+		}
+		b.ReportAllocs()
+		for b.Loop() {
+			name, err := c.DraftMailboxName()
+			if err != nil || name != "Brouillons" {
+				b.Fatal(name, err)
+			}
+		}
+	})
 }

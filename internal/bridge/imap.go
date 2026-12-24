@@ -9,7 +9,6 @@ import (
 	"net"
 	"os"
 	"regexp"
-	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -508,81 +507,6 @@ func (c *IMAPClient) debugf(format string, args ...interface{}) {
 		return
 	}
 	fmt.Fprintf(os.Stderr, "imap-debug: "+format+"\n", args...)
-}
-
-// DraftMailbox retains the exact server names that a legacy imap:Drafts ID could address.
-type DraftMailbox struct {
-	Name              string
-	AmbiguousLegacyID bool
-	LegacyCandidates  []string
-}
-
-// Pin discovery to this connection so validation, reads, writes, and receipts
-// use the same mailbox even if another client changes its special-use flags.
-func (c *IMAPClient) ResolveDraftMailbox() (DraftMailbox, error) {
-	if c.draftMailbox != nil {
-		return *c.draftMailbox, nil
-	}
-	boxes, err := c.listMailboxRows()
-	if err != nil {
-		return DraftMailbox{}, err
-	}
-	// A later row can identify the same exact name as nonselectable.
-	unselectable := make(map[string]bool)
-	for _, box := range boxes {
-		if box.hasFlag(`\Noselect`) {
-			unselectable[box.Name] = true
-		}
-	}
-	var selected string
-	var candidates []string
-	roleAdvertised := false
-	for _, box := range boxes {
-		draftsRole := box.hasFlag(`\Drafts`)
-		roleAdvertised = roleAdvertised || draftsRole
-		if draftsRole && selected == "" && !unselectable[box.Name] {
-			selected = box.Name
-		}
-		if draftsRole || strings.EqualFold(box.Name, "Drafts") {
-			candidates = append(candidates, box.Name)
-		}
-	}
-	slices.Sort(candidates)
-	candidates = slices.Compact(candidates)
-	if selected == "" {
-		if roleAdvertised {
-			return DraftMailbox{LegacyCandidates: candidates, AmbiguousLegacyID: len(candidates) > 1}, errors.New("no selectable special-use Drafts mailbox in IMAP listing")
-		}
-		for _, name := range candidates {
-			if unselectable[name] {
-				continue
-			}
-			if selected != "" {
-				return DraftMailbox{LegacyCandidates: candidates, AmbiguousLegacyID: true}, fmt.Errorf("ambiguous Drafts mailbox: no special-use role distinguishes %q", candidates)
-			}
-			selected = name
-		}
-		if selected == "" {
-			return DraftMailbox{}, errors.New("no selectable Drafts mailbox in IMAP listing")
-		}
-	}
-	c.draftMailbox = &DraftMailbox{Name: selected, LegacyCandidates: candidates, AmbiguousLegacyID: len(candidates) > 1}
-	return *c.draftMailbox, nil
-}
-
-func (c *IMAPClient) DraftMailboxName() (string, error) {
-	box, err := c.ResolveDraftMailbox()
-	return box.Name, err
-}
-
-// ExamineDraftDestination verifies that the resolved mailbox can be opened
-// without changing message state or appending a draft.
-func (c *IMAPClient) ExamineDraftDestination() error {
-	name, err := c.DraftMailboxName()
-	if err != nil {
-		return err
-	}
-	return c.examineMailbox(name)
 }
 
 func (c *IMAPClient) MoveUID(srcMailbox, uid, dstMailbox string) error {
