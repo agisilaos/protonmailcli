@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"os"
 	"sort"
-	"strconv"
 	"strings"
 
 	"protonmailcli/internal/bridge"
@@ -108,68 +107,6 @@ func cmdMailboxIMAP(action string, args []string, g globalOptions, cfg config.Co
 	return mailboxAction(action, args, res, "imap")
 }
 
-func cmdSearchIMAP(action string, args []string, g globalOptions, cfg config.Config, st *model.State) (any, bool, error) {
-	fs, opts := newIMAPSearchFlags()
-	if helpData, handled, err := parseFlagSetWithHelp(fs, args, g, "search "+action, runtimeStdout); err != nil {
-		return nil, false, err
-	} else if handled {
-		return helpData, false, nil
-	}
-	if flagWasSet(fs, "mailbox") {
-		if action == "drafts" {
-			return nil, false, cliError{exit: 2, code: "validation_error", msg: "--mailbox is only supported for search messages"}
-		}
-		if opts.mailbox == "" {
-			return nil, false, cliError{exit: 2, code: "validation_error", msg: "--mailbox requires a mailbox name"}
-		}
-	}
-	c, _, _, err := bridgeClient(cfg, st, "")
-	if err != nil {
-		return nil, false, err
-	}
-	defer c.Close()
-	criteria, err := buildIMAPCriteria(opts.query, opts.subject, opts.from, opts.to, opts.hasTag, opts.unread, opts.sinceID, opts.after, opts.before)
-	if err != nil {
-		return nil, false, cliError{exit: 2, code: "validation_error", msg: err.Error()}
-	}
-	if action == "drafts" {
-		mailbox, err := c.DraftMailboxName()
-		if err != nil {
-			return nil, false, cliError{exit: 4, code: "imap_search_failed", msg: err.Error()}
-		}
-		items, err := c.ListMessages(mailbox, criteria)
-		if err != nil {
-			return nil, false, cliError{exit: 4, code: "imap_search_failed", msg: err.Error()}
-		}
-		return draftPage(items, mailbox, opts.sinceID, opts.cursor, opts.limit, false), false, nil
-	}
-	if action != "messages" {
-		return nil, false, cliError{exit: 2, code: "usage_error", msg: "search supports messages|drafts"}
-	}
-	targetMailbox := "INBOX"
-	if opts.mailbox != "" {
-		boxes, err := c.ListMailboxes()
-		if err != nil {
-			return nil, false, cliError{exit: 4, code: "imap_search_failed", msg: err.Error()}
-		}
-		mailboxes := make([]mailboxInfo, 0, len(boxes))
-		for _, box := range boxes {
-			id, kind := classifyMailbox(box.Name, box.Flags...)
-			mailboxes = append(mailboxes, mailboxInfo{ID: id, Name: box.Name, Kind: kind})
-		}
-		mailbox, _, ambiguous, err := resolveMailboxQuery(mailboxes, opts.mailbox)
-		if err != nil {
-			return nil, false, mailboxResolutionError(err, ambiguous, "--mailbox")
-		}
-		targetMailbox = mailbox.Name
-	}
-	items, err := c.ListMessages(targetMailbox, criteria)
-	if err != nil {
-		return nil, false, cliError{exit: 4, code: "imap_search_failed", msg: err.Error()}
-	}
-	return messagePage(items, targetMailbox, opts.sinceID, opts.cursor, opts.limit), false, nil
-}
-
 func cmdTagIMAP(action string, args []string, g globalOptions, cfg config.Config, st *model.State) (any, bool, error) {
 	var c *bridge.IMAPClient
 	ensureClient := func() error {
@@ -266,63 +203,6 @@ func sortedUserKeywords(msgs []bridge.DraftMessage) []string {
 	}
 	sort.Strings(out)
 	return out
-}
-
-func buildIMAPCriteria(query, subject, from, to, hasTag string, unread bool, sinceID, after, before string) (string, error) {
-	for _, value := range []string{query, subject, from, to, hasTag, sinceID, after, before} {
-		for _, c := range value {
-			if c < 32 || c == 127 {
-				return "", fmt.Errorf("search fields must not contain control characters")
-			}
-		}
-	}
-	parts := []string{}
-	if strings.TrimSpace(query) != "" {
-		parts = append(parts, fmt.Sprintf(`TEXT "%s"`, escapeSearch(query)))
-	}
-	if strings.TrimSpace(subject) != "" {
-		parts = append(parts, fmt.Sprintf(`SUBJECT "%s"`, escapeSearch(subject)))
-	}
-	if strings.TrimSpace(from) != "" {
-		parts = append(parts, fmt.Sprintf(`FROM "%s"`, escapeSearch(from)))
-	}
-	if strings.TrimSpace(to) != "" {
-		parts = append(parts, fmt.Sprintf(`TO "%s"`, escapeSearch(to)))
-	}
-	if strings.TrimSpace(hasTag) != "" {
-		if err := bridge.ValidateKeyword(strings.TrimSpace(hasTag)); err != nil {
-			return "", err
-		}
-		parts = append(parts, "KEYWORD "+strings.TrimSpace(hasTag))
-	}
-	if unread {
-		parts = append(parts, "UNSEEN")
-	}
-	if strings.TrimSpace(sinceID) != "" {
-		n, err := strconv.Atoi(strings.TrimSpace(sinceID))
-		if err != nil || n <= 0 {
-			return "", fmt.Errorf("invalid since-id %q (expected positive integer)", sinceID)
-		}
-		parts = append(parts, fmt.Sprintf("UID %d:*", n))
-	}
-	if d, ok, err := parseDateInput(after); err != nil {
-		return "", err
-	} else if ok {
-		parts = append(parts, "SINCE "+d.Format("02-Jan-2006"))
-	}
-	if d, ok, err := parseDateInput(before); err != nil {
-		return "", err
-	} else if ok {
-		parts = append(parts, "BEFORE "+d.Format("02-Jan-2006"))
-	}
-	if len(parts) == 0 {
-		return "ALL", nil
-	}
-	return strings.Join(parts, " "), nil
-}
-
-func escapeSearch(s string) string {
-	return strings.NewReplacer(`\`, `\\`, `"`, `\"`).Replace(strings.TrimSpace(s))
 }
 
 func loadDraftCreateManifest(path string, fromStdin bool) ([]draftCreateItem, error) {

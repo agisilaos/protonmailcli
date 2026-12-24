@@ -13,32 +13,6 @@ import (
 	"protonmailcli/internal/model"
 )
 
-func TestBuildIMAPCriteriaDatesAndFields(t *testing.T) {
-	criteria, err := buildIMAPCriteria("invoice", "billing subject", "billing@example.com", "me@example.com", "finance", true, "120", "2026-01-01", "2026-02-01")
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-	for _, want := range []string{"TEXT \"invoice\"", "SUBJECT \"billing subject\"", "FROM \"billing@example.com\"", "TO \"me@example.com\"", "KEYWORD finance", "UNSEEN", "UID 120:*", "SINCE 01-Jan-2026", "BEFORE 01-Feb-2026"} {
-		if !strings.Contains(criteria, want) {
-			t.Fatalf("criteria missing %q: %s", want, criteria)
-		}
-	}
-}
-
-func TestBuildIMAPCriteriaInvalidDate(t *testing.T) {
-	_, err := buildIMAPCriteria("", "", "", "", "", false, "", "2026-99-99", "")
-	if err == nil {
-		t.Fatalf("expected error")
-	}
-}
-
-func TestBuildIMAPCriteriaInvalidSinceID(t *testing.T) {
-	_, err := buildIMAPCriteria("", "", "", "", "", false, "abc", "", "")
-	if err == nil {
-		t.Fatalf("expected error")
-	}
-}
-
 func TestLoadBodyFromStdinFlag(t *testing.T) {
 	prev := readAllStdinFn
 	defer func() { readAllStdinFn = prev }()
