@@ -34,52 +34,6 @@ func TestLoadBodyRejectsMultipleBodyInputs(t *testing.T) {
 	}
 }
 
-func TestLoadDraftCreateManifestFromStdin(t *testing.T) {
-	prev := readAllStdinFn
-	defer func() { readAllStdinFn = prev }()
-	readAllStdinFn = func() ([]byte, error) {
-		return []byte(`[{"to":["a@example.com"],"subject":"s","body":"b"}]`), nil
-	}
-
-	items, err := loadDraftCreateManifest("", true)
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-	if len(items) != 1 || items[0].Subject != "s" {
-		t.Fatalf("unexpected items: %#v", items)
-	}
-}
-
-func TestLoadSendManyManifestFromStdin(t *testing.T) {
-	prev := readAllStdinFn
-	defer func() { readAllStdinFn = prev }()
-	readAllStdinFn = func() ([]byte, error) {
-		return []byte(`[{"draft_id":"imap:Drafts:1","confirm_send":"imap:Drafts:1"}]`), nil
-	}
-
-	items, err := loadSendManyManifest("", true)
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-	if len(items) != 1 || items[0].DraftID != "imap:Drafts:1" {
-		t.Fatalf("unexpected items: %#v", items)
-	}
-}
-
-func TestReadManifestFromDashUsesStdin(t *testing.T) {
-	prev := readAllStdinFn
-	defer func() { readAllStdinFn = prev }()
-	readAllStdinFn = func() ([]byte, error) { return []byte(`[]`), nil }
-
-	b, err := readManifest("-", false)
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-	if string(b) != "[]" {
-		t.Fatalf("unexpected body: %q", string(b))
-	}
-}
-
 func TestUsageForFlagSet(t *testing.T) {
 	fs := flag.NewFlagSet("draft create-many", flag.ContinueOnError)
 	fs.String("file", "", "manifest json path or -")
@@ -90,36 +44,6 @@ func TestUsageForFlagSet(t *testing.T) {
 	}
 	if !strings.Contains(usage, "-file") || !strings.Contains(usage, "-stdin") {
 		t.Fatalf("missing expected flags: %s", usage)
-	}
-}
-
-func TestLoadDraftCreateManifestAllowsPerItemValidation(t *testing.T) {
-	prev := readAllStdinFn
-	defer func() { readAllStdinFn = prev }()
-	readAllStdinFn = func() ([]byte, error) {
-		return []byte(`[{"subject":"s","body":"b"}]`), nil
-	}
-	items, err := loadDraftCreateManifest("", true)
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-	if len(items) != 1 {
-		t.Fatalf("unexpected item count: %d", len(items))
-	}
-}
-
-func TestLoadSendManyManifestAllowsPerItemValidation(t *testing.T) {
-	prev := readAllStdinFn
-	defer func() { readAllStdinFn = prev }()
-	readAllStdinFn = func() ([]byte, error) {
-		return []byte(`[{"draft_id":"d_1"}]`), nil
-	}
-	items, err := loadSendManyManifest("", true)
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-	if len(items) != 1 {
-		t.Fatalf("unexpected item count: %d", len(items))
 	}
 }
 

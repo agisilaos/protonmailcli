@@ -166,7 +166,7 @@ func (a App) cmdDraftIMAP(action string, args []string, g globalOptions, cfg con
 				return nil, false, err
 			}
 		}
-		items, err := parseDraftCreateManifestInput(opts.file, opts.fromStdin)
+		items, err := loadBatchManifest[draftCreateItem](opts.file, opts.fromStdin)
 		if err != nil {
 			return nil, false, cliError{exit: 2, code: "validation_error", msg: err.Error()}
 		}

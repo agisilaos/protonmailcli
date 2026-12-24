@@ -6,20 +6,6 @@ import (
 	"time"
 )
 
-func resolveManifestInput(file string, fromStdin bool) (string, error) {
-	trimmed := strings.TrimSpace(file)
-	if trimmed == "" && !fromStdin {
-		return "", fmt.Errorf("one of --file or --stdin is required")
-	}
-	if trimmed != "" && fromStdin {
-		return "", fmt.Errorf("provide only one of --file or --stdin")
-	}
-	if fromStdin {
-		return "-", nil
-	}
-	return trimmed, nil
-}
-
 func parseRequiredUID(raw, flagName string) (string, error) {
 	uid, err := parseUID(raw)
 	if err != nil {

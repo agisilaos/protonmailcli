@@ -115,7 +115,7 @@ func cmdDraft(action string, args []string, g globalOptions, st *model.State) (a
 		} else if handled {
 			return helpData, false, nil
 		}
-		items, err := parseDraftCreateManifestInput(opts.file, opts.fromStdin)
+		items, err := loadBatchManifest[draftCreateItem](opts.file, opts.fromStdin)
 		if err != nil {
 			return nil, false, cliError{exit: 2, code: "validation_error", msg: err.Error()}
 		}
@@ -235,7 +235,7 @@ func cmdMessage(action string, args []string, g globalOptions, cfg config.Config
 		} else if handled {
 			return helpData, false, nil
 		}
-		items, err := parseSendManyManifestInput(opts.file, opts.fromStdin)
+		items, err := loadBatchManifest[sendManyItem](opts.file, opts.fromStdin)
 		if err != nil {
 			return nil, false, cliError{exit: 2, code: "validation_error", msg: err.Error()}
 		}

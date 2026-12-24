@@ -19,14 +19,6 @@ func parseFlagSetWithHelp(fs *flag.FlagSet, args []string, g globalOptions, help
 	return nil, false, nil
 }
 
-func parseDraftCreateManifestInput(file string, fromStdin bool) ([]draftCreateItem, error) {
-	manifestPath, err := resolveManifestInput(file, fromStdin)
-	if err != nil {
-		return nil, err
-	}
-	return loadDraftCreateManifest(manifestPath, fromStdin)
-}
-
 func loadDraftUpdateBody(fs *flag.FlagSet, opts *imapDraftUpdateFlags) (string, error) {
 	if flagWasSet(fs, "body") {
 		if opts.bodyFile != "" || opts.stdinBody {
@@ -35,14 +27,6 @@ func loadDraftUpdateBody(fs *flag.FlagSet, opts *imapDraftUpdateFlags) (string, 
 		return opts.body, nil
 	}
 	return loadBody(opts.body, opts.bodyFile, opts.stdinBody)
-}
-
-func parseSendManyManifestInput(file string, fromStdin bool) ([]sendManyItem, error) {
-	manifestPath, err := resolveManifestInput(file, fromStdin)
-	if err != nil {
-		return nil, err
-	}
-	return loadSendManyManifest(manifestPath, fromStdin)
 }
 
 func renderFlagHelp(fs *flag.FlagSet, g globalOptions, name string, stdout io.Writer) (any, bool, error) {

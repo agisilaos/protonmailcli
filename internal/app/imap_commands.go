@@ -2,10 +2,7 @@ package app
 
 import (
 	"bytes"
-	"encoding/json"
 	"flag"
-	"fmt"
-	"os"
 	"sort"
 	"strings"
 
@@ -22,55 +19,6 @@ type imapDraftClient interface {
 	SearchUIDs(mailbox, criteria string) ([]string, error)
 	MoveUID(srcMailbox, uid, dstMailbox string) error
 	Close() error
-}
-
-type draftCreateItem struct {
-	To             []string `json:"to"`
-	Subject        string   `json:"subject"`
-	Body           string   `json:"body,omitempty"`
-	BodyFile       string   `json:"body_file,omitempty"`
-	IdempotencyKey string   `json:"idempotency_key,omitempty"`
-	bodyProvided   bool
-	fileProvided   bool
-}
-
-func (it *draftCreateItem) UnmarshalJSON(data []byte) error {
-	type plainItem draftCreateItem
-	var decoded plainItem
-	if err := json.Unmarshal(data, &decoded); err != nil {
-		return err
-	}
-	var fields struct {
-		Body     json.RawMessage `json:"body"`
-		BodyFile json.RawMessage `json:"body_file"`
-	}
-	if err := json.Unmarshal(data, &fields); err != nil {
-		return err
-	}
-	*it = draftCreateItem(decoded)
-	it.bodyProvided = fields.Body != nil
-	it.fileProvided = fields.BodyFile != nil
-	return nil
-}
-
-func (it draftCreateItem) bodySourceError() error {
-	if (it.bodyProvided || it.Body != "") && (it.fileProvided || it.BodyFile != "") {
-		return fmt.Errorf("provide only one of body or body_file")
-	}
-	return nil
-}
-
-func loadDraftItemBody(it draftCreateItem) (string, error) {
-	if err := it.bodySourceError(); err != nil {
-		return "", err
-	}
-	return loadBody(it.Body, it.BodyFile, false)
-}
-
-type sendManyItem struct {
-	DraftID        string `json:"draft_id"`
-	ConfirmSend    string `json:"confirm_send"`
-	IdempotencyKey string `json:"idempotency_key,omitempty"`
 }
 
 var smtpSendFn = bridge.Send
@@ -203,37 +151,6 @@ func sortedUserKeywords(msgs []bridge.DraftMessage) []string {
 	}
 	sort.Strings(out)
 	return out
-}
-
-func loadDraftCreateManifest(path string, fromStdin bool) ([]draftCreateItem, error) {
-	b, err := readManifest(path, fromStdin)
-	if err != nil {
-		return nil, err
-	}
-	var items []draftCreateItem
-	if err := json.Unmarshal(b, &items); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
-func loadSendManyManifest(path string, fromStdin bool) ([]sendManyItem, error) {
-	b, err := readManifest(path, fromStdin)
-	if err != nil {
-		return nil, err
-	}
-	var items []sendManyItem
-	if err := json.Unmarshal(b, &items); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
-func readManifest(path string, fromStdin bool) ([]byte, error) {
-	if fromStdin || path == "-" {
-		return readAllStdinFn()
-	}
-	return os.ReadFile(path)
 }
 
 func usageForFlagSet(fs *flag.FlagSet) string {

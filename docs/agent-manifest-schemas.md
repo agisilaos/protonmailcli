@@ -14,6 +14,11 @@ Use these schema files to validate batch manifests before executing CLI commands
 - `cat manifest.json | protonmailcli draft create-many --stdin`
 - `cat manifest.json | protonmailcli message send-many --stdin`
 
+Choose exactly one manifest source. Both `--stdin` and `--file -` read the
+entire manifest from standard input. Use a regular manifest file when a
+draft row needs to read its body from stdin. Both commands decode the
+complete JSON document before processing individual rows.
+
 The following workflow uses Bridge. For an offline simulation with
 `PMAIL_USE_LOCAL_STATE=1`, omit the Bridge-only `--expect-account` flag.
 
