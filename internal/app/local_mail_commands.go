@@ -136,8 +136,8 @@ func cmdDraft(action string, args []string, g globalOptions, st *model.State) (a
 				results = append(results, batchItemResponse{Index: i, OK: false, ErrorCode: "validation_error", Error: err.Error()})
 				continue
 			}
-			payload := map[string]any{"to": it.To, "subject": it.Subject, "body": b}
-			if found, cached, err := idempotencyLookup(st, it.IdempotencyKey, "local.draft.create-item", payload); err != nil {
+			payload := draftCreatePayload{To: it.To, Subject: it.Subject, Body: b}
+			if found, cached, err := payload.lookup(st, it.IdempotencyKey, "local.draft.create-item"); err != nil {
 				results = append(results, batchItemResponse{Index: i, ErrorCode: errorCodeFromErr(err, "idempotency_conflict"), Error: err.Error()})
 				continue
 			} else if found {

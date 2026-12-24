@@ -103,8 +103,8 @@ func (a App) cmdDraftIMAP(action string, args []string, g globalOptions, cfg con
 		if err != nil {
 			return nil, false, cliError{exit: 2, code: "validation_error", msg: err.Error()}
 		}
-		payload := map[string]any{"to": []string(opts.to), "subject": opts.subject, "body": b}
-		if found, cached, err := idempotencyLookup(st, opts.idempotencyKey, "draft.create", payload); err != nil {
+		payload := draftCreatePayload{To: []string(opts.to), Subject: opts.subject, Body: b}
+		if found, cached, err := payload.lookup(st, opts.idempotencyKey, "draft.create"); err != nil {
 			return nil, false, err
 		} else if found {
 			return cached, false, nil
@@ -260,8 +260,8 @@ func (a App) cmdDraftIMAP(action string, args []string, g globalOptions, cfg con
 				results = append(results, batchItemResponse{Index: i, OK: false, ErrorCode: "validation_error", Error: err.Error()})
 				continue
 			}
-			payload := map[string]any{"to": it.To, "subject": it.Subject, "body": b}
-			if found, cached, err := idempotencyLookup(st, it.IdempotencyKey, "imap.draft.create-item", payload); err != nil {
+			payload := draftCreatePayload{To: it.To, Subject: it.Subject, Body: b}
+			if found, cached, err := payload.lookup(st, it.IdempotencyKey, "imap.draft.create-item"); err != nil {
 				results = append(results, batchItemResponse{Index: i, ErrorCode: errorCodeFromErr(err, "idempotency_conflict"), Error: err.Error()})
 				continue
 			} else if found {

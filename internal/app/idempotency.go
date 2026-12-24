@@ -22,6 +22,25 @@ func receiptOperationConflict(st *model.State, key, operation string) error {
 	return nil
 }
 
+// Keep the field order and JSON keys of the original sorted map. Existing
+// receipts compare the hash of these exact bytes, including empty fields.
+type draftCreatePayload struct {
+	Body    string   `json:"body"`
+	Subject string   `json:"subject"`
+	To      []string `json:"to"`
+}
+
+func (d draftCreatePayload) lookup(st *model.State, key, op string) (bool, any, error) {
+	if key == "" {
+		return false, nil, nil
+	}
+	rec, ok := st.Idempotency[key]
+	if !ok {
+		return false, nil, nil
+	}
+	return replayReceipt(st, key, op, rec, d)
+}
+
 func idempotencyLookup(st *model.State, key, op string, payload any) (bool, any, error) {
 	if key == "" {
 		return false, nil, nil
@@ -38,6 +57,10 @@ func idempotencyLookup(st *model.State, key, op string, payload any) (bool, any,
 			return false, nil, err
 		}
 	}
+	return replayReceipt(st, key, op, rec, payload)
+}
+
+func replayReceipt(st *model.State, key, op string, rec model.IdempotencyRecord, payload any) (bool, any, error) {
 	h, err := payloadHash(payload)
 	if err != nil {
 		return false, nil, err
@@ -117,13 +140,15 @@ func idempotencyStore(st *model.State, key, op string, payload, response any) er
 func payloadHash(v any) (string, error) {
 	// JSON replaces malformed UTF-8. Preserve its original bytes in a distinct
 	// representation while keeping existing text-only receipt hashes stable.
-	if payload, ok := v.(map[string]any); ok {
+	switch payload := v.(type) {
+	case draftCreatePayload:
+		if !utf8.ValidString(payload.Body) {
+			v = map[string]any{"to": payload.To, "subject": payload.Subject, "body": rawBodyFingerprint(payload.Body)}
+		}
+	case map[string]any:
 		if body, ok := payload["body"].(string); ok && !utf8.ValidString(body) {
 			copy := maps.Clone(payload)
-			sum := sha256.Sum256([]byte(body))
-			copy["body"] = struct {
-				SHA256 string `json:"sha256"`
-			}{hex.EncodeToString(sum[:])}
+			copy["body"] = rawBodyFingerprint(body)
 			v = copy
 		}
 	}
@@ -133,6 +158,15 @@ func payloadHash(v any) (string, error) {
 	}
 	sum := sha256.Sum256(b)
 	return hex.EncodeToString(sum[:]), nil
+}
+
+type bodyFingerprint struct {
+	SHA256 string `json:"sha256"`
+}
+
+func rawBodyFingerprint(body string) bodyFingerprint {
+	sum := sha256.Sum256([]byte(body))
+	return bodyFingerprint{SHA256: hex.EncodeToString(sum[:])}
 }
 
 const draftRecoveryHint = "Inspect INBOX and Drafts before retrying."

@@ -161,6 +161,11 @@ Transport, server, and message-decoding failures return
 `imap_draft_fetch_failed` (exit 4), so a temporarily unavailable draft is not
 reported permanently absent.
 
+For `draft create` and individual `draft create-many` rows, lookup checks
+for a receipt before hashing the draft. Saving a receipt still covers the
+ordered recipients, subject, and body. Existing receipts remain valid,
+including receipts for bodies containing invalid UTF-8 bytes.
+
 ## Batch retry keys
 
 `draft create-many` and `message send-many` honor each item's
