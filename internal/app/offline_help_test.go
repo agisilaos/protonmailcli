@@ -3,6 +3,9 @@ package app
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
+	"flag"
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
@@ -65,5 +68,89 @@ func TestOfflineHelpRespectsValuesAndModeFlags(t *testing.T) {
 		if (fs.Lookup("tag") != nil) != (local == "1") || (fs.Lookup("idempotency-key") != nil) != (local != "1") {
 			t.Fatalf("mode flag drift: %s", local)
 		}
+	}
+}
+
+func TestOfflineHelpSpellings(t *testing.T) {
+	for _, arg := range []string{"-h", "--h", "-help", "--help", "-h=", "--help=true", "-help=false", "--h=0"} {
+		for _, path := range []string{"setup", "draft create", "bridge account use"} {
+			args := append(strings.Fields(path), arg)
+			_, handled, err := offlineHelp(args, globalOptions{mode: "json"})
+			if !handled || err != nil {
+				t.Fatalf("%q handled=%v err=%v", args, handled, err)
+			}
+		}
+	}
+}
+
+func FuzzOfflineHelp(f *testing.F) {
+	for _, s := range []string{"--help", "--subject --help", "--subject --help -h", "-- --help", "--unknown -h", "--has-tag work", "--query=--help", "--h=0", "-help=false", "--query -- -h"} {
+		f.Add(s)
+	}
+	f.Fuzz(func(t *testing.T, s string) {
+		if len(s) > 2048 {
+			return
+		}
+		args := strings.Split(s, " ")
+		for _, path := range []string{"draft create", "search messages", "setup", "bridge account use"} {
+			fs := offlineHelpFlags(path, useLocalStateMode())
+			want := errors.Is(fs.Parse(args), flag.ErrHelp)
+			_, got, err := offlineHelp(append(strings.Fields(path), args...), globalOptions{mode: "json"})
+			if err != nil || got != want {
+				t.Fatalf("%s %q handled=%v err=%v want %v", path, args, got, err, want)
+			}
+		}
+	})
+}
+
+func BenchmarkOfflineHelp(b *testing.B) {
+	b.Setenv("PMAIL_USE_LOCAL_STATE", "")
+	search := "search messages --query invoice"
+	for _, tc := range []struct {
+		name, cmd string
+		stage     string
+	}{
+		{"draftList", "draft list", "check"},
+		{"search", search, "check"},
+		{"filtered", search + " --unread --has-tag work --limit 50", "check"},
+		{"draft", "draft create --to a@example.org --body hello", "check"},
+		{"get", "message get --message-id 41", "check"},
+		{"invalid", "search messages --unknown", "check"},
+		{"help", "search messages --help", "check"},
+		{"value", "draft create --subject --help", "check"},
+		{"validate", search, "validate"},
+		{"validateDraft", "draft create --to a@example.org --body hello", "validate"},
+		{"localRun", search, "run"},
+	} {
+		b.Run(tc.name, func(b *testing.B) {
+			args := strings.Fields(tc.cmd)
+			g := globalOptions{mode: "json"}
+			if tc.stage == "run" {
+				b.Setenv("PMAIL_USE_LOCAL_STATE", "1")
+				dir := b.TempDir()
+				if err := os.WriteFile(dir+"/config.toml", nil, 0600); err != nil {
+					b.Fatal(err)
+				}
+				args = append([]string{"--json", "--config", dir + "/config.toml", "--state", dir + "/state.json"}, args...)
+			}
+			b.ReportAllocs()
+			for b.Loop() {
+				if tc.stage == "run" {
+					if code := Run(args, strings.NewReader(""), io.Discard, io.Discard); code != 0 {
+						b.Fatal(code)
+					}
+					continue
+				}
+				_, handled, err := offlineHelp(args, g)
+				if err != nil || handled != (tc.name == "help") {
+					b.Fatalf("handled=%v err=%v", handled, err)
+				}
+				if tc.stage == "validate" && !handled {
+					if err := validateLeafArguments(args); err != nil {
+						b.Fatal(err)
+					}
+				}
+			}
+		})
 	}
 }

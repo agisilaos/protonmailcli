@@ -8,10 +8,24 @@ import (
 )
 
 func offlineHelp(rest []string, g globalOptions) (any, bool, error) {
-	for n := len(rest); n > 0; n-- {
-		if n > 3 {
+	// A possible help flag may be a value or follow "--". Only the
+	// command's flag parser can decide whether it actually requests help.
+	for i := 1; i < len(rest); i++ {
+		arg := rest[i]
+		if !strings.HasPrefix(arg, "-h") && !strings.HasPrefix(arg, "--h") {
 			continue
 		}
+		name, _, _ := strings.Cut(arg, "=")
+		switch name {
+		case "-h", "--h", "-help", "--help":
+			return parseOfflineHelp(rest, g)
+		}
+	}
+	return nil, false, nil
+}
+
+func parseOfflineHelp(rest []string, g globalOptions) (any, bool, error) {
+	for n := min(3, len(rest)); n > 0; n-- {
 		path := strings.Join(rest[:n], " ")
 		fs := offlineHelpFlags(path, useLocalStateMode())
 		if fs == nil {

@@ -30,6 +30,12 @@ protonmailcli completion <bash|zsh|fish>
 - `--state <path>`
 - `--expect-account <username>` requires an exact match with the effective Bridge username for draft, message, search, mailbox, and tag commands. A mismatch exits 2 before Bridge access or receipt replay. Local-state mode rejects this option.
 
+Command help is available before configuration, state loading or Bridge
+access. For example, `draft create --help` shows usage. In
+`draft create --subject --help`, the parser consumes `--help` as the subject
+value. A `--` terminator also ends flag parsing. Commands without a possible
+help flag skip the preliminary help parse and still validate their arguments.
+
 ## 5. Command tree
 
 ```text
