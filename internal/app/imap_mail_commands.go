@@ -1044,15 +1044,8 @@ type bridgeSendRequest struct {
 	draft     *bridge.DraftMessage
 }
 
-func (r bridgeSendRequest) lookup(st *model.State, key string) (bool, any, error) {
-	if key == "" {
-		return false, nil, nil
-	}
-	rec, ok := st.Idempotency[key]
-	if !ok {
-		return false, nil, nil
-	}
-	return replayReceipt(st, key, r.operation, rec, r.payload())
+func (r *bridgeSendRequest) lookup(st *model.State, key string) (bool, any, error) {
+	return lookupReceipt(st, key, r.operation, r)
 }
 
 func (r bridgeSendRequest) payload() map[string]any {

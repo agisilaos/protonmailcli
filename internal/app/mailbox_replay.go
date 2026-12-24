@@ -91,16 +91,16 @@ func validateLegacyFollowUpSource(c *bridge.IMAPClient, st *model.State, key, ma
 	return nil
 }
 
-// Source discovery is checked before fetching the original message. Accept an
-// old normalized hash only for a legacy record with the same complete payload.
+// Local follow-ups have no IMAP mailbox or UID. Only Bridge can retry a
+// legacy hash, after source discovery verified the original mailbox.
 func followUpIdempotencyLookup(st *model.State, key, mailbox, uid string, buildPayload func() map[string]any) (bool, any, error) {
 	rec, ok := st.Idempotency[key]
 	if key == "" || !ok {
 		return false, nil, nil
 	}
 	payload := buildPayload()
-	found, cached, lookupErr := replayReceipt(st, key, "message.follow-up", rec, payload)
-	if errorCodeFromErr(lookupErr, "") != "idempotency_conflict" {
+	found, cached, lookupErr := replayReceipt(rec, "message.follow-up", payload)
+	if found || uid == "" || errorCodeFromErr(lookupErr, "") != "idempotency_conflict" {
 		return found, cached, lookupErr
 	}
 	legacyMailbox := legacyFollowUpMailbox(mailbox)
@@ -109,14 +109,7 @@ func followUpIdempotencyLookup(st *model.State, key, mailbox, uid string, buildP
 	}
 	legacyPayload := maps.Clone(payload)
 	legacyPayload["messageId"] = imapMessagePayloadID(legacyMailbox, uid)
-	hash, err := payloadHash(legacyPayload)
-	if err != nil {
-		return false, nil, err
-	}
-	if hash != rec.PayloadHash {
-		return found, cached, lookupErr
-	}
-	return idempotencyLookup(st, key, "message.follow-up", legacyPayload)
+	return replayReceipt(rec, "message.follow-up", legacyPayload)
 }
 
 func legacyFollowUpMailbox(mailbox string) string {

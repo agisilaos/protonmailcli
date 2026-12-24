@@ -342,14 +342,10 @@ func cmdMessage(action string, args []string, g globalOptions, cfg config.Config
 				"body":      bodyText,
 			}
 		}
-		if rec, ok := st.Idempotency[opts.idempotencyKey]; opts.idempotencyKey != "" && ok {
-			found, cached, err := replayReceipt(st, opts.idempotencyKey, "message.follow-up", rec, buildPayload())
-			if err != nil {
-				return nil, false, err
-			}
-			if found {
-				return cached, false, nil
-			}
+		if found, cached, err := followUpIdempotencyLookup(st, opts.idempotencyKey, "", "", buildPayload); err != nil {
+			return nil, false, err
+		} else if found {
+			return cached, false, nil
 		}
 		if g.dryRun {
 			return messageFollowUpPlanResponse{

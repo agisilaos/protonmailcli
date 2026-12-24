@@ -30,15 +30,8 @@ type draftCreatePayload struct {
 	To      []string `json:"to"`
 }
 
-func (d draftCreatePayload) lookup(st *model.State, key, op string) (bool, any, error) {
-	if key == "" {
-		return false, nil, nil
-	}
-	rec, ok := st.Idempotency[key]
-	if !ok {
-		return false, nil, nil
-	}
-	return replayReceipt(st, key, op, rec, d)
+func (d *draftCreatePayload) lookup(st *model.State, key, op string) (bool, any, error) {
+	return lookupReceipt(st, key, op, d)
 }
 
 const localSendOperation = "local.message.send-item"
@@ -51,7 +44,17 @@ type localSendPayload struct {
 	To      []string `json:"to"`
 }
 
-func (p localSendPayload) lookup(st *model.State, key string) (bool, any, error) {
+func (p *localSendPayload) lookup(st *model.State, key string) (bool, any, error) {
+	return lookupReceipt(st, key, localSendOperation, p)
+}
+
+// These requests cannot fail to encode on a miss. Keep them typed until
+// a hit, so fresh keys need neither a boxed payload nor a constructed map.
+type receiptRequest interface {
+	draftCreatePayload | localSendPayload | bridgeSendRequest
+}
+
+func lookupReceipt[T receiptRequest](st *model.State, key, op string, request *T) (bool, any, error) {
 	if key == "" {
 		return false, nil, nil
 	}
@@ -59,7 +62,10 @@ func (p localSendPayload) lookup(st *model.State, key string) (bool, any, error)
 	if !ok {
 		return false, nil, nil
 	}
-	return replayReceipt(st, key, localSendOperation, rec, p)
+	if r, ok := any(request).(*bridgeSendRequest); ok {
+		return replayReceipt(rec, op, r.payload())
+	}
+	return replayReceipt(rec, op, *request)
 }
 
 func idempotencyLookup(st *model.State, key, op string, payload any) (bool, any, error) {
@@ -78,10 +84,10 @@ func idempotencyLookup(st *model.State, key, op string, payload any) (bool, any,
 			return false, nil, err
 		}
 	}
-	return replayReceipt(st, key, op, rec, payload)
+	return replayReceipt(rec, op, payload)
 }
 
-func replayReceipt(st *model.State, key, op string, rec model.IdempotencyRecord, payload any) (bool, any, error) {
+func replayReceipt(rec model.IdempotencyRecord, op string, payload any) (bool, any, error) {
 	h, err := payloadHash(payload)
 	if err != nil {
 		return false, nil, err
@@ -89,7 +95,7 @@ func replayReceipt(st *model.State, key, op string, rec model.IdempotencyRecord,
 	if rec.Operation != op || rec.PayloadHash != h {
 		return false, nil, cliError{exit: 6, code: "idempotency_conflict", msg: "idempotency key already used with different payload"}
 	}
-	if err := pendingIdempotencyError(st, key, op); err != nil {
+	if err := pendingReceiptError(rec); err != nil {
 		return true, nil, err
 	}
 	if rec.Failure != nil {
@@ -320,9 +326,17 @@ func pendingIdempotencyError(st *model.State, key, op string) error {
 		return nil
 	}
 	rec, ok := st.Idempotency[key]
-	if !ok || rec.Operation != op || rec.Status == "" || rec.Status == "complete" {
+	if !ok || rec.Operation != op {
 		return nil
 	}
+	return pendingReceiptError(rec)
+}
+
+func pendingReceiptError(rec model.IdempotencyRecord) error {
+	if rec.Status == "" || rec.Status == "complete" {
+		return nil
+	}
+	op := rec.Operation
 	if op == "message.send" || op == "message.send-many" || op == "imap.message.send-item" {
 		detail := "send has an unfinished recovery record"
 		if sourceID := strings.TrimSpace(rec.SourceID); isQualifiedIMAPID(sourceID) {

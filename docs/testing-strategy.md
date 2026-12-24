@@ -181,6 +181,11 @@ starts with 100 unrelated receipts. Seed only the replay or conflict records
 the case needs. Keep fixture writes outside `b.Loop`. Full local previews
 time the CLI reading the files, including every receipt in the state file.
 
+`TestReceiptLookupMissDoesNotAllocate` covers empty and fresh keys. Keep
+the lookup itself allocation-free with inputs prepared before measurement.
+Replay and recovery tests also check that a stored failure survives a retry
+and that only a payload mismatch can trigger legacy mailbox matching.
+
 Compare a suite run with a single case in a separate process to catch
 state leaking between cases. Check bytes and allocations per operation
 alongside timing, which can vary with machine load.
