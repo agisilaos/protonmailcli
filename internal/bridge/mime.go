@@ -11,7 +11,47 @@ import (
 	"mime/quotedprintable"
 	"net/mail"
 	"strings"
+
+	"golang.org/x/text/encoding/ianaindex"
 )
+
+func parseRawMessage(raw []byte) (DraftMessage, error) {
+	if len(raw) == 0 {
+		return DraftMessage{}, fmt.Errorf("empty message")
+	}
+	m, err := mail.ReadMessage(bytes.NewReader(raw))
+	if err != nil {
+		return DraftMessage{}, err
+	}
+	to := []string{}
+	if v := m.Header.Get("To"); v != "" {
+		if list, err := mail.ParseAddressList(v); err == nil {
+			for _, a := range list {
+				to = append(to, a.Address)
+			}
+		}
+	}
+	body, err := decodeMessageBody(m.Header, m.Body)
+	if err != nil {
+		return DraftMessage{}, err
+	}
+	decoder := &mime.WordDecoder{CharsetReader: charsetReader}
+	subject, err := decoder.DecodeHeader(m.Header.Get("Subject"))
+	if err != nil {
+		return DraftMessage{}, fmt.Errorf("decode Subject: %w", err)
+	}
+	date, _ := mail.ParseDate(m.Header.Get("Date"))
+	return DraftMessage{
+		From:       m.Header.Get("From"),
+		To:         to,
+		Subject:    subject,
+		Body:       body,
+		Date:       date,
+		MessageID:  m.Header.Get("Message-ID"),
+		InReplyTo:  m.Header.Get("In-Reply-To"),
+		References: m.Header.Get("References"),
+	}, nil
+}
 
 // Text kinds are ordered by preference. A multipart container yields the
 // kind of its best inline child and is never itself a selection.
@@ -161,4 +201,27 @@ func decodeByTransferEncoding(encoding string, data []byte) []byte {
 		}
 	}
 	return data
+}
+
+func charsetReader(charset string, input io.Reader) (io.Reader, error) {
+	encoding, err := ianaindex.MIME.Encoding(charset)
+	if err != nil || encoding == nil {
+		return nil, fmt.Errorf("unsupported MIME charset %q", charset)
+	}
+	return encoding.NewDecoder().Reader(input), nil
+}
+
+func decodeTextCharset(charset string, body []byte) (string, error) {
+	if charset == "" {
+		return string(body), nil
+	}
+	reader, err := charsetReader(charset, bytes.NewReader(body))
+	if err != nil {
+		return "", err
+	}
+	decoded, err := io.ReadAll(reader)
+	if err != nil {
+		return "", fmt.Errorf("decode MIME charset %q: %w", charset, err)
+	}
+	return string(decoded), nil
 }

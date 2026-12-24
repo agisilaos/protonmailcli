@@ -2,14 +2,11 @@ package bridge
 
 import (
 	"bufio"
-	"bytes"
 	"crypto/tls"
 	"errors"
 	"fmt"
 	"io"
-	"mime"
 	"net"
-	"net/mail"
 	"os"
 	"regexp"
 	"slices"
@@ -18,8 +15,6 @@ import (
 	"strings"
 	"time"
 	"unicode/utf8"
-
-	"golang.org/x/text/encoding/ianaindex"
 )
 
 type IMAPConfig struct {
@@ -578,44 +573,6 @@ func (c *IMAPClient) fetchUID(mailbox, uid string) (DraftMessage, error) {
 	}
 }
 
-func parseRawMessage(raw []byte) (DraftMessage, error) {
-	if len(raw) == 0 {
-		return DraftMessage{}, fmt.Errorf("empty message")
-	}
-	m, err := mail.ReadMessage(bytes.NewReader(raw))
-	if err != nil {
-		return DraftMessage{}, err
-	}
-	to := []string{}
-	if v := m.Header.Get("To"); v != "" {
-		if list, err := mail.ParseAddressList(v); err == nil {
-			for _, a := range list {
-				to = append(to, a.Address)
-			}
-		}
-	}
-	body, err := decodeMessageBody(m.Header, m.Body)
-	if err != nil {
-		return DraftMessage{}, err
-	}
-	decoder := &mime.WordDecoder{CharsetReader: charsetReader}
-	subject, err := decoder.DecodeHeader(m.Header.Get("Subject"))
-	if err != nil {
-		return DraftMessage{}, fmt.Errorf("decode Subject: %w", err)
-	}
-	date, _ := mail.ParseDate(m.Header.Get("Date"))
-	return DraftMessage{
-		From:       m.Header.Get("From"),
-		To:         to,
-		Subject:    subject,
-		Body:       body,
-		Date:       date,
-		MessageID:  m.Header.Get("Message-ID"),
-		InReplyTo:  m.Header.Get("In-Reply-To"),
-		References: m.Header.Get("References"),
-	}, nil
-}
-
 func BuildRawMessage(from string, to []string, subject, body string) string {
 	return BuildRawMessageWithHeaders(from, to, subject, body, nil)
 }
@@ -977,29 +934,6 @@ func validateSearchCriteria(criteria string) error {
 		}
 	}
 	return nil
-}
-
-func charsetReader(charset string, input io.Reader) (io.Reader, error) {
-	encoding, err := ianaindex.MIME.Encoding(charset)
-	if err != nil || encoding == nil {
-		return nil, fmt.Errorf("unsupported MIME charset %q", charset)
-	}
-	return encoding.NewDecoder().Reader(input), nil
-}
-
-func decodeTextCharset(charset string, body []byte) (string, error) {
-	if charset == "" {
-		return string(body), nil
-	}
-	reader, err := charsetReader(charset, bytes.NewReader(body))
-	if err != nil {
-		return "", err
-	}
-	decoded, err := io.ReadAll(reader)
-	if err != nil {
-		return "", fmt.Errorf("decode MIME charset %q: %w", charset, err)
-	}
-	return string(decoded), nil
 }
 
 var quotedNameDecoder = strings.NewReplacer(`\"`, `"`, `\\`, `\`)

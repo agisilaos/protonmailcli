@@ -115,3 +115,30 @@ func TestMIMESelection(t *testing.T) {
 		})
 	}
 }
+
+func BenchmarkMIMECharset(b *testing.B) {
+	const subject = "Subject: =?windows-1252?Q?Price_=80?=\r\n"
+	const contentType = "Content-Type: text/plain; charset="
+	const quoted = "\r\nContent-Transfer-Encoding: quoted-printable\r\n\r\n"
+	for _, tc := range []struct{ charset, encoded, decoded string }{
+		{"UTF-8", "Gr=C3=BC=C3=9Fe", "Grüße"},
+		{"ISO-8859-1", "Gr=FC=DFe", "Grüße"},
+		{"windows-1252", "=80 price", "€ price"},
+	} {
+		b.Run(tc.charset, func(b *testing.B) {
+			raw := []byte(subject + contentType + tc.charset + quoted + tc.encoded)
+			var msg DraftMessage
+			var err error
+			b.ReportAllocs()
+			for b.Loop() {
+				msg, err = parseRawMessage(raw)
+				if err != nil {
+					b.Fatal(err)
+				}
+			}
+			if msg.Subject != "Price €" || msg.Body != tc.decoded {
+				b.Fatalf("decoded subject %q and body %q", msg.Subject, msg.Body)
+			}
+		})
+	}
+}
