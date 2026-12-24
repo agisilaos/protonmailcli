@@ -195,6 +195,15 @@ go test ./internal/app -run '^$' -bench '^Benchmark(BatchReceipt|DraftLookup|Bri
 go test ./internal/app -run '^$' -bench '^BenchmarkFollowReceipt$/^full512$' -benchmem -cpu 1
 ```
 
+## IMAP command benchmarks
+
+Run `go test ./internal/app -run '^$' -bench '^BenchmarkIMAPCommand$' -benchmem -cpu 1`
+to measure command dispatch and flag parsing through the first offline
+outcome. The fixtures use an invalid message ID, pending send and follow-up
+receipts, and a completed draft receipt. They bypass disk state loading
+and stop before any Bridge connection. Use the mock-server tests to check
+connection handling and protocol behavior.
+
 ## Agent contract workflow
 
 For agent-safe releases:
