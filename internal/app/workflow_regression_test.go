@@ -33,6 +33,8 @@ type workflowServer struct {
 	fetchFailure         bool
 	listFailure          bool
 	lowercaseSearch      bool
+	searchUIDs           string
+	numberFetches        bool
 	appendFailure        bool
 	appendCompletionLost bool
 	deleteFailure        bool
@@ -86,6 +88,7 @@ func newWorkflowServer(t *testing.T, s *workflowServer) imapTestEndpoint {
 				c.SetDeadline(time.Now().Add(3 * time.Second))
 				fmt.Fprint(c, "* OK synthetic\r\n")
 				r := bufio.NewReader(c)
+				fetchIndex := 0
 				for {
 					line, e := r.ReadString('\n')
 					if e != nil {
@@ -138,7 +141,11 @@ func newWorkflowServer(t *testing.T, s *workflowServer) imapTestEndpoint {
 							if s.lowercaseSearch {
 								response = "search"
 							}
-							fmt.Fprintf(c, "* %s 41\r\n%s OK searched\r\n", response, tag)
+							uids := s.searchUIDs
+							if uids == "" {
+								uids = "41"
+							}
+							fmt.Fprintf(c, "* %s %s\r\n%s OK searched\r\n", response, uids, tag)
 						case "FETCH":
 							if s.fetchFailure {
 								fmt.Fprintf(c, "%s NO synthetic fetch failure\r\n", tag)
@@ -147,6 +154,10 @@ func newWorkflowServer(t *testing.T, s *workflowServer) imapTestEndpoint {
 							} else {
 								s.mu.Lock()
 								raw := s.raw
+								if s.numberFetches {
+									fetchIndex++
+									raw = fmt.Sprintf("Subject: row %d\r\n\r\nbody %d", fetchIndex, fetchIndex)
+								}
 								s.mu.Unlock()
 								fmt.Fprintf(c, "* 1 FETCH (UID %s FLAGS () BODY[] {%d}\r\n%s\r\n)\r\n%s OK fetched\r\n", fields[3], len(raw), raw, tag)
 							}

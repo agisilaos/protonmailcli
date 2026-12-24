@@ -57,23 +57,7 @@ func (a App) cmdDraftIMAP(action string, args []string, g globalOptions, cfg con
 		if err != nil {
 			return nil, false, cliError{exit: 4, code: "imap_draft_list_failed", msg: err.Error()}
 		}
-		sortByUIDDesc(drafts)
-		start, lim := parsePage(opts.cursor, opts.limit)
-		paged, next := paginateMessages(drafts, start, lim)
-		out := make([]draftRecord, 0, len(drafts))
-		for _, d := range paged {
-			out = append(out, draftRecord{
-				ID:      imapMessageIDForMailbox(d.Mailbox, d.UID),
-				UID:     d.UID,
-				To:      d.To,
-				From:    d.From,
-				Subject: d.Subject,
-				Body:    d.Body,
-				Date:    d.Date.UTC().Format(time.RFC3339),
-				Flags:   d.Flags,
-			})
-		}
-		return draftListResponse{Drafts: out, Count: len(out), Total: len(drafts), NextCursor: next, Source: "imap"}, false, nil
+		return draftPage(drafts, mailbox, "", opts.cursor, opts.limit, true), false, nil
 	case "get":
 		fs, opts := newIMAPDraftGetFlags()
 		if err := fs.Parse(args); err != nil {

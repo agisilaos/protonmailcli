@@ -25,6 +25,12 @@ An existing message with empty or incomplete content produces a decoding error.
 Server, transport, and decoding failures remain errors rather than being
 reported as absence.
 
+Bridge search and draft listing return pages in descending numeric UID order.
+Search applies the inclusive `--since-id` bound before counting rows and
+applying the cursor. Repeated UIDs count as separate rows, even when a page
+boundary splits them. The client still fetches and decodes every match before
+pagination, so a failed fetch outside the requested page remains an error.
+
 Draft deletion requires the server to advertise `UIDPLUS` or `IMAP4rev2` before
 any flags are changed. The client marks the requested UID with `\Deleted` and uses `UID EXPUNGE`
 for that UID only. It never performs mailbox-wide `EXPUNGE`, so messages already

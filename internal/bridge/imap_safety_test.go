@@ -176,3 +176,22 @@ func TestAppendWaitsForTaggedRejectionOrContinuation(t *testing.T) {
 		})
 	}
 }
+
+func TestListMessagesOrdersNumericUIDsWithDuplicates(t *testing.T) {
+	var replies strings.Builder
+	replies.WriteString("A0001 OK selected\r\n* SEARCH 10 2 10 1\r\nA0002 OK searched\r\n")
+	for i, uid := range []string{"10", "2", "10", "1"} {
+		raw := fmt.Sprintf("Subject: row %d\r\n\r\nbody", i)
+		fmt.Fprintf(&replies, "* 1 FETCH (UID %s BODY[] {%d}\r\n%s)\r\nA%04d OK fetched\r\n", uid, len(raw), raw, i+3)
+	}
+	c := IMAPClient{r: bufio.NewReader(strings.NewReader(replies.String())), w: bufio.NewWriter(io.Discard), tag: 1}
+	messages, err := c.ListMessages("INBOX", "ALL")
+	if err != nil || len(messages) != 4 {
+		t.Fatalf("messages=%v err=%v", messages, err)
+	}
+	for i, want := range []string{"1", "2", "10", "10"} {
+		if messages[i].UID != want {
+			t.Fatalf("row %d: UID %s, want %s", i, messages[i].UID, want)
+		}
+	}
+}
