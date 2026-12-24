@@ -50,14 +50,15 @@ type DraftMessage struct {
 }
 
 type IMAPClient struct {
-	conn         net.Conn
-	r            *bufio.Reader
-	w            *bufio.Writer
-	tag          int
-	timeout      time.Duration
-	debug        bool
-	draftMailbox *DraftMailbox
-	tlsPolicy    *TLSPolicy
+	conn            net.Conn
+	r               *bufio.Reader
+	w               *bufio.Writer
+	tag             int
+	timeout         time.Duration
+	debug           bool
+	draftMailbox    *DraftMailbox
+	mailboxCommands mailboxCommands
+	tlsPolicy       *TLSPolicy
 }
 
 var ErrMessageNotFound = errors.New("message not found")
@@ -440,18 +441,45 @@ func (c *IMAPClient) login(user, pass string) error {
 	return nil
 }
 
-func (c *IMAPClient) examineMailbox(mailbox string) error {
-	if err := validateIMAPString(mailbox); err != nil {
-		return fmt.Errorf("invalid mailbox: %w", err)
+// Cache only the untagged command text. Each call still needs a fresh
+// tag and server response, even when the mailbox name is unchanged.
+type mailboxCommands struct {
+	examine, selectWrite mailboxCommand
+}
+type mailboxCommand struct {
+	name, text string
+}
+
+func (c *IMAPClient) prepareMailboxCommand(mailbox string, write bool) (string, error) {
+	slot, prefix := &c.mailboxCommands.examine, `EXAMINE "`
+	if write {
+		slot, prefix = &c.mailboxCommands.selectWrite, `SELECT "`
 	}
-	return c.simple(fmt.Sprintf(`EXAMINE "%s"`, escape(mailbox)))
+	if slot.name == mailbox && slot.text != "" {
+		return slot.text, nil
+	}
+	if err := validateIMAPString(mailbox); err != nil {
+		return "", fmt.Errorf("invalid mailbox: %w", err)
+	}
+	text := prefix + escape(mailbox) + `"`
+	*slot = mailboxCommand{name: mailbox, text: text}
+	return text, nil
+}
+
+func (c *IMAPClient) examineMailbox(mailbox string) error {
+	cmd, err := c.prepareMailboxCommand(mailbox, false)
+	if err != nil {
+		return err
+	}
+	return c.simple(cmd)
 }
 
 func (c *IMAPClient) selectMailbox(mailbox string) error {
-	if err := validateIMAPString(mailbox); err != nil {
-		return fmt.Errorf("invalid mailbox: %w", err)
+	cmd, err := c.prepareMailboxCommand(mailbox, true)
+	if err != nil {
+		return err
 	}
-	return c.simple(fmt.Sprintf(`SELECT "%s"`, escape(mailbox)))
+	return c.simple(cmd)
 }
 
 func (c *IMAPClient) searchUID(criteria string) ([]string, error) {
@@ -686,8 +714,13 @@ func (c *IMAPClient) readLine() (string, error) {
 	return out, nil
 }
 
+var imapEscaper = strings.NewReplacer(`\`, `\\`, `"`, `\"`)
+
 func escape(s string) string {
-	return strings.NewReplacer(`\`, `\\`, `"`, `\"`).Replace(s)
+	if strings.IndexByte(s, '\\') < 0 && strings.IndexByte(s, '"') < 0 {
+		return s
+	}
+	return imapEscaper.Replace(s)
 }
 
 func (c *IMAPClient) debugf(format string, args ...interface{}) {
