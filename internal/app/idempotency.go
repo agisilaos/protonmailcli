@@ -26,13 +26,21 @@ func idempotencyLookup(st *model.State, key, op string, payload any) (bool, any,
 	if key == "" {
 		return false, nil, nil
 	}
+	rec, ok := st.Idempotency[key]
+	if !ok {
+		// Batch fields encode only strings and slices. Other payloads can
+		// fail to marshal, and lookup must still return those errors.
+		switch payload.(type) {
+		case []draftCreateBatchPayloadItem, []sendManyItem:
+			return false, nil, nil
+		default:
+			_, err := payloadHash(payload)
+			return false, nil, err
+		}
+	}
 	h, err := payloadHash(payload)
 	if err != nil {
 		return false, nil, err
-	}
-	rec, ok := st.Idempotency[key]
-	if !ok {
-		return false, nil, nil
 	}
 	if rec.Operation != op || rec.PayloadHash != h {
 		return false, nil, cliError{exit: 6, code: "idempotency_conflict", msg: "idempotency key already used with different payload"}

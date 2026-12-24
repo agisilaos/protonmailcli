@@ -168,6 +168,12 @@ reported permanently absent.
 recorded outcome; changing the payload with that key reports a conflict.
 Keep keys distinct across command-level and item-level operations, and retain
 the same state file between runs.
+
+For a new command key, batch lookup skips computing a payload hash when
+there is no receipt to compare. Saving a receipt still records the full
+payload hash. An existing key still requires a matching operation and
+payload before the CLI can replay the result or report a pending operation.
+
 `draft create-many` rejects a command key already owned by another operation
 before reading the manifest or any body input, including stdin. A row whose item
 key belongs to another operation, or equals the command key, leaves its body
