@@ -68,26 +68,19 @@ func TestMissingReceiptPreservesPayloadError(t *testing.T) {
 }
 
 func BenchmarkBatchReceipt(b *testing.B) {
-	st := &model.State{Idempotency: map[string]model.IdempotencyRecord{}}
-	for i := range 100 {
-		st.Idempotency[fmt.Sprint(i)] = model.IdempotencyRecord{}
-	}
 	items := make([]draftCreateItem, 100)
 	sends := make([]sendManyItem, 100)
 	for i := range items {
 		items[i] = draftCreateItem{To: []string{"test@example.invalid"}, Subject: fmt.Sprint("Notice ", i), Body: strings.Repeat("a", 1024), bodyProvided: true}
 		sends[i] = sendManyItem{DraftID: fmt.Sprint(i + 1), ConfirmSend: fmt.Sprint(i + 1)}
 	}
-	batch, err := prepareDraftBatch(items, st, "new")
+	batch, err := prepareDraftBatch(items, newReceiptBenchmarkState(), "new")
 	if err != nil {
 		b.Fatal(err)
 	}
 	defer batch.close()
 	const draft = "draft.create-many"
 	response := batchResultResponse{Source: "imap"}
-	if err := idempotencyStore(st, "saved", draft, batch.payload, response); err != nil {
-		b.Fatal(err)
-	}
 	changed := append([]draftCreateBatchPayloadItem(nil), batch.payload...)
 	changed[0].Subject = "changed"
 	for _, tc := range []struct {
@@ -102,6 +95,10 @@ func BenchmarkBatchReceipt(b *testing.B) {
 		{"draft100Conflict", "saved", draft, changed, false, true},
 	} {
 		b.Run(tc.name, func(b *testing.B) {
+			st := newReceiptBenchmarkState()
+			if tc.hit || tc.conflict {
+				seedBenchmarkReceipt(b, st, tc.key, draft, batch.payload, response)
+			}
 			b.ReportAllocs()
 			for b.Loop() {
 				found, _, err := idempotencyLookup(st, tc.key, tc.op, tc.payload)
@@ -112,6 +109,7 @@ func BenchmarkBatchReceipt(b *testing.B) {
 		})
 	}
 	b.Run("draft100PrepareLookup", func(b *testing.B) {
+		st := newReceiptBenchmarkState()
 		b.ReportAllocs()
 		for b.Loop() {
 			prepared, err := prepareDraftBatch(items, st, "new")
@@ -128,6 +126,7 @@ func BenchmarkBatchReceipt(b *testing.B) {
 		}
 	})
 	b.Run("draft100LookupStore", func(b *testing.B) {
+		st := newReceiptBenchmarkState()
 		b.ReportAllocs()
 		for b.Loop() {
 			if found, _, err := idempotencyLookup(st, "new", draft, batch.payload); found || err != nil {

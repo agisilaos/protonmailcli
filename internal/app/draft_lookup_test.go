@@ -1,9 +1,7 @@
 package app
 
 import (
-	"encoding/json"
 	"fmt"
-	"os"
 	"reflect"
 	"strings"
 	"testing"
@@ -97,28 +95,12 @@ func FuzzDraftReceiptCompatibility(f *testing.F) {
 }
 
 func BenchmarkDraftLookup(b *testing.B) {
-	st := &model.State{Idempotency: map[string]model.IdempotencyRecord{}}
-	for i := range 100 {
-		st.Idempotency[fmt.Sprint(i)] = model.IdempotencyRecord{}
-	}
 	to := []string{"test@example.invalid"}
 	const op = "draft.create"
 	subject := strings.Clone("Notice")
 	body64 := strings.Repeat("x", 65536)
 	response := map[string]string{"draftId": "42"}
-	if e := idempotencyStore(st, "saved", op, map[string]any{"to": to, "subject": subject, "body": body64}, response); e != nil {
-		b.Fatal(e)
-	}
 	invalid := body64[:len(body64)-1] + "\xff"
-	if err := idempotencyStore(st, "invalid", op, map[string]any{"to": to, "subject": subject, "body": invalid}, response); err != nil {
-		b.Fatal(err)
-	}
-	for _, size := range []int{1024, 65536} {
-		body := body64[:size]
-		if err := idempotencyStore(st, fmt.Sprint("full", size), op, map[string]any{"to": to, "subject": subject, "body": body}, draftResponse{Draft: draftRecord{ID: "42", Body: body, To: to, Subject: subject}, Source: "imap"}); err != nil {
-			b.Fatal(err)
-		}
-	}
 	for _, tc := range []struct {
 		name, key, body      string
 		hit, conflict, store bool
@@ -134,6 +116,18 @@ func BenchmarkDraftLookup(b *testing.B) {
 		{"lookupStore64KiB", "new", body64, false, false, true},
 	} {
 		b.Run(tc.name, func(b *testing.B) {
+			st := newReceiptBenchmarkState()
+			if tc.hit || tc.conflict {
+				body := tc.body
+				if tc.conflict {
+					body = body64
+				}
+				var saved any = response
+				if strings.HasPrefix(tc.key, "full") {
+					saved = draftResponse{Draft: draftRecord{ID: "42", Body: body, To: to, Subject: subject}, Source: "imap"}
+				}
+				seedBenchmarkReceipt(b, st, tc.key, op, map[string]any{"to": to, "subject": subject, "body": body}, saved)
+			}
 			b.ReportAllocs()
 			for b.Loop() {
 				payload := draftCreatePayload{To: to, Subject: subject, Body: tc.body}
@@ -151,23 +145,14 @@ func BenchmarkDraftLookup(b *testing.B) {
 		})
 	}
 	b.Run("localPreview10x64KiB", func(b *testing.B) {
+		st := newReceiptBenchmarkState()
 		dir := b.TempDir()
-		body := dir + "/body"
-		if err := os.WriteFile(body, []byte(body64), 0600); err != nil {
-			b.Fatal(err)
-		}
+		body := writeBenchmarkFile(b, dir, "body", []byte(body64))
 		items := make([]draftCreateItem, 10)
 		for i := range items {
 			items[i] = draftCreateItem{To: to, Subject: subject, BodyFile: body, IdempotencyKey: fmt.Sprint("fresh", i)}
 		}
-		data, e := json.Marshal(items)
-		if e != nil {
-			b.Fatal(e)
-		}
-		if e = os.WriteFile(dir+"/manifest", data, 0600); e != nil {
-			b.Fatal(e)
-		}
-		args := []string{"--file", dir + "/manifest"}
+		args := []string{"--file", writeBenchmarkJSON(b, dir, "manifest", items)}
 		b.ReportAllocs()
 		for b.Loop() {
 			r, changed, err := cmdDraft("create-many", args, globalOptions{dryRun: true}, st)

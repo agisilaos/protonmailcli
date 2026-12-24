@@ -174,6 +174,22 @@ stdin draft body. The fixture matcher checks expected fields; the app preview
 tests separately check that previews omit unsaved IDs and timestamps and leave
 state unchanged.
 
+## Receipt benchmarks
+
+Create state inside each subbenchmark with `newReceiptBenchmarkState`. It
+starts with 100 unrelated receipts. Seed only the replay or conflict records
+the case needs. Keep fixture writes outside `b.Loop`. Full local previews
+time the CLI reading the files, including every receipt in the state file.
+
+Compare a suite run with a single case in a separate process to catch
+state leaking between cases. Check bytes and allocations per operation
+alongside timing, which can vary with machine load.
+
+```sh
+go test ./internal/app -run '^$' -bench '^Benchmark(BatchReceipt|DraftLookup|BridgeReceipt|LocalSend|FollowReceipt)$' -benchmem -cpu 1
+go test ./internal/app -run '^$' -bench '^BenchmarkFollowReceipt$/^full512$' -benchmem -cpu 1
+```
+
 ## Agent contract workflow
 
 For agent-safe releases:

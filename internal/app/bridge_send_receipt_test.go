@@ -84,10 +84,6 @@ func TestBridgeSendReceiptCompatibility(t *testing.T) {
 }
 
 func BenchmarkBridgeReceipt(b *testing.B) {
-	st := &model.State{Idempotency: map[string]model.IdempotencyRecord{}}
-	for i := range 100 {
-		st.Idempotency[fmt.Sprint(i)] = model.IdempotencyRecord{}
-	}
 	for _, tc := range []struct {
 		name string
 		size int
@@ -102,6 +98,7 @@ func BenchmarkBridgeReceipt(b *testing.B) {
 		{"record64KiB", 64, "store"},
 	} {
 		b.Run(tc.name, func(b *testing.B) {
+			st := newReceiptBenchmarkState()
 			d := bridge.DraftMessage{UID: "42", Mailbox: "Drafts", To: []string{"test@example.invalid"}, Subject: strings.Clone("Subject"), Body: strings.Repeat("x", tc.size*1024), InReplyTo: "<a@example.invalid>", References: "<b@example.invalid> <a@example.invalid>"}
 			id := strings.Clone("imap-v2:Drafts:42")
 			confirm := d.UID
@@ -113,9 +110,7 @@ func BenchmarkBridgeReceipt(b *testing.B) {
 			resp := map[string]any{"sent": true, "draftId": id}
 			if tc.kind == "hit" || tc.kind == "conflict" {
 				old := map[string]any{"draftId": id, "confirm": confirm, "force": false, "to": d.To, "subject": d.Subject, "body": d.Body, "headers": draftThreadHeaders(d)}
-				if e := idempotencyStore(st, key, op, old, resp); e != nil {
-					b.Fatal(e)
-				}
+				seedBenchmarkReceipt(b, st, key, op, old, resp)
 				if tc.kind == "conflict" {
 					d.References += " <extra@example.invalid>"
 				}
