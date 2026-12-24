@@ -18,6 +18,16 @@ With `PMAIL_USE_LOCAL_STATE=1`, both single and bulk sends simulate delivery in
 the local state file without credentials or an SMTP connection. Confirmation
 and force policy still apply. Successful sends report `sendPath: local_state`.
 
+`filter test` and `filter apply` search local messages. A filter matches a
+substring of the subject and body joined by one space, with Unicode lowercase
+applied to both the search text and the message. A phrase can span that
+space. Matching stops at the first occurrence in each message.
+
+`test` reports the number of matching messages and leaves tags unchanged.
+`apply` adds the tag only when its exact spelling is absent. Repeating an
+apply counts the same matches but reports zero changes if every matching
+message already has that tag.
+
 Local batch manifests honor item `idempotency_key` values. Repeating a key with
 the same recipient/content payload (and draft ID for sends) replays its receipt.
 A changed payload conflicts. Keep the same state file between invocations;

@@ -187,21 +187,8 @@ func cmdFilter(action string, args []string, g globalOptions, st *model.State) (
 		if !ok {
 			return nil, false, cliError{exit: 5, code: "not_found", msg: "filter not found"}
 		}
-		matches := 0
-		changes := 0
-		for id, m := range st.Messages {
-			hay := strings.ToLower(m.Subject + " " + m.Body)
-			if strings.Contains(hay, strings.ToLower(f.Contains)) {
-				matches++
-				if action == "apply" && !contains(m.Tags, f.AddTag) {
-					m.Tags = append(m.Tags, f.AddTag)
-					st.Messages[id] = m
-					changes++
-				}
-			}
-		}
-		changed := action == "apply" && changes > 0
-		return filterApplyResponse{FilterID: f.ID, Mode: action, Matched: matches, Changed: changes}, changed, nil
+		result := runFilter(f, action, st.Messages)
+		return result, result.Changed > 0, nil
 	default:
 		return nil, false, cliError{exit: 2, code: "usage_error", msg: "unknown filter action: " + action}
 	}
