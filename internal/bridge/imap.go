@@ -1002,8 +1002,13 @@ func decodeTextCharset(charset string, body []byte) (string, error) {
 	return string(decoded), nil
 }
 
+var quotedNameDecoder = strings.NewReplacer(`\"`, `"`, `\\`, `\`)
+
 func unescapeIMAPQuoted(value string) string {
-	return strings.NewReplacer(`\"`, `"`, `\\`, `\`).Replace(value)
+	if strings.IndexByte(value, '\\') < 0 {
+		return value
+	}
+	return quotedNameDecoder.Replace(value)
 }
 
 // ValidateKeyword accepts a user-defined IMAP flag atom, excluding system flags.

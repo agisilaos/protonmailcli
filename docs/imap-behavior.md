@@ -7,6 +7,11 @@ contain control characters; quoted mailbox names preserve literal backslashes
 and quotation marks. Tags must be ordinary IMAP keyword atoms, so a user tag
 cannot set a system flag such as `\Deleted`.
 
+For quoted mailbox names in `LIST` responses, the client decodes escaped
+quotes and backslashes exactly once. Names without escapes pass through
+unchanged, including leading and trailing spaces. The client still rejects
+invalid quoting, invalid UTF-8, and empty names.
+
 Each connection can reuse the formatted `EXAMINE` and `SELECT` commands
 for the last exact mailbox name used with each command. Every call still
 sends a fresh tagged command and checks the server response. A previous
