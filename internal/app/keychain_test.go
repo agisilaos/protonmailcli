@@ -1128,3 +1128,16 @@ func TestKeychainLogoutPreservesConcurrentHistory(t *testing.T) {
 		t.Fatal("lost account history")
 	}
 }
+
+func TestSetupRejectsDanglingStateSymlink(t *testing.T) {
+	dir := t.TempDir()
+	cfg := filepath.Join(dir, "config.toml")
+	state := filepath.Join(dir, "state.json")
+	if err := os.Symlink("config.toml", state); err != nil {
+		t.Skip(err)
+	}
+	runAuthFixture(t, []string{"--json", "--config", cfg, "--state", state}, 2, "setup", "--non-interactive", "--username", "user@example.invalid")
+	if _, err := os.Stat(cfg); !os.IsNotExist(err) {
+		t.Fatal("setup populated a dangling state alias")
+	}
+}

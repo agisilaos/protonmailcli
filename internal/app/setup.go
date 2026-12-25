@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"os"
 	"strconv"
 	"strings"
 
@@ -152,6 +153,13 @@ func (a App) cmdSetup(args []string, g globalOptions, cfgPath string) error {
 		g.noInput = true
 		return cliError{exit: 2, code: "validation_error", msg: "--username is required in non-interactive setup", hint: g.setupHint()}
 	}
+	stateIsSymlink := func() bool {
+		info, err := os.Lstat(g.statePath)
+		return err == nil && info.Mode()&os.ModeSymlink != 0
+	}
+	if stateIsSymlink() {
+		return authUsage("use the real state file path for setup")
+	}
 	if setupPathsOverlap(cfgPath, g.statePath) {
 		return authUsage("use separate paths for configuration and state")
 	}
@@ -198,7 +206,7 @@ func (a App) cmdSetup(args []string, g globalOptions, cfgPath string) error {
 		defer lock.Close()
 		checkSelection := check
 		check = func() error {
-			if !lock.Valid() || setupPathsOverlap(lock.Path, g.statePath) {
+			if !lock.Valid() || stateIsSymlink() || setupPathsOverlap(lock.Path, g.statePath) {
 				return configurationChanged()
 			}
 			return checkSelection()
