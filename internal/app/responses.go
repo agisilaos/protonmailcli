@@ -156,6 +156,30 @@ type batchResultResponse struct {
 	exitCode int
 }
 
+func newBatchResult(source string, capacity int) batchResultResponse {
+	return batchResultResponse{Source: source, Results: make([]batchItemResponse, 0, capacity)}
+}
+
+func (r *batchResultResponse) add(item batchItemResponse) {
+	r.Results = append(r.Results, item)
+	r.Count++
+	if item.OK {
+		r.Success++
+	} else {
+		r.Failed++
+	}
+}
+
+func (r *batchResultResponse) finish(failureExit int) {
+	if r.Failed == 0 {
+		return
+	}
+	r.exitCode = failureExit
+	if r.Success > 0 {
+		r.exitCode = 10
+	}
+}
+
 func (r batchResultResponse) ExitCode() int {
 	return r.exitCode
 }

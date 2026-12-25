@@ -18,210 +18,215 @@ func (a App) cmdDraftCreateManyIMAP(args []string, g globalOptions, cfg config.C
 	} else if handled {
 		return helpData, false, nil
 	}
-	if opts.idempotencyKey != "" {
-		if err := a.loadState(true, "draft.create-many", opts.idempotencyKey); err != nil {
-			return nil, false, err
-		}
-		if rec, ok := st.Idempotency[opts.idempotencyKey]; ok && rec.Operation != "draft.create-many" {
-			return nil, false, cliError{exit: 6, code: "idempotency_conflict", msg: "idempotency key already used with different operation"}
-		}
-		if err := pendingIdempotencyError(st, opts.idempotencyKey, "draft.create-many"); err != nil {
-			return nil, false, err
-		}
+	if err := a.checkBatchKey(st, opts.idempotencyKey, "draft.create-many"); err != nil {
+		return nil, false, err
 	}
 	items, err := loadBatchManifest[draftCreateItem](opts.file, opts.fromStdin)
 	if err != nil {
 		return nil, false, cliError{exit: 2, code: "validation_error", msg: err.Error()}
 	}
-	var itemKeys []string
-	if opts.idempotencyKey == "" {
-		keyed := false
-		for _, item := range items {
-			itemKeys = append(itemKeys, item.IdempotencyKey)
-			keyed = keyed || item.IdempotencyKey != ""
-		}
-		if err := a.loadState(keyed, "imap.draft.create-item", itemKeys...); err != nil {
-			return nil, false, err
-		}
+	run := draftBatchRun{imapBatch: imapBatch{app: a, cfg: cfg, state: st, options: g, key: opts.idempotencyKey}}
+	if err := run.checkItems(items); err != nil {
+		return nil, false, err
 	}
-	_, replay := st.Idempotency[opts.idempotencyKey]
-	// A completed command receipt takes precedence over its item records.
-	// Without one, report unfinished items before consuming any body source.
-	if opts.idempotencyKey == "" || !replay {
-		for _, item := range items {
-			if err := pendingIdempotencyError(st, item.IdempotencyKey, "imap.draft.create-item"); err != nil {
-				return nil, false, err
-			}
-		}
-	}
-	var dispatchWriteErr error
-	if opts.idempotencyKey == "" {
-		dispatchWriteErr = a.checkBatchStateWrite(st, g.dryRun, "imap.draft.create-item", itemKeys...)
-	} else {
-		dispatchWriteErr = a.checkStateWrite()
-	}
-	var c *bridge.IMAPClient
-	var username string
-	defer func() {
-		if c != nil {
-			_ = c.Close()
-		}
-	}()
+	defer run.close()
 
 	var payload []draftCreateBatchPayloadItem
-	var batch *preparedDraftBatch
 	if opts.idempotencyKey != "" {
-		batch, err = prepareDraftBatch(items, st, opts.idempotencyKey)
+		run.batch, err = prepareDraftBatch(items, st, opts.idempotencyKey)
 		if err != nil {
 			return nil, false, cliError{exit: 1, code: "batch_snapshot_failed", msg: err.Error()}
 		}
 		defer func() {
-			if err := batch.close(); err != nil {
+			if err := run.batch.close(); err != nil {
 				fmt.Fprintf(runtimeStderr, "warning: draft snapshot cleanup failed: %v\n", err)
 			}
 		}()
-		payload = batch.payload
+		payload = run.batch.payload
 	}
 	if found, cached, err := idempotencyLookup(st, opts.idempotencyKey, "draft.create-many", payload); err != nil {
 		return nil, false, err
 	} else if found {
 		return cached, false, nil
 	}
-	batchReserved := false
-	dispatched := false
-	examineDestination := sync.OnceValue(func() error { return c.ExamineDraftDestination() })
-	results := make([]batchItemResponse, 0, len(items))
-	success := 0
-	for i, it := range items {
-		if len(it.To) == 0 {
-			results = append(results, batchItemResponse{Index: i, OK: false, ErrorCode: "validation_error", Error: "missing to"})
-			continue
-		}
-		if err := draftItemKeyConflict(st, it.IdempotencyKey, opts.idempotencyKey); err != nil {
-			results = append(results, batchItemResponse{Index: i, ErrorCode: "idempotency_conflict", Error: err.Error()})
-			continue
-		}
-		var b string
-		var err error
-		switch {
-		case batch == nil || it.BodyFile == "":
-			b, err = loadDraftItemBody(it)
-		case batch.payload[i].bodyError != nil:
-			err = batch.payload[i].bodyError
-		default:
-			b, err = batch.readSnapshotBody(i)
-			if err != nil {
-				hint := "Restore temporary storage and retry with the same batch key."
-				if batchReserved {
-					hint = "The batch key remains pending. Keep the key and state, and reconcile the preceding rows in INBOX and Drafts before retrying missing drafts."
-				}
-				return draftCreationBatchResult(results, success), false, cliError{
-					exit: 1, code: "batch_snapshot_failed", msg: fmt.Sprintf("read private draft snapshot for item %d: %v", i, err), hint: hint,
-				}
-			}
-		}
-		if err != nil {
-			results = append(results, batchItemResponse{Index: i, OK: false, ErrorCode: "validation_error", Error: err.Error()})
-			continue
-		}
-		from := effectiveBridgeUsername(cfg, st)
-		if err := bridge.ValidateMessageHeaders(from, it.To, it.Subject, nil); err != nil {
-			results = append(results, batchItemResponse{Index: i, OK: false, ErrorCode: "validation_error", Error: err.Error()})
-			continue
-		}
-		payload := draftCreatePayload{To: it.To, Subject: it.Subject, Body: b}
-		if found, cached, err := payload.lookup(st, it.IdempotencyKey, "imap.draft.create-item"); err != nil {
-			results = append(results, batchItemResponse{Index: i, ErrorCode: errorCodeFromErr(err, "idempotency_conflict"), Error: err.Error()})
-			continue
-		} else if found {
-			item, err := replayBatchItem(cached, i)
-			if err != nil {
-				return draftCreationBatchResult(results, success), false, err
-			}
-			results = append(results, item)
-			if item.OK {
-				success++
-			}
-			continue
-		}
-		if c == nil {
-			if dispatchWriteErr != nil {
-				return draftCreationBatchResult(results, success), false, dispatchWriteErr
-			}
-			client, user, _, err := bridgeClient(cfg, st, "")
-			if err != nil {
-				return draftCreationBatchResult(results, success), false, err
-			}
-			c, username = client, user
-		}
-		if g.dryRun {
-			if err := examineDestination(); err != nil {
-				failure := draftCreationError(err)
-				results = append(results, batchItemResponse{Index: i, ErrorCode: failure.code, Error: failure.msg})
-				continue
-			}
-			results = append(results, batchItemResponse{Index: i, OK: true, DryRun: true, To: it.To, Subject: it.Subject})
-			success++
-			continue
-		}
-		raw := bridge.BuildRawMessage(username, it.To, it.Subject, b)
-		reserve := func(destination string) error {
-			if batch != nil && !batchReserved {
-				if err := reserveDraft(st, opts.idempotencyKey, "draft.create-many", batch.payload, destination, a.checkpoint); err != nil {
-					return err
-				}
-				batchReserved = true
-			}
-			if err := reserveDraft(st, it.IdempotencyKey, "imap.draft.create-item", payload, destination, a.checkpoint); err != nil {
-				return err
-			}
-			dispatched = true
-			return nil
-		}
-		saved, createPath, err := saveDraftWithFallback(c, cfg, st, username, it.To, it.Subject, b, raw, nil, reserve)
-		var intentErr *draftIntentError
-		if errors.As(err, &intentErr) {
-			message := fmt.Sprintf("could not save draft intent for batch row %d. This row was not dispatched", i)
-			if batchReserved {
-				message += ". The batch key remains pending"
-			}
-			return draftCreationBatchResult(results, success), false, draftBatchCheckpointError(intentErr.cause, message)
-		}
-		if err != nil {
-			failure := draftCreationError(err)
-			results = append(results, batchItemResponse{Index: i, ErrorCode: failure.code, Error: failure.msg})
-			if saveErr := completeDraft(st, it.IdempotencyKey, "imap.draft.create-item", payload, nil, &failure, "", a.checkpoint); saveErr != nil {
-				message := fmt.Sprintf("could not save the %s outcome for draft batch row %d", failure.code, i)
-				return draftCreationBatchResult(results, success), false, draftBatchCheckpointError(saveErr, message)
-			}
-			continue
-		}
-		result := batchItemResponse{Index: i, OK: true, DraftID: saved.ID, UID: saved.UID, CreatePath: createPath}
-		results = append(results, result)
-		success++
-		if err := completeDraft(st, it.IdempotencyKey, "imap.draft.create-item", payload, result, nil, "", a.checkpoint); err != nil {
-			message := fmt.Sprintf("created draft %s for batch row %d, but its receipt could not be saved", saved.ID, i)
-			return draftCreationBatchResult(results, success), false, draftBatchCheckpointError(err, message)
+
+	run.examineDestination = sync.OnceValue(func() error { return run.client.ExamineDraftDestination() })
+	run.result = newBatchResult("imap", len(items))
+	for i, item := range items {
+		if err := run.createItem(i, item); err != nil {
+			return draftCreationBatchResult(run.result.Results, run.result.Success), false, err
 		}
 	}
-	resp := draftCreationBatchResult(results, success)
+	resp := draftCreationBatchResult(run.result.Results, run.result.Success)
 	if !g.dryRun {
 		if err := completeDraft(st, opts.idempotencyKey, "draft.create-many", payload, resp, nil, "", a.checkpoint); err != nil {
-			if !dispatched {
-				if errors.Is(err, store.ErrCheckpointUncertain) {
-					failure := cliError{hint: err.Error()}
-					errors.As(err, &failure)
-					failure.exit, failure.code = 1, "state_save_failed"
-					failure.msg = "batch receipt was published, but its durability could not be confirmed"
-					failure.hint = "Recovered item outcomes are shown. " + failure.hint
-					return resp, false, failure
-				}
-				return resp, false, cliError{exit: 1, code: "state_save_failed", msg: "batch idempotency key was not recorded", hint: "Recovered item outcomes are shown; restore state write access before using this command key"}
-			}
-			return resp, false, draftBatchCheckpointError(err, "draft batch finished, but its final receipt could not be durably saved")
+			return resp, false, run.completionError(err)
 		}
 	}
 	return resp, false, nil
+}
+
+type draftBatchRun struct {
+	imapBatch
+	batch                     *preparedDraftBatch
+	dispatchWriteErr          error
+	examineDestination        func() error
+	batchReserved, dispatched bool
+}
+
+func (r *draftBatchRun) checkItems(items []draftCreateItem) error {
+	a, st, key := r.app, r.state, r.key
+	var itemKeys []string
+	if key == "" {
+		keyed := false
+		for _, item := range items {
+			itemKeys = append(itemKeys, item.IdempotencyKey)
+			keyed = keyed || item.IdempotencyKey != ""
+		}
+		if err := a.loadState(keyed, "imap.draft.create-item", itemKeys...); err != nil {
+			return err
+		}
+	}
+	_, replay := st.Idempotency[key]
+	// A completed command receipt takes precedence over its item records.
+	// Without one, report unfinished items before consuming any body source.
+	if key == "" || !replay {
+		for _, item := range items {
+			if err := pendingIdempotencyError(st, item.IdempotencyKey, "imap.draft.create-item"); err != nil {
+				return err
+			}
+		}
+	}
+
+	// Report preceding validation and replay results before failing a fresh row.
+	if key == "" {
+		r.dispatchWriteErr = a.checkBatchStateWrite(st, r.options.dryRun, "imap.draft.create-item", itemKeys...)
+	} else {
+		r.dispatchWriteErr = a.checkStateWrite()
+	}
+	return nil
+}
+
+func (r *draftBatchRun) createItem(i int, it draftCreateItem) error {
+	st, batch := r.state, r.batch
+	if len(it.To) == 0 {
+		r.result.add(batchItemResponse{Index: i, OK: false, ErrorCode: "validation_error", Error: "missing to"})
+		return nil
+	}
+	if err := draftItemKeyConflict(st, it.IdempotencyKey, r.key); err != nil {
+		r.result.add(batchItemResponse{Index: i, ErrorCode: "idempotency_conflict", Error: err.Error()})
+		return nil
+	}
+	var b string
+	var err error
+	switch {
+	case batch == nil || it.BodyFile == "":
+		b, err = loadDraftItemBody(it)
+	case batch.payload[i].bodyError != nil:
+		err = batch.payload[i].bodyError
+	default:
+		b, err = batch.readSnapshotBody(i)
+		if err != nil {
+			hint := "Restore temporary storage and retry with the same batch key."
+			if r.batchReserved {
+				hint = "The batch key remains pending. Keep the key and state, and reconcile the preceding rows in INBOX and Drafts before retrying missing drafts."
+			}
+			return cliError{
+				exit: 1, code: "batch_snapshot_failed", msg: fmt.Sprintf("read private draft snapshot for item %d: %v", i, err), hint: hint,
+			}
+		}
+	}
+	if err != nil {
+		r.result.add(batchItemResponse{Index: i, OK: false, ErrorCode: "validation_error", Error: err.Error()})
+		return nil
+	}
+	from := effectiveBridgeUsername(r.cfg, st)
+	if err := bridge.ValidateMessageHeaders(from, it.To, it.Subject, nil); err != nil {
+		r.result.add(batchItemResponse{Index: i, OK: false, ErrorCode: "validation_error", Error: err.Error()})
+		return nil
+	}
+	payload := draftCreatePayload{To: it.To, Subject: it.Subject, Body: b}
+	if found, cached, err := payload.lookup(st, it.IdempotencyKey, "imap.draft.create-item"); err != nil {
+		r.result.add(batchItemResponse{Index: i, ErrorCode: errorCodeFromErr(err, "idempotency_conflict"), Error: err.Error()})
+		return nil
+	} else if found {
+		return r.replay(cached, i)
+	}
+	if r.dispatchWriteErr != nil {
+		return r.dispatchWriteErr
+	}
+	if err := r.connect(""); err != nil {
+		return err
+	}
+	if r.options.dryRun {
+		if err := r.examineDestination(); err != nil {
+			failure := draftCreationError(err)
+			r.result.add(batchItemResponse{Index: i, ErrorCode: failure.code, Error: failure.msg})
+			return nil
+		}
+		r.result.add(batchItemResponse{Index: i, OK: true, DryRun: true, To: it.To, Subject: it.Subject})
+		return nil
+	}
+	return r.dispatchDraft(i, it, payload)
+}
+
+func (r *draftBatchRun) dispatchDraft(i int, it draftCreateItem, payload draftCreatePayload) error {
+	st, batch := r.state, r.batch
+	raw := bridge.BuildRawMessage(r.username, it.To, it.Subject, payload.Body)
+	reserve := func(destination string) error {
+		if batch != nil && !r.batchReserved {
+			if err := reserveDraft(st, r.key, "draft.create-many", batch.payload, destination, r.app.checkpoint); err != nil {
+				return err
+			}
+			r.batchReserved = true
+		}
+		if err := reserveDraft(st, it.IdempotencyKey, "imap.draft.create-item", payload, destination, r.app.checkpoint); err != nil {
+			return err
+		}
+		r.dispatched = true
+		return nil
+	}
+	saved, createPath, err := saveDraftWithFallback(r.client, r.cfg, st, r.username, it.To, it.Subject, payload.Body, raw, nil, reserve)
+	var intentErr *draftIntentError
+	if errors.As(err, &intentErr) {
+		message := fmt.Sprintf("could not save draft intent for batch row %d. This row was not dispatched", i)
+		if r.batchReserved {
+			message += ". The batch key remains pending"
+		}
+		return draftBatchCheckpointError(intentErr.cause, message)
+	}
+	if err != nil {
+		failure := draftCreationError(err)
+		r.result.add(batchItemResponse{Index: i, ErrorCode: failure.code, Error: failure.msg})
+		if saveErr := completeDraft(st, it.IdempotencyKey, "imap.draft.create-item", payload, nil, &failure, "", r.app.checkpoint); saveErr != nil {
+			message := fmt.Sprintf("could not save the %s outcome for draft batch row %d", failure.code, i)
+			return draftBatchCheckpointError(saveErr, message)
+		}
+		return nil
+	}
+	result := batchItemResponse{Index: i, OK: true, DraftID: saved.ID, UID: saved.UID, CreatePath: createPath}
+	r.result.add(result)
+
+	if err := completeDraft(st, it.IdempotencyKey, "imap.draft.create-item", payload, result, nil, "", r.app.checkpoint); err != nil {
+		message := fmt.Sprintf("created draft %s for batch row %d, but its receipt could not be saved", saved.ID, i)
+		return draftBatchCheckpointError(err, message)
+	}
+	return nil
+}
+
+func (r *draftBatchRun) completionError(err error) error {
+	if !r.dispatched {
+		if errors.Is(err, store.ErrCheckpointUncertain) {
+			failure := cliError{hint: err.Error()}
+			errors.As(err, &failure)
+			failure.exit, failure.code = 1, "state_save_failed"
+			failure.msg = "batch receipt was published, but its durability could not be confirmed"
+			failure.hint = "Recovered item outcomes are shown. " + failure.hint
+			return failure
+		}
+		return cliError{exit: 1, code: "state_save_failed", msg: "batch idempotency key was not recorded", hint: "Recovered item outcomes are shown; restore state write access before using this command key"}
+	}
+	return draftBatchCheckpointError(err, "draft batch finished, but its final receipt could not be durably saved")
 }
 
 func draftBatchCheckpointError(err error, message string) error {
@@ -246,11 +251,6 @@ func draftCreationBatchResult(results []batchItemResponse, success int) batchRes
 		}
 	}
 	resp := batchResultResponse{Results: results, Count: len(results), Success: success, Failed: len(results) - success, Source: "imap"}
-	if resp.Failed > 0 {
-		resp.exitCode = 4
-		if success > 0 {
-			resp.exitCode = 10
-		}
-	}
+	resp.finish(4)
 	return resp
 }

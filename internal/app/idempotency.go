@@ -137,3 +137,13 @@ func replayBatchItem(cached any, index int) (batchItemResponse, error) {
 	item.Index = index
 	return item, nil
 }
+
+func (a App) loadReceiptState(st *model.State, key, operation string) error {
+	if err := a.loadState(key != "", operation, key); err != nil {
+		return err
+	}
+	if err := receiptOperationConflict(st, key, operation); err != nil {
+		return err
+	}
+	return pendingIdempotencyError(st, key, operation)
+}
