@@ -175,6 +175,9 @@ scripts/session list
 The survey works offline using the locally recorded default branch. A session
 can appear unlanded until you fetch again. Only a clean, landed session created
 by `scripts/session start` at its original path is eligible for pruning.
+The original path is recorded in Git’s per-worktree metadata. Older sessions
+without that record stay protected. Close those individually with `end`
+after inspecting them.
 
 - `dirty` includes tracked changes, untracked files and ignored files, even
   when Git normally hides untracked files.

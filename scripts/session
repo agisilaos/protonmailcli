@@ -165,6 +165,11 @@ def worktree_path(main_checkout, name):
     return main_checkout.with_name(f"{main_checkout.name}-{name}")
 
 
+def session_origin(checkout):
+    metadata = Path(git("rev-parse", "--absolute-git-dir", cwd=checkout))
+    return metadata / "protonmailcli-session-origin"
+
+
 def start(main_checkout, name):
     if not SESSION_NAME.fullmatch(name):
         raise SessionError("use a session name such as mailbox-preview")
@@ -179,6 +184,8 @@ def start(main_checkout, name):
     try:
         git(*hooks_disabled(), "-c", f"core.hooksPath={os.devnull}", "worktree", "add",
             "--no-checkout", "--no-track", "-b", session, path, base)
+        with session_origin(path).open("xb") as record:
+            record.write(os.fsencode(path))
         git("update-ref", SESSION_BASE, base, cwd=path)
         git(
             *hooks_disabled(cwd=path),
@@ -685,6 +692,8 @@ def archive_checkout(main_checkout, checkout, session, session_base, head, archi
                     or git("rev-parse", "HEAD", cwd=moved) != head):
                 raise SessionError("the session changed before removal")
             if archive_ref:
+                require_session_origin(moved, checkout)
+                require_unused_archive(main_checkout, archive_ref)
                 git("update-ref", "--no-deref", archive_ref, head, "", cwd=main_checkout)
                 print(f"archived {archive_ref}")
             (moved / ".git").rename(gitfile)
@@ -776,6 +785,24 @@ def default_base(main_checkout):
     return branch.removeprefix("refs/remotes/origin/"), git("rev-parse", branch, cwd=main_checkout)
 
 
+def require_session_origin(checkout, original):
+    record = session_origin(checkout)
+    if not record.is_file() or record.read_bytes() != os.fsencode(original):
+        raise SessionError("cannot verify original session path")
+
+
+def require_unused_archive(main_checkout, reference):
+    # for-each-ref omits symbolic references whose targets have disappeared.
+    try:
+        git("symbolic-ref", "--quiet", "--no-recurse", reference, cwd=main_checkout)
+    except subprocess.CalledProcessError as error:
+        if error.returncode != 1:
+            raise
+        if not git("for-each-ref", "--format=%(refname)", reference, cwd=main_checkout):
+            return
+    raise SessionError(f"archive already exists at {reference}")
+
+
 def inspect_session(main_checkout, checkout, default, base):
     if checkout.is_symlink() or (checkout / ".git").is_symlink() or not checkout.is_dir():
         raise SessionError("missing or redirected checkout")
@@ -783,6 +810,7 @@ def inspect_session(main_checkout, checkout, default, base):
     if Path(common) != main_checkout / ".git" or not (checkout / ".git").is_file():
         raise SessionError("not a linked checkout of this repository")
     session, session_base = current_session(main_checkout, cwd=checkout, original=checkout)
+    require_session_origin(checkout, checkout)
     if session == default:
         raise SessionError("default branch")
     if ROOT == checkout or Path.cwd().is_relative_to(checkout):
@@ -793,8 +821,7 @@ def inspect_session(main_checkout, checkout, default, base):
     if not is_ancestor(head, base, cwd=main_checkout):
         return {"state": "unlanded", "detail": "HEAD is not on the default branch"}
     reference = f"refs/archive/worktree/{checkout.name}"
-    if git("for-each-ref", "--format=%(refname)", reference, cwd=main_checkout):
-        raise SessionError(f"archive already exists at {reference}")
+    require_unused_archive(main_checkout, reference)
     return {"state": "landed", "detail": "reached the default branch",
             "session": session, "session_base": session_base, "head": head, "ref": reference}
 

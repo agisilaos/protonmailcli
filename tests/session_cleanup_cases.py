@@ -123,3 +123,21 @@ if sys.argv[3:5] == ["worktree", "remove"]:
         self.assertEqual(self.git(self.repo, "rev-parse", self.archive_ref), head)
         self.assertIn("archive already exists", self.session(self.repo, "prune", "--apply"))
         self.assertTrue((self.worktree / "session-change").is_file())
+
+    def test_prune_keeps_relocated_and_renamed_session(self):
+        self.mark_landed()
+        other = self.root / "repo-other"
+        self.git(self.worktree, "branch", "-m", "fix/other")
+        self.git(self.repo, "worktree", "move", self.worktree, other)
+        self.assertIn("cannot verify original session path", self.session(self.repo, "list"))
+        self.assertIn("Nothing to prune", self.session(self.repo, "prune", "--apply"))
+        self.assertTrue((other / "session-change").is_file())
+
+    def test_prune_keeps_dangling_symbolic_archive(self):
+        self.mark_landed()
+        target = "refs/heads/gone"
+        self.git(self.repo, "symbolic-ref", self.archive_ref, target)
+        self.assertIn("archive already exists", self.session(self.repo, "list"))
+        self.assertIn("Nothing to prune", self.session(self.repo, "prune", "--apply"))
+        self.assertEqual(self.git(self.repo, "symbolic-ref", self.archive_ref), target)
+        self.assertTrue(self.worktree.is_dir())
