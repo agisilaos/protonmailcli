@@ -209,10 +209,10 @@ func TestKeychainFailureAndIsolation(t *testing.T) {
 	if _, _, err := resolveBridgeCredentials(cfg, st, ""); err == nil || v.ui {
 		t.Fatal("used environment fallback")
 	}
-	oldSend := smtpSendFn
-	t.Cleanup(func() { smtpSendFn = oldSend })
-	smtpSendFn = func(bridge.SMTPConfig, bridge.SendInput) error { t.Fatal("unexpected SMTP send"); return nil }
-	if _, err := createDraftViaMoveFallback(cfg, st, nil, "Drafts", id.Username, nil, "", "", "inherited", nil); err == nil || !strings.Contains(err.Error(), "Keychain") {
+
+	var transport mailTransport
+	transport.send = func(bridge.SMTPConfig, bridge.SendInput) error { t.Fatal("unexpected SMTP send"); return nil }
+	if _, err := transport.createDraftViaMoveFallback(cfg, st, nil, "Drafts", id.Username, nil, "", "", "inherited", nil); err == nil || !strings.Contains(err.Error(), "Keychain") {
 		t.Fatal("draft fallback ignored Keychain error")
 	}
 	cfg.Bridge.TLSCertFile = filepath.Join(t.TempDir(), "missing")
@@ -473,7 +473,7 @@ func TestKeychainDraftFallbackAuthError(t *testing.T) {
 	cfg := config.Default()
 	cfg.Bridge.CredentialStore = "keychain"
 	cfg.Bridge.Username = "user@example.invalid"
-	_, err := createDraftViaMoveFallback(cfg, &model.State{}, nil, "Drafts", cfg.Bridge.Username, nil, "", "", "", nil)
+	_, err := mailTransport{}.createDraftViaMoveFallback(cfg, &model.State{}, nil, "Drafts", cfg.Bridge.Username, nil, "", "", "", nil)
 	if err == nil {
 		t.Fatal("expected credential failure")
 	}
@@ -627,17 +627,17 @@ func TestKeychainSMTPPasswordPreserved(t *testing.T) {
 	}
 	const password = " fixture-password "
 	v.items[credentialItem(cfg, cfg.Bridge.Username)] = password
-	old := smtpSendFn
-	t.Cleanup(func() { smtpSendFn = old })
+
 	called := false
-	smtpSendFn = func(got bridge.SMTPConfig, _ bridge.SendInput) error {
+	var transport mailTransport
+	transport.send = func(got bridge.SMTPConfig, _ bridge.SendInput) error {
 		called = true
 		if got.Password != password {
 			t.Fatal("SMTP password changed")
 		}
 		return nil
 	}
-	code, _ := runWorkflow(t, append(args, "message", "send-many", "--stdin"), `[{"draft_id":"41","confirm_send":"41"}]`)
+	code, _ := transport.runWorkflow(t, append(args, "message", "send-many", "--stdin"), `[{"draft_id":"41","confirm_send":"41"}]`)
 	if code != 0 || !called {
 		t.Fatalf("SMTP fixture exit %d", code)
 	}

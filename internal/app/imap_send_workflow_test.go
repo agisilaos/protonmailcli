@@ -63,15 +63,15 @@ func TestPB14IMAPBatchPassesExplicitTLSTrust(t *testing.T) {
 	if err := config.Save(args[2], cfg); err != nil {
 		t.Fatal(err)
 	}
-	old := smtpSendFn
-	t.Cleanup(func() { smtpSendFn = old })
-	smtpSendFn = func(got bridge.SMTPConfig, _ bridge.SendInput) error {
+
+	var transport mailTransport
+	transport.send = func(got bridge.SMTPConfig, _ bridge.SendInput) error {
 		if got.TLSCertFile != config.Expand(cfg.Bridge.TLSCertFile) {
 			return fmt.Errorf("missing explicit TLS trust path: %q", got.TLSCertFile)
 		}
 		return nil
 	}
-	code, out := runWorkflow(t, append(args, "message", "send-many", "--stdin"), `[{"draft_id":"41","confirm_send":"41"}]`)
+	code, out := transport.runWorkflow(t, append(args, "message", "send-many", "--stdin"), `[{"draft_id":"41","confirm_send":"41"}]`)
 	if code != 0 {
 		t.Fatalf("exit=%d out=%s", code, out)
 	}

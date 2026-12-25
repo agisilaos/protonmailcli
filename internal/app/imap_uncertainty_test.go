@@ -15,15 +15,15 @@ func TestUncertainDraftDoesNotAdvertiseRetry(t *testing.T) {
 		t.Run(behavior, func(t *testing.T) {
 			port, count := draftIMAPServer(t, behavior)
 			args := append(imapCommandArgs(t, port), "draft", "create", "--to", "synthetic@example.invalid", "--body", "synthetic", "--idempotency-key", "audit-key")
-			previous := smtpSendFn
-			t.Cleanup(func() { smtpSendFn = previous })
+
 			smtpCalls := 0
-			smtpSendFn = func(bridge.SMTPConfig, bridge.SendInput) error {
+			var transport mailTransport
+			transport.send = func(bridge.SMTPConfig, bridge.SendInput) error {
 				smtpCalls++
 				return fmt.Errorf("synthetic fallback rejected")
 			}
 			var out bytes.Buffer
-			exit := Run(args, strings.NewReader(""), &out, io.Discard)
+			exit := transport.runCLI(args, strings.NewReader(""), &out, io.Discard)
 			if behavior == "reject" {
 				if exit != 4 || count.Load() != 0 || smtpCalls != 1 || !strings.Contains(out.String(), `"code":"imap_draft_create_failed"`) || !strings.Contains(out.String(), `"retryable":true`) {
 					t.Fatalf("definite failure: exit=%d appends=%d smtp=%d output=%s", exit, count.Load(), smtpCalls, out.String())

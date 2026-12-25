@@ -52,14 +52,14 @@ func BenchmarkIMAPDraftFallback(b *testing.B) {
 	} {
 		b.Run(tc.name, func(b *testing.B) {
 			b.Setenv("PMAIL_SMTP_PASSWORD", "synthetic")
-			send, open := smtpSendFn, openBridgeClientFn
-			b.Cleanup(func() { smtpSendFn, openBridgeClientFn = send, open })
+
 			primary := &fakeIMAPDraftClient{appendErr: tc.appendErr}
 			secondary := &fakeIMAPDraftClient{searchUIDs: map[string][]string{"INBOX": {"88"}, "Drafts": {"99"}}}
 			sends := 0
-			smtpSendFn = func(bridge.SMTPConfig, bridge.SendInput) error { sends++; return nil }
-			openBridgeClientFn = func(config.Config, *model.State, *bridge.TLSPolicy) (imapDraftClient, string, string, error) {
-				return secondary, "", "", nil
+			var transport mailTransport
+			transport.send = func(bridge.SMTPConfig, bridge.SendInput) error { sends++; return nil }
+			transport.reconnect = func(config.Config, *model.State, *bridge.TLSPolicy) (imapDraftClient, error) {
+				return secondary, nil
 			}
 			cfg := config.Default()
 			cfg.Bridge.Username = "user@example.invalid"
@@ -68,7 +68,7 @@ func BenchmarkIMAPDraftFallback(b *testing.B) {
 			b.ReportAllocs()
 			for b.Loop() {
 				sends, secondary.moved = 0, false
-				draft, path, err := saveDraftWithFallback(primary, cfg, st, cfg.Bridge.Username, to, "s", "b", "raw", nil, nil)
+				draft, path, err := transport.saveDraftWithFallback(primary, cfg, st, cfg.Bridge.Username, to, "s", "b", "raw", nil, nil)
 				if draft.UID != tc.uid || path != tc.path || !errors.Is(err, tc.wantErr) || secondary.moved != (tc.appendErr == bridge.ErrAppendRejected) || sends != tc.sends {
 					b.Fatalf("uid=%q path=%q sends=%d moved=%v err=%v", draft.UID, path, sends, secondary.moved, err)
 				}

@@ -12,8 +12,7 @@ import (
 )
 
 func TestDraftCreationNeedsSelectableDestinationBeforeFallback(t *testing.T) {
-	prev := smtpSendFn
-	t.Cleanup(func() { smtpSendFn = prev })
+
 	for _, tc := range []struct {
 		name   string
 		rows   []string
@@ -26,13 +25,14 @@ func TestDraftCreationNeedsSelectableDestinationBeforeFallback(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			smtpCalls := 0
-			smtpSendFn = func(bridge.SMTPConfig, bridge.SendInput) error {
+			var transport mailTransport
+			transport.send = func(bridge.SMTPConfig, bridge.SendInput) error {
 				smtpCalls++
 				return errors.New("fixture SMTP call")
 			}
 			server := &workflowServer{listRows: tc.rows, unavailableMailbox: tc.reject}
 			args := append(imapCommandArgs(t, newWorkflowServer(t, server)), "draft", "create", "--to", "recipient@example.invalid", "--body", "fixture")
-			code, out := runWorkflow(t, args, "")
+			code, out := transport.runWorkflow(t, args, "")
 			commands, _ := server.snapshot()
 			if code != 4 || !strings.Contains(out, "imap_draft_create_failed") || smtpCalls != 0 || strings.Contains(strings.Join(commands, "\n"), " APPEND ") {
 				t.Fatalf("exit=%d smtp=%d commands=%v output=%s", code, smtpCalls, commands, out)
@@ -132,10 +132,10 @@ func (*vanishedDraftMailbox) ExamineDraftDestination() error {
 }
 
 func TestDraftFallbackChecksDestinationAfterAppendRejection(t *testing.T) {
-	prev := smtpSendFn
-	t.Cleanup(func() { smtpSendFn = prev })
+
 	smtpCalls := 0
-	smtpSendFn = func(bridge.SMTPConfig, bridge.SendInput) error {
+	var transport mailTransport
+	transport.send = func(bridge.SMTPConfig, bridge.SendInput) error {
 		smtpCalls++
 		return errors.New("fixture SMTP call")
 	}
@@ -143,7 +143,7 @@ func TestDraftFallbackChecksDestinationAfterAppendRejection(t *testing.T) {
 	cfg := config.Default()
 	cfg.Bridge.Username = "user@example.invalid"
 	client := &vanishedDraftMailbox{fakeIMAPDraftClient{appendErr: bridge.ErrAppendRejected}}
-	_, _, err := saveDraftWithFallback(client, cfg, &model.State{}, cfg.Bridge.Username, nil, "", "", "", nil, nil)
+	_, _, err := transport.saveDraftWithFallback(client, cfg, &model.State{}, cfg.Bridge.Username, nil, "", "", "", nil, nil)
 	if smtpCalls != 0 || err == nil || !strings.Contains(err.Error(), "draft mailbox has disappeared") {
 		t.Fatalf("smtp=%d err=%v", smtpCalls, err)
 	}

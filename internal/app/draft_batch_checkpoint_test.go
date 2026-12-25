@@ -54,12 +54,12 @@ func TestDraftBatchReportsOutcomesOnCheckpointFailure(t *testing.T) {
 				rows = append(rows, later)
 			}
 			input := "[" + strings.Join(rows, ",") + "]"
-			previous := smtpSendFn
-			t.Cleanup(func() { smtpSendFn = previous })
-			smtpSendFn = func(bridge.SMTPConfig, bridge.SendInput) error { return errors.New("synthetic fallback rejection") }
+
+			var transport mailTransport
+			transport.send = func(bridge.SMTPConfig, bridge.SendInput) error { return errors.New("synthetic fallback rejection") }
 			disk := store.New(path)
 			var out bytes.Buffer
-			app := App{Stdout: &out, Stderr: io.Discard, Stdin: strings.NewReader(input), checkpoint: func(st model.State) error {
+			app := App{transport: transport, Stdout: &out, Stderr: io.Discard, Stdin: strings.NewReader(input), checkpoint: func(st model.State) error {
 				if st.Idempotency[tc.key].Status == tc.failStatus {
 					return errors.New("checkpoint unavailable")
 				}
@@ -114,7 +114,7 @@ func TestDraftBatchReportsOutcomesOnCheckpointFailure(t *testing.T) {
 				t.Fatalf("outer reservation missing during recovery: %s", &out)
 			}
 			if durableStatus == "pending" || state.Idempotency["batch"].Status == "pending" {
-				replayCode, replay := runWorkflow(t, args, input)
+				replayCode, replay := transport.runWorkflow(t, args, input)
 				if replayCode != 4 || !strings.Contains(replay, "unfinished recovery record") || int(appends.Load()) != tc.appends {
 					t.Fatalf("pending receipt did not stop replay: exit=%d appends=%d output=%s", replayCode, appends.Load(), replay)
 				}

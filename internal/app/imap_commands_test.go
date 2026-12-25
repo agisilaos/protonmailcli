@@ -10,29 +10,23 @@ import (
 )
 
 func TestSaveDraftWithFallbackWhenAppendFails(t *testing.T) {
-	prevSend := smtpSendFn
-	prevOpen := openBridgeClientFn
-	defer func() {
-		smtpSendFn = prevSend
-		openBridgeClientFn = prevOpen
-	}()
-
 	smtpCalled := false
-	smtpSendFn = func(_ bridge.SMTPConfig, _ bridge.SendInput) error {
+	var transport mailTransport
+	transport.send = func(_ bridge.SMTPConfig, _ bridge.SendInput) error {
 		smtpCalled = true
 		return nil
 	}
 
 	fake := &fakeIMAPDraftClient{searchUIDs: map[string][]string{"INBOX": {"88"}, "Brouillons": {"99"}}, draftMailbox: "Changed role"}
-	openBridgeClientFn = func(_ config.Config, _ *model.State, _ *bridge.TLSPolicy) (imapDraftClient, string, string, error) {
-		return fake, "u", "p", nil
+	transport.reconnect = func(_ config.Config, _ *model.State, _ *bridge.TLSPolicy) (imapDraftClient, error) {
+		return fake, nil
 	}
 
 	primary := &fakeIMAPDraftClient{appendErr: bridge.ErrAppendRejected, draftMailbox: "Brouillons"}
 	t.Setenv("PMAIL_SMTP_PASSWORD", "secret")
 	cfg := config.Default()
 	cfg.Bridge.Username = "u@example.com"
-	draft, createPath, err := saveDraftWithFallback(primary, cfg, &model.State{Auth: model.AuthState{Username: "u@example.com"}}, "u@example.com", []string{"a@example.com"}, "s", "b", "raw", nil, nil)
+	draft, createPath, err := transport.saveDraftWithFallback(primary, cfg, &model.State{Auth: model.AuthState{Username: "u@example.com"}}, "u@example.com", []string{"a@example.com"}, "s", "b", "raw", nil, nil)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -49,7 +43,7 @@ func TestSaveDraftWithFallbackWhenAppendFails(t *testing.T) {
 
 func TestSaveDraftWithFallbackReturnsAppendPathOnSuccess(t *testing.T) {
 	primary := &fakeIMAPDraftClient{appendUID: "77"}
-	draft, createPath, err := saveDraftWithFallback(primary, config.Default(), &model.State{}, "u@example.com", []string{"a@example.com"}, "s", "b", "raw", nil, nil)
+	draft, createPath, err := mailTransport{}.saveDraftWithFallback(primary, config.Default(), &model.State{}, "u@example.com", []string{"a@example.com"}, "s", "b", "raw", nil, nil)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -81,7 +75,7 @@ func TestSortedUserKeywords(t *testing.T) {
 
 func TestUncertainAppendDoesNotAttemptSMTPFallback(t *testing.T) {
 	primary := &fakeIMAPDraftClient{appendErr: bridge.ErrAppendUncertain}
-	draft, path, err := saveDraftWithFallback(primary, config.Default(), &model.State{}, "synthetic@example.com", []string{"recipient@example.com"}, "s", "b", "raw", nil, nil)
+	draft, path, err := mailTransport{}.saveDraftWithFallback(primary, config.Default(), &model.State{}, "synthetic@example.com", []string{"recipient@example.com"}, "s", "b", "raw", nil, nil)
 	if !errors.Is(err, bridge.ErrAppendUncertain) || draft.UID != "" || path != "" {
 		t.Fatalf("uncertain append was replaced by fallback: uid=%q path=%q err=%v", draft.UID, path, err)
 	}
@@ -89,7 +83,7 @@ func TestUncertainAppendDoesNotAttemptSMTPFallback(t *testing.T) {
 
 func TestUncertainDraftBatchReportsFailure(t *testing.T) {
 	primary := &fakeIMAPDraftClient{appendErr: bridge.ErrAppendUncertain}
-	_, _, err := saveDraftWithFallback(primary, config.Default(), &model.State{}, "synthetic@example.com", nil, "s", "b", "raw", nil, nil)
+	_, _, err := mailTransport{}.saveDraftWithFallback(primary, config.Default(), &model.State{}, "synthetic@example.com", nil, "s", "b", "raw", nil, nil)
 	if !errors.Is(err, bridge.ErrAppendUncertain) {
 		t.Fatal(err)
 	}

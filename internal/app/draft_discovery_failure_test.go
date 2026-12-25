@@ -18,15 +18,15 @@ func (*unresolvedDraftClient) DraftMailboxName() (string, error) {
 
 func TestDraftDiscoveryFailureStopsBeforeFallback(t *testing.T) {
 	t.Setenv("PMAIL_SMTP_PASSWORD", "fixture")
-	original := smtpSendFn
-	t.Cleanup(func() { smtpSendFn = original })
-	smtpSendFn = func(bridge.SMTPConfig, bridge.SendInput) error {
+
+	var transport mailTransport
+	transport.send = func(bridge.SMTPConfig, bridge.SendInput) error {
 		t.Fatal("attempted SMTP fallback without a resolved draft mailbox")
 		return nil
 	}
 	cfg := config.Default()
 	cfg.Bridge.Username = "fixture@example.invalid"
-	_, _, err := saveDraftWithFallback(&unresolvedDraftClient{}, cfg, &model.State{}, cfg.Bridge.Username, nil, "", "", "", nil, nil)
+	_, _, err := transport.saveDraftWithFallback(&unresolvedDraftClient{}, cfg, &model.State{}, cfg.Bridge.Username, nil, "", "", "", nil, nil)
 	if err == nil || err.Error() != "incomplete listing" {
 		t.Fatalf("discovery error=%v", err)
 	}

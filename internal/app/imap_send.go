@@ -11,8 +11,6 @@ import (
 	"protonmailcli/internal/store"
 )
 
-var smtpSendFn = bridge.Send
-
 func (a App) cmdSendIMAP(args []string, g globalOptions, cfg config.Config, st *model.State) (any, bool, error) {
 	fs, opts := newIMAPMessageSendFlags()
 	if helpData, handled, err := parseFlagSetWithHelp(fs, args, g, "message send", a.Stdout); err != nil {
@@ -58,7 +56,7 @@ func (a App) cmdSendIMAP(args []string, g globalOptions, cfg config.Config, st *
 	if err := reserveSend(st, opts.idempotencyKey, request.operation, payload, imapMessageIDForMailbox(mailbox, uid), a.checkpoint); err != nil {
 		return nil, false, err
 	}
-	err = bridge.Send(bridgeSMTPConfig(cfg, username, password, c.TLSPolicy()), bridge.SendInput{From: username, To: d.To, Subject: d.Subject, Body: d.Body, ExtraHeaders: draftThreadHeaders(d)})
+	err = a.transport.sendSMTP(bridgeSMTPConfig(cfg, username, password, c.TLSPolicy()), bridge.SendInput{From: username, To: d.To, Subject: d.Subject, Body: d.Body, ExtraHeaders: draftThreadHeaders(d)})
 	if err != nil {
 		return nil, false, messageSendFailure(err, imapMessageIDForMailbox(mailbox, uid), opts.idempotencyKey != "")
 	}

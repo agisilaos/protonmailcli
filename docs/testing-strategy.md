@@ -57,6 +57,14 @@ Choose the fixture closest to the behavior under test.
 | Individual IMAP commands and synthetic messages | [IMAP exchanges](../internal/bridge/imap_fixture_test.go) |
 | SMTP replies, certificates and TLS modes | [SMTP server](../internal/bridge/smtp_fixture_test.go) |
 
+For tests that intercept SMTP or the IMAP reconnect after draft fallback,
+give each command its own `mailTransport` and call its `runWorkflow` helper.
+An unset operation uses the real Bridge implementation. Use loopback endpoints
+and synthetic credentials for those operations. Set up environment variables
+before starting concurrent commands. `TestConcurrentDraftFallbackTransports`
+checks that overlapping commands keep their own recipients, certificate
+policies and destination UIDs.
+
 The [session test runner](../tests/session-script-test.py) sets up the local
 repositories for the [end](../tests/session_end_cases.py),
 [rebase](../tests/session_rebase_cases.py) and [push](../tests/session_push_cases.py)

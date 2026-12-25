@@ -19,6 +19,15 @@ import (
 	"protonmailcli/internal/config"
 )
 
+func bridgeE2ETransport(send func(bridge.SMTPConfig, bridge.SendInput) error) mailTransport {
+	if strings.TrimSpace(os.Getenv("PMAIL_E2E_REAL_SEND")) != "1" {
+		send = func(bridge.SMTPConfig, bridge.SendInput) error {
+			return errors.New("Bridge integration test SMTP delivery requires PMAIL_E2E_REAL_SEND=1")
+		}
+	}
+	return mailTransport{send: send}
+}
+
 func TestBridgeE2EDraftCreateSearchSend(t *testing.T) {
 	if strings.TrimSpace(os.Getenv("PMAIL_E2E_BRIDGE")) != "1" {
 		t.Skip("set PMAIL_E2E_BRIDGE=1 to run bridge integration tests")
@@ -30,8 +39,8 @@ func TestBridgeE2EDraftCreateSearchSend(t *testing.T) {
 		t.Fatal("PMAIL_E2E_USERNAME and PMAIL_E2E_PASSWORD are required")
 	}
 
-	cfgPath, statePath, passPath := prepareBridgeE2E(t, username, password)
-	mustRunJSON(t, []string{
+	transport, cfgPath, statePath, passPath := prepareBridgeE2E(t, username, password, bridge.Send)
+	transport.mustRunJSON(t, []string{
 		"--json", "--no-input",
 		"--config", cfgPath, "--state", statePath,
 		"auth", "login",
@@ -41,7 +50,7 @@ func TestBridgeE2EDraftCreateSearchSend(t *testing.T) {
 
 	token := fmt.Sprintf("e2e-%d", time.Now().UnixNano())
 	subject := "pmailcli integration " + token
-	create := mustRunJSON(t, []string{
+	create := transport.mustRunJSON(t, []string{
 		"--json", "--no-input",
 		"--config", cfgPath, "--state", statePath,
 		"draft", "create",
@@ -57,7 +66,7 @@ func TestBridgeE2EDraftCreateSearchSend(t *testing.T) {
 	deadline := time.Now().Add(15 * time.Second)
 	found := false
 	for time.Now().Before(deadline) {
-		search := mustRunJSON(t, []string{
+		search := transport.mustRunJSON(t, []string{
 			"--json", "--no-input",
 			"--config", cfgPath, "--state", statePath,
 			"search", "drafts",
@@ -75,7 +84,7 @@ func TestBridgeE2EDraftCreateSearchSend(t *testing.T) {
 	}
 
 	sendArgs := bridgeE2ESendArgs(cfgPath, statePath, draftID, passPath, strings.TrimSpace(os.Getenv("PMAIL_E2E_REAL_SEND")) == "1")
-	send := mustRunJSON(t, sendArgs)
+	send := transport.mustRunJSON(t, sendArgs)
 	if strings.TrimSpace(os.Getenv("PMAIL_E2E_REAL_SEND")) == "1" {
 		if sent, _ := dig(send, "data", "sent").(bool); !sent {
 			t.Fatalf("expected sent response: %#v", send)
@@ -87,15 +96,9 @@ func TestBridgeE2EDraftCreateSearchSend(t *testing.T) {
 	}
 }
 
-func prepareBridgeE2E(t *testing.T, username, password string) (cfgPath, statePath, passPath string) {
+func prepareBridgeE2E(t *testing.T, username, password string, send func(bridge.SMTPConfig, bridge.SendInput) error) (transport mailTransport, cfgPath, statePath, passPath string) {
 	t.Helper()
-	if strings.TrimSpace(os.Getenv("PMAIL_E2E_REAL_SEND")) != "1" {
-		previous := smtpSendFn
-		t.Cleanup(func() { smtpSendFn = previous })
-		smtpSendFn = func(bridge.SMTPConfig, bridge.SendInput) error {
-			return errors.New("Bridge rejected draft creation by IMAP; SMTP fallback requires PMAIL_E2E_REAL_SEND=1")
-		}
-	}
+	transport = bridgeE2ETransport(send)
 	host := envOr("PMAIL_E2E_HOST", "127.0.0.1")
 	imapPort := envIntOr("PMAIL_E2E_IMAP_PORT", 1143)
 	smtpPort := envIntOr("PMAIL_E2E_SMTP_PORT", 1025)
@@ -107,7 +110,7 @@ func prepareBridgeE2E(t *testing.T, username, password string) (cfgPath, statePa
 		t.Fatalf("write pass file: %v", err)
 	}
 
-	mustRunJSON(t, []string{
+	transport.mustRunJSON(t, []string{
 		"--json", "--no-input",
 		"--config", cfgPath, "--state", statePath,
 		"setup", "--non-interactive",
@@ -127,7 +130,7 @@ func prepareBridgeE2E(t *testing.T, username, password string) (cfgPath, statePa
 			t.Fatalf("save E2E certificate trust: %v", err)
 		}
 	}
-	return cfgPath, statePath, passPath
+	return transport, cfgPath, statePath, passPath
 }
 
 func TestBridgeE2EExplicitCertificateConfiguration(t *testing.T) {
@@ -139,7 +142,7 @@ func TestBridgeE2EExplicitCertificateConfiguration(t *testing.T) {
 	for _, certificateFile := range []string{"", filepath.Join(t.TempDir(), "bridge.pem"), "~/bridge.pem"} {
 		t.Run(certificateFile, func(t *testing.T) {
 			t.Setenv("PMAIL_E2E_TLS_CERT_FILE", certificateFile)
-			cfgPath, _, _ := prepareBridgeE2E(t, "fixture@example.invalid", "synthetic-only")
+			_, cfgPath, _, _ := prepareBridgeE2E(t, "fixture@example.invalid", "synthetic-only", bridge.Send)
 			cfg, err := config.Load(cfgPath)
 			if err != nil {
 				t.Fatal(err)
@@ -151,11 +154,11 @@ func TestBridgeE2EExplicitCertificateConfiguration(t *testing.T) {
 	}
 }
 
-func mustRunJSON(t *testing.T, args []string) map[string]any {
+func (m mailTransport) mustRunJSON(t *testing.T, args []string) map[string]any {
 	t.Helper()
 	var stdout bytes.Buffer
 	var stderr bytes.Buffer
-	exit := Run(args, bytes.NewBuffer(nil), &stdout, &stderr)
+	exit := m.runCLI(args, bytes.NewBuffer(nil), &stdout, &stderr)
 	if exit != 0 {
 		t.Fatalf("command failed exit=%d args=%v stdout=%s stderr=%s", exit, args, stdout.String(), stderr.String())
 	}
@@ -243,7 +246,7 @@ func TestBridgeE2ESafeSendArguments(t *testing.T) {
 		t.Fatalf("create: %d %s", code, out)
 	}
 	id := regressionData(t, out)["draft"].(map[string]any)["id"].(string)
-	result := mustRunJSON(t, bridgeE2ESendArgs(c.config, c.state, id, "unused-local-password", false))
+	result := bridgeE2ETransport(bridge.Send).mustRunJSON(t, bridgeE2ESendArgs(c.config, c.state, id, "unused-local-password", false))
 	if dig(result, "data", "wouldSend") != true {
 		t.Fatalf("expected dry-run plan: %#v", result)
 	}
@@ -270,19 +273,41 @@ func TestBridgeE2EFallbackRequiresExplicitRealSend(t *testing.T) {
 			}
 			t.Setenv("PMAIL_E2E_TLS_CERT_FILE", cert)
 			calls := 0
-			oldSend := smtpSendFn
-			t.Cleanup(func() { smtpSendFn = oldSend })
-			smtpSendFn = func(bridge.SMTPConfig, bridge.SendInput) error {
+			send := func(bridge.SMTPConfig, bridge.SendInput) error {
 				calls++
 				return errors.New("synthetic SMTP rejected")
 			}
-			cfg, state, _ := prepareBridgeE2E(t, "fixture@example.invalid", "synthetic-only")
-			code, out := runWorkflow(t, []string{"--json", "--config", cfg, "--state", state, "draft", "create",
+			transport, cfg, state, _ := prepareBridgeE2E(t, "fixture@example.invalid", "synthetic-only", send)
+			code, out := transport.runWorkflow(t, []string{"--json", "--config", cfg, "--state", state, "draft", "create",
 				"--to", "fixture@example.invalid", "--body", "fixture"}, "")
 			commands, _ := server.snapshot()
 			if code != 4 || !strings.Contains(strings.Join(commands, "\n"), " APPEND ") ||
 				(optIn == "" && (calls != 0 || !strings.Contains(out, "PMAIL_E2E_REAL_SEND"))) || (optIn == "1" && calls != 1) {
 				t.Fatalf("opt-in=%q, exit=%d SMTP calls=%d output=%s", optIn, code, calls, out)
+			}
+		})
+	}
+}
+
+func TestBridgeE2ESendGuardBlocksConfirmedSends(t *testing.T) {
+	t.Setenv("PMAIL_E2E_REAL_SEND", "")
+	transport := bridgeE2ETransport(func(bridge.SMTPConfig, bridge.SendInput) error {
+		t.Fatal("confirmed send bypassed the integration test guard")
+		return nil
+	})
+	for _, tc := range []struct {
+		args  []string
+		input string
+		exit  int
+	}{
+		{[]string{"message", "send", "--draft-id", "41", "--confirm-send", "41"}, "", 4},
+		{[]string{"message", "send-many", "--stdin"}, `[{"draft_id":"41","confirm_send":"41"}]`, 1},
+	} {
+		t.Run(tc.args[1], func(t *testing.T) {
+			args := imapCommandArgs(t, newWorkflowServer(t, &workflowServer{}))
+			code, out := transport.runWorkflow(t, append(args, tc.args...), tc.input)
+			if code != tc.exit || !strings.Contains(out, "PMAIL_E2E_REAL_SEND=1") {
+				t.Fatalf("exit=%d output=%s", code, out)
 			}
 		})
 	}

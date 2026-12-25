@@ -37,12 +37,12 @@ func TestKeyedDraftRecovery(t *testing.T) {
 					args = append(args, "create", "--to", "synthetic@example.invalid", "--body", "one")
 				}
 				args = append(args, "--idempotency-key", "durable-key")
-				previous := smtpSendFn
-				t.Cleanup(func() { smtpSendFn = previous })
+
 				smtpCalls := 0
-				smtpSendFn = func(bridge.SMTPConfig, bridge.SendInput) error { smtpCalls++; return fmt.Errorf("unexpected fallback") }
+				var transport mailTransport
+				transport.send = func(bridge.SMTPConfig, bridge.SendInput) error { smtpCalls++; return fmt.Errorf("unexpected fallback") }
 				var out bytes.Buffer
-				first := Run(args, strings.NewReader(input), &out, io.Discard)
+				first := transport.runCLI(args, strings.NewReader(input), &out, io.Discard)
 				expectedExit := 4
 				if behavior == "confirmed" {
 					expectedExit = 0
@@ -67,7 +67,7 @@ func TestKeyedDraftRecovery(t *testing.T) {
 				// An unusable server after the first run proves replay precedes connection.
 				t.Setenv("PMAIL_SMTP_PASSWORD", "")
 				out.Reset()
-				second := Run(args, strings.NewReader(input), &out, io.Discard)
+				second := transport.runCLI(args, strings.NewReader(input), &out, io.Discard)
 				if second != first || count.Load() != expectedCount || smtpCalls != 0 {
 					t.Fatalf("replay exit=%d want=%d appends=%d smtp=%d output=%s", second, first, count.Load(), smtpCalls, out.String())
 				}

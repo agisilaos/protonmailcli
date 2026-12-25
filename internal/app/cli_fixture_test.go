@@ -3,6 +3,7 @@ package app
 import (
 	"bytes"
 	"encoding/json"
+	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -12,8 +13,17 @@ import (
 
 func runWorkflow(t *testing.T, args []string, input string) (int, string) {
 	t.Helper()
+	return mailTransport{}.runWorkflow(t, args, input)
+}
+
+func (m mailTransport) runCLI(args []string, in io.Reader, out, errw io.Writer) int {
+	return (App{transport: m, Stdin: in, Stdout: out, Stderr: errw}).run(args)
+}
+
+func (m mailTransport) runWorkflow(t *testing.T, args []string, input string) (int, string) {
+	t.Helper()
 	var out, stderr bytes.Buffer
-	code := Run(args, strings.NewReader(input), &out, &stderr)
+	code := m.runCLI(args, strings.NewReader(input), &out, &stderr)
 	return code, out.String()
 }
 

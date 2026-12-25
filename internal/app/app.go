@@ -14,6 +14,7 @@ import (
 )
 
 type App struct {
+	transport       mailTransport
 	loadState       func(write bool, operation string, keys ...string) error
 	stateWriteError func() error
 	checkpoint      func(model.State) error
