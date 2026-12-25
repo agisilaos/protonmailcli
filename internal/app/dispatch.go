@@ -1,0 +1,97 @@
+package app
+
+import (
+	"protonmailcli/internal/config"
+	"protonmailcli/internal/model"
+)
+
+// Use the same backend for state access and dispatch.
+type commandRoute struct {
+	resource, action string
+	args             []string
+	local            bool
+}
+
+func (a App) dispatch(route commandRoute, g globalOptions, cfg config.Config, state *model.State) (any, bool, error) {
+	resource, action, args := route.resource, route.action, route.args
+	if action == "" {
+		switch resource {
+		case "auth", "bridge", "mailbox", "draft", "message", "search", "tag", "filter":
+			return nil, false, cliError{exit: 2, code: "usage_error", msg: resource + " action required"}
+		}
+	}
+	switch resource {
+	case "doctor":
+		if action != "" {
+			return nil, false, cliError{exit: 2, code: "usage_error", msg: "doctor does not take an action"}
+		}
+		return cmdDoctor(cfg, state)
+	case "auth":
+		return a.cmdAuth(action, args, g, cfg, state)
+	case "bridge":
+		return cmdBridge(action, args, cfg, state)
+	case "mailbox":
+		if route.local {
+			return a.cmdMailbox(action, args, g, state)
+		}
+		return a.cmdMailboxIMAP(action, args, g, cfg, state)
+	case "draft":
+		if route.local {
+			return a.cmdDraft(action, args, g, state)
+		}
+		return a.cmdDraftIMAP(action, args, g, cfg, state)
+	case "message":
+		if route.local {
+			return a.cmdMessage(action, args, g, cfg, state)
+		}
+		return a.cmdMessageIMAP(action, args, g, cfg, state)
+	case "search":
+		if route.local {
+			return a.cmdSearch(action, args, g, state)
+		}
+		return a.cmdSearchIMAP(action, args, g, cfg, state)
+	case "tag":
+		if route.local {
+			return a.cmdTag(action, args, g, state)
+		}
+		return a.cmdTagIMAP(action, args, g, cfg, state)
+	case "filter":
+		return a.cmdFilter(action, args, g, state)
+	default:
+		return nil, false, cliError{exit: 2, code: "usage_error", msg: "unknown resource: " + resource}
+	}
+}
+
+type stateAccess int
+
+const (
+	readState stateAccess = iota
+	writeState
+	handlerLoadsState
+)
+
+func (r commandRoute) stateAccess() stateAccess {
+	// Bridge message handlers validate an ID or parse receipt keys before loading.
+	if !r.local && r.resource == "message" {
+		return handlerLoadsState
+	}
+	switch r.resource + " " + r.action {
+	case "auth login", "auth logout", "filter create", "filter delete", "filter apply":
+		return writeState
+	case "draft create", "draft create-many":
+		if !r.local {
+			return handlerLoadsState
+		}
+		return writeState
+	case "message send", "message send-many", "message follow-up",
+		"draft update", "draft delete", "tag create", "tag add", "tag remove":
+		if r.local {
+			return writeState
+		}
+	case "bridge account":
+		if len(r.args) > 0 && r.args[0] == "use" {
+			return writeState
+		}
+	}
+	return readState
+}

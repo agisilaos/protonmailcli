@@ -3,6 +3,7 @@ package app
 import (
 	"flag"
 	"io"
+	"strings"
 )
 
 type setupFlags struct {
@@ -431,4 +432,12 @@ func newAuthLoginFlags() (*flag.FlagSet, *authLoginFlags) {
 	fs.StringVar(&opts.username, "username", "", "Bridge username/email")
 	fs.StringVar(&opts.passwordFile, "password-file", "", "path to Bridge password file")
 	return fs, opts
+}
+
+type sliceFlag []string
+
+func (s *sliceFlag) String() string { return strings.Join(*s, ",") }
+func (s *sliceFlag) Set(v string) error {
+	*s = append(*s, v)
+	return nil
 }

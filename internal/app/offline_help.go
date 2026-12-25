@@ -3,6 +3,7 @@ package app
 import (
 	"errors"
 	"flag"
+	"fmt"
 	"io"
 	"strings"
 )
@@ -72,4 +73,30 @@ func commandHelpNotes(name string) string {
 	default:
 		return "Example: protonmailcli " + name
 	}
+}
+
+func printHelp(w io.Writer) {
+	fmt.Fprintln(w, `protonmailcli - Proton Mail Bridge CLI
+
+Usage:
+  protonmailcli [global flags] <resource> <action> [args]
+  protonmailcli setup [flags]
+  protonmailcli doctor
+  protonmailcli completion <bash|zsh|fish>
+
+Resources:
+  setup
+  bridge     account list|use
+  auth       login|status|logout
+  draft      create|create-many|update|get|list|delete
+  message    send|send-many|get|follow-up
+  search     messages|drafts
+  mailbox    list|resolve
+  tag        list|create|add|remove
+  filter     list|create|delete|test|apply
+
+Global flags:
+  --json --plain --no-input --dry-run --profile <name> --config <path> --state <path>
+  --expect-account <username>  Require this Bridge account for mail commands
+  -h, --help  --version`)
 }

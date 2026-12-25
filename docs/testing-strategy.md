@@ -33,6 +33,12 @@ The concurrency tests give overlapping `Run` calls separate streams and check
 that help, batch input, confirmation decisions and warnings stay with the
 invocation that owns them.
 
+For changes to command routing or state access, check that a competing writer
+blocks a keyed mutation while a preview can still report pending recovery.
+`TestPendingSendBatchStateOrdering` checks both paths and verifies that the
+account check precedes replay. `TestStateLockReleasedBeforeWritingResult`
+checks that rendering starts after the writer releases the lock.
+
 When changing delivery code, verify that a missing acknowledgement cannot
 cause a keyed retry to dispatch again. Only an explicit IMAP APPEND rejection
 permits SMTP fallback. See [recovery rules](imap-workflows.md).
