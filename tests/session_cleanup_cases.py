@@ -212,3 +212,27 @@ if "status" in sys.argv and "--porcelain" in sys.argv:
         self.session(self.repo, "prune", "--apply")
         self.assertTrue(other.is_dir())
         self.assertFalse(self.worktree.exists())
+
+    def test_prune_preserves_unresolved_notes_merge_metadata(self):
+        from pathlib import Path
+
+        self.mark_landed()
+        metadata = Path(self.git(self.worktree, "rev-parse", "--absolute-git-dir"))
+        for marker in ("NOTES_MERGE_PARTIAL", "NOTES_MERGE_REF", "NOTES_MERGE_WORKTREE"):
+            with self.subTest(marker=marker):
+                path = metadata / marker
+                path.write_text("pending notes")
+                self.assertIn("finish the Git operation", self.session(self.repo, "prune", "--apply"))
+                self.assertEqual(path.read_text(), "pending notes")
+                path.unlink()
+
+    def test_prune_keeps_session_when_remote_head_is_undecodable(self):
+        self.mark_landed()
+        env = self.git_wrapper("""
+if "symbolic-ref" in sys.argv and sys.argv[-1] == "refs/remotes/origin/HEAD":
+    sys.stdout.buffer.write(b"refs/remotes/origin/" + bytes([255, 10]))
+    sys.exit(0)
+""")
+        self.assertIn("cannot verify origin/HEAD", self.session(self.repo, "list", **env))
+        self.assertIn("Nothing to prune", self.session(self.repo, "prune", "--apply", **env))
+        self.assertTrue(self.worktree.is_dir())

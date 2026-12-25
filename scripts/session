@@ -219,6 +219,7 @@ def current_session(main_checkout, cwd=ROOT, original=ROOT, *, pruning=False):
     for marker in (
         "rebase-merge", "rebase-apply", "sequencer", "MERGE_HEAD",
         "CHERRY_PICK_HEAD", "REVERT_HEAD", "BISECT_START",
+        "NOTES_MERGE_PARTIAL", "NOTES_MERGE_REF", "NOTES_MERGE_WORKTREE",
     ):
         path = git("rev-parse", "--path-format=absolute", "--git-path", marker, cwd=cwd)
         if Path(path).exists():
@@ -777,7 +778,7 @@ def default_base(main_checkout):
         if branch.startswith("refs/remotes/origin/"):
             base = git("show-ref", "--hash", "--verify", "--", branch, cwd=main_checkout, reject_warnings=True)
             return branch.removeprefix("refs/remotes/origin/"), base
-    except subprocess.CalledProcessError:
+    except (subprocess.CalledProcessError, UnicodeDecodeError, SessionError):
         pass
     return None, None
 
