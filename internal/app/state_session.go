@@ -22,7 +22,8 @@ type stateSession struct {
 }
 
 func (a App) dispatchWithState(route commandRoute, g globalOptions, cfg config.Config) (any, error) {
-	if route.stateAccess() != readState && !g.dryRun {
+	access := route.stateAccess()
+	if access != readState && !g.dryRun {
 		resolved, err := filepath.EvalSymlinks(config.Expand(g.config))
 		if setupPathsOverlap(g.config, g.statePath) || (err == nil && setupPathsOverlap(resolved, g.statePath)) {
 			return nil, authUsage("use separate paths for configuration, state and their locks")
@@ -39,7 +40,6 @@ func (a App) dispatchWithState(route commandRoute, g globalOptions, cfg config.C
 	a.stateWriteError = func() error { return s.writeErr }
 	a.checkpoint = s.checkpoint
 
-	access := route.stateAccess()
 	if access != handlerLoadsState {
 		if err := s.load(access == writeState, ""); err != nil {
 			return nil, err

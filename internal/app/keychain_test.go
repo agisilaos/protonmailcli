@@ -440,7 +440,7 @@ func TestFileAuthRejectsConcurrentMigration(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, action := range []string{"login", "logout"} {
-		_, err := (App{}).dispatchWithState([]string{"auth", action}, g, cfg)
+		_, err := (App{}).dispatchWithState(commandRoute{resource: "auth", action: action}, g, cfg)
 		if e, ok := err.(cliError); !ok || e.code != "config_changed" {
 			t.Fatalf("%s: %v", action, err)
 		}

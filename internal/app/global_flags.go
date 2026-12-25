@@ -75,12 +75,9 @@ func (g globalOptions) validateAccountScope(rest []string, local bool) error {
 	if g.expectAccount == "" {
 		return nil
 	}
-	resource := rest[0]
-	if resource == "auth" && len(rest) > 1 && (rest[1] == "logout" || rest[1] == "migrate") {
-		resource = "auth account"
-	}
-	switch resource {
-	case "auth account", "draft", "message", "search", "mailbox", "tag":
+	switch {
+	case rest[0] == "auth" && len(rest) > 1 && (rest[1] == "logout" || rest[1] == "migrate"),
+		rest[0] == "draft" || rest[0] == "message" || rest[0] == "search" || rest[0] == "mailbox" || rest[0] == "tag":
 		if local {
 			return cliError{exit: 2, code: "validation_error", msg: "--expect-account requires Bridge mode"}
 		}
