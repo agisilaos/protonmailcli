@@ -188,6 +188,15 @@ ignored files and removal uses `git worktree remove --force`. The archive
 preserves the commit only. It cannot recover ignored credentials, local
 settings or other uncommitted files.
 
+**Check missing registrations too.** Run `git worktree list --porcelain`
+from the main checkout and inspect the HEAD of every missing entry. Pruning
+skips both the landing check and the archive step for missing directories.
+Removing a registration can discard the only reference to unlanded commits,
+especially for a detached checkout. Before pruning, save each needed HEAD
+under a separate ref, for example with `git branch recovery/example <commit>`
+using a new branch name and the exact recorded commit. Verify the branch tip.
+If a directory may be temporarily offline or a HEAD is unclear, defer pruning.
+
 Before applying, stop processes writing to the candidate worktrees. In every
 existing candidate run `git status --short --ignored --untracked-files=all`.
 Move ignored files you need outside the worktrees, including credentials.
