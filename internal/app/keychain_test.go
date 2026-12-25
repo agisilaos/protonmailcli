@@ -2,6 +2,7 @@ package app
 
 import (
 	"bytes"
+	"encoding/json"
 	"io"
 	"os"
 	"path/filepath"
@@ -1055,7 +1056,48 @@ func TestFileAuthRechecksLockAlias(t *testing.T) {
 	}
 	runAuthFixture(t, []string{"--json", "--config", path, "--state", state}, 6, "auth", "logout")
 	info, err := os.Stat(path + ".credentials.lock")
-	if err != nil || info.Size() != 0 {
-		t.Fatal("state replaced the credential lock")
+	if !os.IsNotExist(err) {
+		t.Fatalf("unexpected credential lock: %v %v", info, err)
+	}
+}
+
+func TestKeychainDraftBatchAuthReplay(t *testing.T) {
+	failure := credentialError(keychain.ErrMissing)
+	row := draftBatchFailure(0, failure)
+	result := draftCreationBatchResult([]batchItemResponse{row}, 0)
+	if result.ExitCode() != 3 || !strings.Contains(row.Error, "auth login") {
+		t.Fatal(result)
+	}
+	raw, err := json.Marshal(result)
+	if err != nil {
+		t.Fatal(err)
+	}
+	hash, err := payloadHash("fixture")
+	if err != nil {
+		t.Fatal(err)
+	}
+	rec := model.IdempotencyRecord{Operation: "draft.create-many", PayloadHash: hash, Response: raw}
+	_, cached, err := replayReceipt(rec, rec.Operation, "fixture")
+	if err != nil || normalizeExitCode(cached) != 3 || cached.(batchResultResponse).Results[0].Error != row.Error {
+		t.Fatal(cached, err)
+	}
+	if draftCreationBatchResult([]batchItemResponse{row, {OK: true}}, 1).ExitCode() != 10 {
+		t.Fatal("mixed batch exit")
+	}
+}
+
+func TestStateWriterRejectsLockAlias(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "config.toml")
+	if err := config.Save(path, config.Default()); err != nil {
+		t.Fatal(err)
+	}
+	state := filepath.Join(dir, "CONFIG.TOML.credentials.lock")
+	if _, err := os.Stat(filepath.Join(dir, "CONFIG.TOML")); err != nil {
+		t.Skip("case-sensitive volume")
+	}
+	runAuthFixture(t, []string{"--json", "--config", path, "--state", state}, 6, "bridge", "account", "use", "--username", "a")
+	if _, err := os.Stat(state); !os.IsNotExist(err) {
+		t.Fatal("wrote state at credential lock")
 	}
 }

@@ -147,7 +147,7 @@ func (r *draftBatchRun) createItem(i int, it draftCreateItem) error {
 	}
 	payload := draftCreatePayload{To: it.To, Subject: it.Subject, Body: b}
 	if found, cached, err := payload.lookup(st, it.IdempotencyKey, "imap.draft.create-item"); err != nil {
-		r.result.add(batchItemResponse{Index: i, ErrorCode: errorCodeFromErr(err, "idempotency_conflict"), Error: err.Error()})
+		r.result.add(draftBatchFailure(i, err))
 		return nil
 	} else if found {
 		return r.replay(cached, i)
@@ -161,7 +161,7 @@ func (r *draftBatchRun) createItem(i int, it draftCreateItem) error {
 	if r.options.dryRun {
 		if err := r.examineDestination(); err != nil {
 			failure := draftCreationError(err)
-			r.result.add(batchItemResponse{Index: i, ErrorCode: failure.code, Error: failure.msg})
+			r.result.add(draftBatchFailure(i, failure))
 			return nil
 		}
 		r.result.add(batchItemResponse{Index: i, OK: true, DryRun: true, To: it.To, Subject: it.Subject})
@@ -197,7 +197,7 @@ func (r *draftBatchRun) dispatchDraft(i int, it draftCreateItem, payload draftCr
 	}
 	if err != nil {
 		failure := draftCreationError(err)
-		r.result.add(batchItemResponse{Index: i, ErrorCode: failure.code, Error: failure.msg})
+		r.result.add(draftBatchFailure(i, failure))
 		if saveErr := completeDraft(st, it.IdempotencyKey, "imap.draft.create-item", payload, nil, &failure, "", r.app.checkpoint); saveErr != nil {
 			message := fmt.Sprintf("could not save the %s outcome for draft batch row %d", failure.code, i)
 			return draftBatchCheckpointError(saveErr, message)
@@ -242,6 +242,15 @@ func draftBatchCheckpointError(err error, message string) error {
 	return failure
 }
 
+func draftBatchFailure(index int, err error) batchItemResponse {
+	row := batchItemResponse{Index: index, ErrorCode: errorCodeFromErr(err, "idempotency_conflict"), Error: err.Error()}
+	var ce cliError
+	if errors.As(err, &ce) && ce.code == "auth_missing" && ce.hint != "" {
+		row.Error += " " + ce.hint
+	}
+	return row
+}
+
 func draftCreationBatchResult(results []batchItemResponse, success int) batchResultResponse {
 	// Batch rows have no hint field; retain current guidance in their error text,
 	// including when these outcomes were restored from older receipts.
@@ -251,6 +260,13 @@ func draftCreationBatchResult(results []batchItemResponse, success int) batchRes
 		}
 	}
 	resp := batchResultResponse{Results: results, Count: len(results), Success: success, Failed: len(results) - success, Source: "imap"}
-	resp.finish(4)
+	failureExit := 3
+	for _, row := range results {
+		if row.ErrorCode != "auth_missing" {
+			failureExit = 4
+			break
+		}
+	}
+	resp.finish(failureExit)
 	return resp
 }

@@ -145,6 +145,10 @@ func (s *stateSession) acquireWriter() error {
 		return s.writeErr
 	}
 	s.writer = writer
+	resolved, resolveErr := filepath.EvalSymlinks(config.Expand(s.options.config))
+	if setupPathsOverlap(s.options.config, s.options.statePath) || (resolveErr == nil && setupPathsOverlap(resolved, s.options.statePath)) {
+		return configurationChanged()
+	}
 	s.store = writer.Store
 	return nil
 }

@@ -456,3 +456,9 @@ delivery, [reconcile the original attempt](imap-workflows.md#interrupted-sends).
 - `7` confirmation/safety blocked
 - `8` rate limit
 - `10` partial success
+
+### Draft batch credential failures
+
+When every Bridge draft row fails with `auth_missing`, `draft create-many`
+exits 3. The row error includes recovery guidance. Receipt replay preserves
+the same result. Mixed successes and failures still exit 10.
