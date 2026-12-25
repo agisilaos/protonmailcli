@@ -40,7 +40,7 @@ Use [IMAP workflows](../../../docs/imap-workflows.md) for exact recovery rules.
 Select the relevant checks below. Run the named tests with verbose output and
 confirm each intended case ran. A successful command can match zero tests.
 
-### Draft creation or replacement
+### Draft creation
 
 ```sh
 go test -count=1 -v ./internal/bridge -run '^TestAppend(DraftUsesAssignedUID|WaitsForTaggedRejectionOrContinuation)$'
@@ -50,12 +50,25 @@ go test -count=1 -v ./internal/app -run '^Test(SaveDraftWithFallbackWhenAppendFa
 - A confirmed APPEND needs a single valid APPENDUID. Missing identity or
   lost completion must report `imap_draft_create_uncertain` without SMTP.
   Use the lost-APPEND workflow fixture to assert one append and zero SMTP
-  calls. Preserve the original on an uncertain update.
+  calls.
 - Only a tagged APPEND rejection permits fallback. Recheck the exact destination
   before sending once to self. Verify the intended To header and confirm the
   moved copy in that destination. Never substitute the INBOX UID.
 - On uncertainty, retain the original mailbox identity, state and keys. Reconcile
   INBOX and the original Drafts destination before considering another creation.
+
+### Draft replacement
+
+```sh
+go test -count=1 -v ./internal/app -run '^Test(PB05DraftUpdatePreservesOriginalUntilReplacementConfirmed|DraftUpdatePartialOutcomePreservesConfirmedID)$'
+```
+
+- Never fall back to SMTP during an update. A tagged APPEND rejection returns
+  `imap_draft_update_failed`. Lost completion or missing replacement identity
+  returns `imap_draft_update_uncertain`. Both leave the original in place.
+- Delete the original only after confirming the replacement UID. If deletion
+  fails, expect `imap_draft_update_uncertain` with the confirmed replacement
+  ID. Inspect the original before retrying and avoid creating another copy.
 
 ### Send or receipt failure
 
