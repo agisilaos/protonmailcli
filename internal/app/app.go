@@ -135,8 +135,9 @@ func (a App) runConfigured(rest []string, g globalOptions, local bool, requestID
 			}
 			return 0
 		}
-		if rest[1] == "migrate" {
-			fmt.Fprintln(a.Stdout, "Verified IMAP login and switched to macOS Keychain. The original password file was retained.")
+		if result, ok := data.(map[string]any); ok && rest[1] == "migrate" {
+			username, _ := result["username"].(string)
+			fmt.Fprintf(a.Stdout, "Verified IMAP login and switched %s to macOS Keychain. The original password file was retained.\n", credentialTarget(cfg, username))
 			return 0
 		}
 	}

@@ -231,6 +231,24 @@ func setupPathsOverlap(configPath, statePath string) bool {
 	if lerr != nil || rerr != nil || !os.SameFile(left, right) {
 		return false
 	}
-	return strings.EqualFold(cfgName, stateName) || strings.EqualFold(cfgName, stateName+".lock") ||
-		strings.EqualFold(cfgName+".credentials.lock", stateName) || strings.EqualFold(cfgName+".credentials.lock", stateName+".lock")
+	// The lock files exist before setup writes anything. Probe their names
+	// without creating temporary files in previews or assuming a volume type.
+	same := func(a, b string) bool {
+		if a == b {
+			return true
+		}
+		if !strings.EqualFold(a, b) {
+			return false
+		}
+		for _, suffix := range []string{"", ".lock", ".credentials.lock"} {
+			x, ex := os.Stat(cfgDir + string(os.PathSeparator) + a + suffix)
+			y, ey := os.Stat(stateDir + string(os.PathSeparator) + b + suffix)
+			if ex == nil && ey == nil && os.SameFile(x, y) {
+				return true
+			}
+		}
+		return false
+	}
+	return same(cfgName, stateName) || same(cfgName, stateName+".lock") ||
+		same(cfgName+".credentials.lock", stateName) || same(cfgName+".credentials.lock", stateName+".lock")
 }

@@ -347,8 +347,10 @@ Bridge `tag list` collects user keywords from INBOX. See
 
 ### stdout
 
-- Human mode uses short text for setup, Keychain status, a pre-setup doctor report and a
-  successful doctor check. Other result fields appear as indented JSON. For example, `draft create`
+- Human mode uses short text for setup, Keychain status, successful Keychain
+  login, logout and migration, a pre-setup doctor report and a successful doctor
+  check. Migration identifies the account, host, ports and retained password file.
+  Use `--json` for structured results. Other result fields appear as indented JSON. For example, `draft create`
   shows the draft ID you can pass to `draft get`, and `mailbox list` shows the
   available mailbox names and IDs. A fresh `--dry-run draft create` reports a
   creation plan with `wouldCreate`. Local previews retain `createPath: local_state`.

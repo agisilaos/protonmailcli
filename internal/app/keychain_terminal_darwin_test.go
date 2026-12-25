@@ -103,6 +103,7 @@ def send(prompt,answer,hidden=False):
   if not select.select([master],[],[],5)[0]: raise RuntimeError("prompt timeout: "+repr(prompt))
   buf+=os.read(master,4096)
   if b'first-fixture' in buf or b'next-fixture' in buf: raise RuntimeError("password echoed")
+ if prompt.startswith(b'Remove') and b'Verified IMAP login and saved' not in buf: raise RuntimeError('missing login summary')
  buf=buf.split(prompt,1)[1]
  if hidden and termios.tcgetattr(slave)[3] & termios.ECHO:
   import time

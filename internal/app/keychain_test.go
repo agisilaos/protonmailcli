@@ -927,3 +927,43 @@ func TestKeychainLogoutPreservesOtherSession(t *testing.T) {
 		t.Fatalf("unrelated session changed: %v", err)
 	}
 }
+
+func TestSetupPathCaseMatchesFilesystem(t *testing.T) {
+	dir := t.TempDir()
+	cfg := filepath.Join(dir, "mail")
+	state := filepath.Join(dir, "MAIL")
+	lock, err := lockConfiguration(cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer lock.Close()
+	_, err = os.Stat(state + ".credentials.lock")
+	if setupPathsOverlap(cfg, state) != (err == nil) {
+		t.Fatal("case comparison disagrees with filesystem")
+	}
+}
+
+func TestKeychainHumanMigrationSummary(t *testing.T) {
+	useMemoryVault(t)
+	args := imapCommandArgs(t, newWorkflowServer(t, &workflowServer{}))
+	cfg, err := config.Load(args[2])
+	if err != nil {
+		t.Fatal(err)
+	}
+	cfg.Bridge.PasswordFile = filepath.Join(t.TempDir(), "password")
+	if err := os.WriteFile(cfg.Bridge.PasswordFile, []byte("fixture-password"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := config.Save(args[2], cfg); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PMAIL_OUTPUT", "human")
+	out := runAuthFixture(t, args[1:], 0, "auth", "migrate", "--to", "keychain")
+	if !strings.Contains(out, credentialTarget(cfg, cfg.Bridge.Username)) || !strings.Contains(out, "password file was retained") {
+		t.Fatal(out)
+	}
+	out = runAuthFixture(t, args[1:], 0, "auth", "logout", "--yes")
+	if !strings.Contains(out, "Signed out") || !strings.Contains(out, cfg.Bridge.Username) {
+		t.Fatal(out)
+	}
+}
