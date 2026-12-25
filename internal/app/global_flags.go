@@ -7,9 +7,11 @@ import (
 
 	"protonmailcli/internal/config"
 	"protonmailcli/internal/output"
+	"protonmailcli/internal/store"
 )
 
 type globalOptions struct {
+	authWriter    *store.Writer
 	mode          output.Mode
 	noInput       bool
 	profile       string

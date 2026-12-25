@@ -151,6 +151,9 @@ Setup stops if it cannot determine an existing configuration's credential store.
 If Keychain access fails before the SMTP draft fallback starts, draft creation
 returns `auth_missing` (exit 3) with a recovery hint.
 
+Keychain changes recheck the locked account selection. A changed state
+directory or account during verification stops migration with exit 6.
+Migration stages the new configuration in the resolved target directory.
 Migration removes the password-file setting regardless of TOML key casing and
 checks the rewritten Bridge settings, defaults and send safety policy before replacing the configuration.
 Login and logout resolve configuration symlinks and recheck the target.

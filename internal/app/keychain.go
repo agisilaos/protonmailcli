@@ -238,6 +238,17 @@ func keychainStatus(cfg config.Config, user string) credentialStatus {
 	return s
 }
 
+func (g globalOptions) checkAuthSelection(cfg config.Config, selected *model.State) error {
+	if g.authWriter == nil {
+		return nil
+	}
+	current, err := g.authWriter.Load()
+	if err != nil || effectiveBridgeUsername(cfg, &current) != effectiveBridgeUsername(cfg, selected) || current.Auth.Username != selected.Auth.Username || current.Auth.PasswordFile != selected.Auth.PasswordFile {
+		return cliError{exit: 6, code: "state_changed", msg: "account state changed during authentication", hint: "Check the selected account and retry."}
+	}
+	return nil
+}
+
 func keychainAuth(action string, args []string, g globalOptions, cfg config.Config, st *model.State) (any, bool, error) {
 	user := effectiveBridgeUsername(cfg, st)
 	if useLocalStateMode() {
@@ -281,6 +292,9 @@ func keychainAuth(action string, args []string, g globalOptions, cfg config.Conf
 		current, err := filepath.EvalSymlinks(config.Expand(g.config))
 		if err != nil || current != path {
 			return configurationChanged()
+		}
+		if err := g.checkAuthSelection(cfg, st); err != nil {
+			return err
 		}
 		return checkBridgeConfig(path, cfg.Bridge)
 	}
@@ -391,7 +405,12 @@ func migrateCredentials(args []string, g globalOptions, cfg config.Config, st *m
 		return nil, false, err
 	}
 	defer lock.Close()
-	check := func() error { return checkBridgeConfig(g.config, cfg.Bridge) }
+	check := func() error {
+		if err := g.checkAuthSelection(cfg, st); err != nil {
+			return err
+		}
+		return checkBridgeConfig(g.config, cfg.Bridge)
+	}
 	if err = check(); err != nil {
 		return nil, false, err
 	}
@@ -400,6 +419,9 @@ func migrateCredentials(args []string, g globalOptions, cfg config.Config, st *m
 		return nil, false, authUsage("cannot read the Bridge password file")
 	}
 	if err := persistCredential(cfg, user, pass, cfg.AllowKeychainUI, false, check); err != nil {
+		return nil, false, err
+	}
+	if err = check(); err != nil {
 		return nil, false, err
 	}
 	if err = config.EnableKeychain(g.config, cfg.Bridge); err != nil {

@@ -34,3 +34,25 @@ func TestMigrationPreservesUnixAccess(t *testing.T) {
 		}
 	}
 }
+
+func TestMigrationRawParent(t *testing.T) {
+	dir := t.TempDir()
+	target := filepath.Join(dir, "target")
+	if err := os.MkdirAll(filepath.Join(target, "child"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(filepath.Join(target, "child"), filepath.Join(dir, "link")); err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(target, "config.toml")
+	if err := Save(path, Default()); err != nil {
+		t.Fatal(err)
+	}
+	if err := EnableKeychain(dir+"/link/../config.toml", Default().Bridge); err != nil {
+		t.Fatal(err)
+	}
+	cfg, err := Load(path)
+	if err != nil || cfg.Bridge.CredentialStore != "keychain" {
+		t.Fatal(cfg, err)
+	}
+}

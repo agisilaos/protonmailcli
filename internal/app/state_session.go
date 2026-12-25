@@ -42,6 +42,9 @@ func (a App) dispatchWithState(route commandRoute, g globalOptions, cfg config.C
 	if s.writeErr != nil && route.resource == "auth" && (cfg.Bridge.CredentialStore == "keychain" || route.action == "migrate") {
 		return nil, s.writeErr
 	}
+	if route.resource == "auth" {
+		g.authWriter = s.writer
+	}
 	data, changed, err := a.dispatch(route, g, cfg, &s.state)
 	if err != nil || !changed || g.dryRun {
 		return data, err

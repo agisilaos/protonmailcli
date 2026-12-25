@@ -125,8 +125,10 @@ func Load(path string) (Config, error) {
 
 func Save(path string, cfg Config) error {
 	path = Expand(path)
-	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
-		return err
+	if parent, _ := filepath.Split(path); parent != "" {
+		if err := os.MkdirAll(parent, 0o755); err != nil {
+			return err
+		}
 	}
 	return saveTOML(path, asFile(cfg))
 }
@@ -140,7 +142,18 @@ func saveTOML(path string, value any) error {
 }
 
 func saveContent(path string, content []byte, original os.FileInfo) error {
-	f, err := os.CreateTemp(filepath.Dir(path), ".config-*")
+	// Resolve the raw parent first. Cleaning link/.. would stage the file
+	// beside the link instead of beside its target.
+	parent, name := filepath.Split(path)
+	if parent == "" {
+		parent = "."
+	}
+	dir, err := filepath.EvalSymlinks(parent)
+	if err != nil {
+		return err
+	}
+	path = filepath.Join(dir, name)
+	f, err := os.CreateTemp(dir, ".config-*")
 	if err != nil {
 		return err
 	}

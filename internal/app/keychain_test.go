@@ -11,6 +11,7 @@ import (
 	"protonmailcli/internal/config"
 	"protonmailcli/internal/keychain"
 	"protonmailcli/internal/model"
+	"protonmailcli/internal/store"
 )
 
 type memoryVault struct {
@@ -623,5 +624,29 @@ func TestKeychainSMTPPasswordPreserved(t *testing.T) {
 	code, _ := runWorkflow(t, append(args, "message", "send-many", "--stdin"), `[{"draft_id":"41","confirm_send":"41"}]`)
 	if code != 0 || !called {
 		t.Fatalf("SMTP fixture exit %d", code)
+	}
+}
+
+func TestMigrationDetectsReplacedStateDirectory(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "state")
+	w, err := store.New(filepath.Join(dir, "state.json")).LockWriter()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer w.Close()
+	g := globalOptions{authWriter: w}
+	cfg := config.Default()
+	st := &model.State{}
+	if err := g.checkAuthSelection(cfg, st); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Rename(dir, dir+".old"); err != nil {
+		t.Skip(err)
+	}
+	if err := os.Mkdir(dir, 0700); err != nil {
+		t.Fatal(err)
+	}
+	if e, ok := g.checkAuthSelection(cfg, st).(cliError); !ok || e.exit != 6 {
+		t.Fatal("state replacement went undetected")
 	}
 }
