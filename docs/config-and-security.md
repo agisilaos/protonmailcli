@@ -172,7 +172,8 @@ state filename, including dangling links. Use separate configuration, state and 
 including aliases through a parent symlink and files that would need to serve
 as parent directories. The check includes intermediate directories before
 `..` and follows the macOS volume’s case sensitivity. Existing symlinks are resolved
-again after a parent traversal. Setup checks the nearest existing parent and rejects new symlinks along
+again after a parent traversal. Configuration and state lock files must
+have distinct identities even in different directories. Setup checks the nearest existing parent and rejects new symlinks along
 the missing path. Setup and migration report a configuration conflict (exit 6)
 if file identity, permissions or contents change during the final checks.
 Setup and migration stage and rename files through an open directory handle. A retargeted

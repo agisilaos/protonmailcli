@@ -124,6 +124,7 @@ func configurationWriter(path string, stateOnly bool) (*store.ConfigurationLock,
 }
 
 type configurationSnapshot struct {
+	existing map[string]os.FileInfo
 	missing  []string
 	ancestor string
 	parent   os.FileInfo
@@ -158,9 +159,28 @@ func readConfigurationSnapshot(path string) (configurationSnapshot, error) {
 	if statErr != nil {
 		return configurationSnapshot{}, statErr
 	}
+	// Once a missing directory has been created, ".." may expose a
+	// pre-existing alias. Snapshot each reachable component independently.
+	existing := map[string]os.FileInfo{}
+	candidate, err := filepath.EvalSymlinks(dir)
+	if err != nil {
+		return configurationSnapshot{}, err
+	}
+	for i := len(missing) - 1; i >= 0; i-- {
+		candidate = filepath.Join(candidate, filepath.Base(missing[i]))
+		missing[i] = candidate
+		if real, e := filepath.EvalSymlinks(candidate); e == nil {
+			entry, e := os.Stat(real)
+			if e != nil {
+				return configurationSnapshot{}, e
+			}
+			existing[candidate] = entry
+			candidate = real
+		}
+	}
 	info, err := os.Lstat(path)
 	if os.IsNotExist(err) {
-		return configurationSnapshot{missing: missing, ancestor: dir, parent: parent}, nil
+		return configurationSnapshot{existing: existing, missing: missing, ancestor: dir, parent: parent}, nil
 	}
 	if err != nil || !info.Mode().IsRegular() {
 		return configurationSnapshot{}, cliError{exit: 3, code: "config_error", msg: "setup requires a regular configuration file"}
@@ -169,7 +189,7 @@ func readConfigurationSnapshot(path string) (configurationSnapshot, error) {
 	if err != nil {
 		return configurationSnapshot{}, cliError{exit: 3, code: "config_error", msg: "cannot read existing configuration"}
 	}
-	return configurationSnapshot{missing, dir, parent, info, content}, nil
+	return configurationSnapshot{existing, missing, dir, parent, info, content}, nil
 }
 
 func configurationChanged() error {
@@ -177,6 +197,13 @@ func configurationChanged() error {
 }
 func (s configurationSnapshot) check(path string) error {
 	for i := len(s.missing) - 1; i >= 0; i-- {
+		if prior := s.existing[s.missing[i]]; prior != nil {
+			current, err := os.Stat(s.missing[i])
+			if err != nil || !os.SameFile(prior, current) {
+				return configurationChanged()
+			}
+			continue
+		}
 		info, err := os.Lstat(s.missing[i])
 		if os.IsNotExist(err) {
 			continue
@@ -271,10 +298,16 @@ func setupPathsOverlap(configPath, statePath string) bool {
 			}
 		}
 	}
-	cfg, err := os.Stat(configPath)
-	state, stateErr := os.Stat(statePath)
-	if err == nil && stateErr == nil && os.SameFile(cfg, state) {
-		return true
+	for _, c := range []string{configPath, configPath + ".credentials.lock"} {
+		cfg, err := os.Stat(c)
+		if err != nil {
+			continue
+		}
+		for _, s := range []string{statePath, statePath + ".lock"} {
+			if state, err := os.Stat(s); err == nil && os.SameFile(cfg, state) {
+				return true
+			}
+		}
 	}
 	cfgDir, cfgName := filepath.Split(configPath)
 	stateDir, stateName := filepath.Split(statePath)

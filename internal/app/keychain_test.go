@@ -1193,3 +1193,27 @@ func TestKeychainSetupPublicationConflictReportsOutcome(t *testing.T) {
 		}
 	}
 }
+
+func TestSetupRejectsHardLinkedLocksAcrossDirectories(t *testing.T) {
+	cfg, state := filepath.Join(t.TempDir(), "config"), filepath.Join(t.TempDir(), "state")
+	if err := os.WriteFile(cfg+".credentials.lock", nil, 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Link(cfg+".credentials.lock", state+".lock"); err != nil {
+		t.Skip(err)
+	}
+	runAuthFixture(t, []string{"--json", "--config", cfg, "--state", state}, 2, "setup", "--non-interactive", "--username", "user@example.invalid")
+}
+
+func TestSetupKeepsExistingAliasAfterParentTraversal(t *testing.T) {
+	dir := t.TempDir()
+	target := t.TempDir()
+	if err := os.Symlink(target, filepath.Join(dir, "alias")); err != nil {
+		t.Skip(err)
+	}
+	cfg := filepath.Join(dir, "missing") + "/../alias/config.toml"
+	runAuthFixture(t, []string{"--json", "--config", cfg, "--state", filepath.Join(dir, "state")}, 0, "setup", "--non-interactive", "--username", "user@example.invalid")
+	if _, err := config.Load(filepath.Join(target, "config.toml")); err != nil {
+		t.Fatal(err)
+	}
+}
