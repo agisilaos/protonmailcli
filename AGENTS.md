@@ -27,6 +27,12 @@ For any code change that affects behavior, commands, output, exit codes, parsing
 
 ## Agent skills
 
+### Delivery verification
+
+For draft fallback, send uncertainty, retry or batch recovery changes, use
+[protonmail-delivery-verification](.agents/skills/protonmail-delivery-verification/SKILL.md)
+to choose offline fixtures and check for duplicate dispatch.
+
 ### Issue tracker
 
 Issues live as GitHub issues in `agisilaos/protonmailcli`, read and written with the `gh` CLI. See [issue tracker](docs/agents/issue-tracker.md).
