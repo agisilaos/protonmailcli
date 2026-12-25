@@ -120,6 +120,12 @@ func TestKeychainMigrationAndLogout(t *testing.T) {
 	if cmds, _ := peer.snapshot(); len(cmds) > 0 || v.reads != 0 || v.writes != 0 {
 		t.Fatal("preview or mismatch accessed credentials")
 	}
+	overlap := append([]string{}, prefix...)
+	overlap[4] = prefix[2] + ".credentials.lock"
+	runAuthFixture(t, overlap, 2, "--dry-run", "auth", "migrate", "--to", "keychain")
+	if _, err := os.Stat(overlap[4]); !os.IsNotExist(err) || v.reads != 0 {
+		t.Fatal("invalid preview touched locks or credentials")
+	}
 	v.corrupt = true
 	runAuthFixture(t, prefix, 3, "auth", "migrate", "--to", "keychain")
 	if c, e := config.Load(prefix[2]); e != nil || c.Bridge.PasswordFile != file || c.Bridge.CredentialStore != "" {
@@ -1215,5 +1221,36 @@ func TestSetupKeepsExistingAliasAfterParentTraversal(t *testing.T) {
 	runAuthFixture(t, []string{"--json", "--config", cfg, "--state", filepath.Join(dir, "state")}, 0, "setup", "--non-interactive", "--username", "user@example.invalid")
 	if _, err := config.Load(filepath.Join(target, "config.toml")); err != nil {
 		t.Fatal(err)
+	}
+}
+
+type removedAfterReadVault struct{ *memoryVault }
+
+func (v removedAfterReadVault) Read(i keychain.Item, ui bool) (string, error) {
+	pass, err := v.memoryVault.Read(i, ui)
+	delete(v.items, i)
+	return pass, err
+}
+
+func TestMigrationDoesNotRestoreDeletedItem(t *testing.T) {
+	v := useMemoryVault(t)
+	vault = removedAfterReadVault{v}
+	args := imapCommandArgs(t, newWorkflowServer(t, &workflowServer{}))
+	cfg, err := config.Load(args[2])
+	if err != nil {
+		t.Fatal(err)
+	}
+	cfg.Bridge.PasswordFile = filepath.Join(t.TempDir(), "password")
+	if err := os.WriteFile(cfg.Bridge.PasswordFile, []byte("fixture-password"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := config.Save(args[2], cfg); err != nil {
+		t.Fatal(err)
+	}
+	v.items[credentialItem(cfg, cfg.Bridge.Username)] = "fixture-password"
+	runAuthFixture(t, args, 3, "auth", "migrate", "--to", "keychain")
+	current, err := config.Load(args[2])
+	if err != nil || current.Bridge != cfg.Bridge || v.writes != 0 {
+		t.Fatal("migration restored deleted password or changed configuration")
 	}
 }

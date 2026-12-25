@@ -134,6 +134,9 @@ per-user lock in Application Support. Contention exits 6. The lock contains
 no password. If publication fails after verification, the error identifies whether the
 password was added, replaced or reused. Other profiles share that outcome.
 Setup and migration recheck the verified password before saving settings.
+Migration checks for a shared item before contacting Bridge and only attempts
+creation if the item was absent. Authentication previews check for overlapping
+configuration, state and lock paths without creating locks.
 Setup also checks the previous item before replacing it. Removing or rotating
 the shared item during verification stops publication. Interactive verification
 can request access again if you granted one-time permission.

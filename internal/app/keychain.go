@@ -544,7 +544,24 @@ func migrateCredentials(args []string, g globalOptions, cfg config.Config, st *m
 		}
 		return checkConfig()
 	}
-	outcome, err := addVerifiedCredential(cfg, user, strings.TrimSpace(raw), cfg.AllowKeychainUI, check)
+	pass := strings.TrimSpace(raw)
+	item := credentialItem(cfg, user)
+	prior, readErr := vault.Read(item, cfg.AllowKeychainUI)
+	var outcome string
+	switch {
+	case errors.Is(readErr, keychain.ErrMissing):
+		outcome, err = addVerifiedCredential(cfg, user, pass, cfg.AllowKeychainUI, check)
+	case readErr != nil:
+		return nil, false, credentialError(readErr)
+	case prior != pass:
+		return nil, false, authUsage("a different password already exists for this Keychain account")
+	default:
+		if err = verifyBridge(cfg, user, pass); err != nil {
+			return nil, false, err
+		}
+		outcome = "reused"
+		err = verifyCredential(item, pass, cfg.AllowKeychainUI, check)
+	}
 	failure := func(err error) error { return credentialOutcome(err, outcome, cfg, user) }
 	if err != nil {
 		return nil, false, failure(err)
@@ -553,7 +570,7 @@ func migrateCredentials(args []string, g globalOptions, cfg config.Config, st *m
 		return nil, false, failure(err)
 	}
 	publishCheck := func() error {
-		return verifyCredential(credentialItem(cfg, user), strings.TrimSpace(raw), cfg.AllowKeychainUI, check)
+		return verifyCredential(item, pass, cfg.AllowKeychainUI, check)
 	}
 	if err = config.EnableKeychainChecked(lock.Path, cfg.Bridge, publishCheck); err != nil {
 		if errors.Is(err, config.ErrChanged) {
