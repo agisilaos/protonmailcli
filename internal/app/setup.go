@@ -85,8 +85,8 @@ func (a App) finishSetup(g globalOptions, cfgPath string, cfg config.Config, ori
 			if !useInteractive || !a.stdinIsTTY() {
 				return authUsage("use setup --interactive in a terminal to save a Bridge password")
 			}
-			// Match auth commands' lock order. Hold the selection through
-			// password entry, verification and configuration publication.
+			// Hold the selected account through password entry, verification
+			// and configuration publication.
 			writer, err := store.New(g.statePath).LockWriter()
 			if errors.Is(err, store.ErrBusy) {
 				return cliError{exit: 6, code: "state_busy", msg: err.Error()}

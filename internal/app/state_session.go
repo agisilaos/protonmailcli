@@ -2,7 +2,6 @@ package app
 
 import (
 	"errors"
-	"io"
 	"path/filepath"
 
 	"protonmailcli/internal/config"
@@ -22,35 +21,15 @@ type stateSession struct {
 	checkpointOverride func(model.State) error
 }
 
-// Authentication handlers acquire locks and the state session releases
-// them only after the selected account has been published.
-type authPublication struct {
-	locks   []io.Closer
-	outcome string
-	check   func() error
-}
-
-func (p *authPublication) releaseAfterSave(lock io.Closer) {
-	if p == nil {
-		lock.Close()
-		return
-	}
-	p.locks = append(p.locks, lock)
-}
-
-func (p *authPublication) close() {
-	for _, lock := range p.locks {
-		lock.Close()
-	}
+func (g globalOptions) stateOverlapsConfig() bool {
+	resolved, err := filepath.EvalSymlinks(config.Expand(g.config))
+	return setupPathsOverlap(g.config, g.statePath) || (err == nil && setupPathsOverlap(resolved, g.statePath))
 }
 
 func (a App) dispatchWithState(route commandRoute, g globalOptions, cfg config.Config) (any, error) {
 	access := route.stateAccess()
-	if route.resource == "auth" || (access != readState && !g.dryRun) {
-		resolved, err := filepath.EvalSymlinks(config.Expand(g.config))
-		if setupPathsOverlap(g.config, g.statePath) || (err == nil && setupPathsOverlap(resolved, g.statePath)) {
-			return nil, authUsage("use separate paths for configuration, state and their locks")
-		}
+	if (route.resource == "auth" || access != readState && !g.dryRun) && g.stateOverlapsConfig() {
+		return nil, authUsage("use separate paths for configuration, state and their locks")
 	}
 	s := stateSession{
 		store:              store.New(g.statePath),
@@ -68,63 +47,15 @@ func (a App) dispatchWithState(route commandRoute, g globalOptions, cfg config.C
 			return nil, err
 		}
 	}
-	var err error
-	if s.writeErr != nil && route.resource == "auth" && (cfg.Bridge.CredentialStore == "keychain" || route.action == "migrate") {
-		return nil, s.writeErr
-	}
-	var publication authPublication
 	if route.resource == "auth" {
-		g.publication = &publication
-		defer publication.close()
-		g.authWriter = s.writer
+		return a.dispatchAuth(route, &s)
 	}
-	fileAuth := route.resource == "auth" && (route.action == "login" || route.action == "logout") && cfg.Bridge.CredentialStore != "keychain" && !g.dryRun
-	var path string
-	var snapshot configurationSnapshot
-	if fileAuth {
-		path, err = filepath.EvalSymlinks(config.Expand(g.config))
-		if err != nil {
-			return nil, configurationChanged()
-		}
-		snapshot, err = readConfigurationSnapshot(path)
-		if err != nil {
-			return nil, configurationChanged()
-		}
-	}
-	before := s.state
 	data, changed, err := a.dispatch(route, g, cfg, &s.state)
 	if err != nil || !changed || g.dryRun {
 		return data, err
 	}
-
-	if fileAuth {
-		lock, err := configurationWriter(path, true)
-		if err != nil {
-			return nil, err
-		}
-		if lock != nil {
-			defer lock.Close()
-		}
-		if setupPathsOverlap(path, g.statePath) {
-			return nil, configurationChanged()
-		}
-		if err := checkBridgeConfig(path, cfg.Bridge); err != nil {
-			return nil, err
-		}
-		if err := snapshot.checkFileAuth(g.config, path, lock); err != nil {
-			return nil, err
-		}
-	}
-	if err := g.checkAuthSelection(cfg, &before); err != nil {
-		return nil, authStateFailure(err, publication.outcome)
-	}
-	if publication.check != nil {
-		if err := publication.check(); err != nil {
-			return nil, authStateFailure(err, publication.outcome)
-		}
-	}
 	if err := s.save(); err != nil {
-		return nil, authStateFailure(err, publication.outcome)
+		return nil, err
 	}
 	return data, nil
 }
@@ -177,8 +108,7 @@ func (s *stateSession) acquireWriter() error {
 		return s.writeErr
 	}
 	s.writer = writer
-	resolved, resolveErr := filepath.EvalSymlinks(config.Expand(s.options.config))
-	if setupPathsOverlap(s.options.config, s.options.statePath) || (resolveErr == nil && setupPathsOverlap(resolved, s.options.statePath)) {
+	if s.options.stateOverlapsConfig() {
 		return configurationChanged()
 	}
 	s.store = writer.Store

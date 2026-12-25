@@ -52,7 +52,6 @@ func (a App) migrateCredentials(args []string, g globalOptions, cfg config.Confi
 	if err != nil || original.info == nil {
 		return nil, false, configurationChanged()
 	}
-	selected := *st
 	checkConfig := func() error {
 		if err := original.check(lock.Path); err != nil {
 			return err
@@ -60,7 +59,7 @@ func (a App) migrateCredentials(args []string, g globalOptions, cfg config.Confi
 		if !lock.Valid() || !validCredentialLock(itemLock) {
 			return configurationChanged()
 		}
-		if err := g.checkAuthSelection(cfg, &selected); err != nil {
+		if err := g.publication.checkSelection(); err != nil {
 			return err
 		}
 		return checkBridgeConfig(lock.Path, cfg.Bridge)
@@ -113,18 +112,15 @@ func (a App) migrateCredentials(args []string, g globalOptions, cfg config.Confi
 		}
 		return nil, false, failure(err)
 	}
-	if g.publication != nil {
-		expected := cfg.Bridge
-		expected.PasswordFile = ""
-		expected.CredentialStore = "keychain"
-		g.publication.check = func() error {
-			if !lock.Valid() || !validCredentialLock(itemLock) {
-				return configurationChanged()
-			}
-			return checkBridgeConfig(lock.Path, expected)
+	expected := cfg.Bridge
+	expected.PasswordFile = ""
+	expected.CredentialStore = "keychain"
+	g.publication.record("Configuration migrated to Keychain for "+credentialTarget(cfg, user), func() error {
+		if !lock.Valid() || !validCredentialLock(itemLock) {
+			return configurationChanged()
 		}
-		g.publication.outcome = "Configuration migrated to Keychain for " + credentialTarget(cfg, user)
-	}
+		return checkBridgeConfig(lock.Path, expected)
+	})
 	rememberKeychainUser(st, user)
 	now := time.Now().UTC()
 	st.Auth = model.AuthState{LoggedIn: true, Username: user, LastLoginAt: &now}

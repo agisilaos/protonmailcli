@@ -34,12 +34,7 @@ func (a App) keychainLogin(change *keychainChange, st *model.State) (any, bool, 
 	if err != nil {
 		return nil, false, err
 	}
-	change.lock, err = lockConfiguration(change.path)
-	if err != nil {
-		return nil, false, err
-	}
-	defer change.options.publication.releaseAfterSave(change.lock)
-	if err = change.check(); err != nil {
+	if err := change.lockAndCheck(); err != nil {
 		return nil, false, err
 	}
 	if err = a.persistCredential(cfg, user, pass, true, true, change.check); err != nil {

@@ -37,16 +37,10 @@ func (a App) keychainLogout(args []string, change *keychainChange, st *model.Sta
 	if err := a.confirmKeychainLogout(args, cfg, user); err != nil {
 		return nil, false, err
 	}
-	var err error
-	change.lock, err = lockConfiguration(change.path)
-	if err != nil {
+	if err := change.lockAndCheck(); err != nil {
 		return nil, false, err
 	}
-	defer change.options.publication.releaseAfterSave(change.lock)
-	if err := change.check(); err != nil {
-		return nil, false, err
-	}
-	err = a.credentialStore().Delete(credentialItem(cfg, user), cfg.AllowKeychainUI)
+	err := a.credentialStore().Delete(credentialItem(cfg, user), cfg.AllowKeychainUI)
 	if err != nil && !errors.Is(err, keychain.ErrMissing) {
 		return nil, false, credentialError(err)
 	}

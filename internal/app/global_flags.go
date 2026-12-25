@@ -7,11 +7,9 @@ import (
 
 	"protonmailcli/internal/config"
 	"protonmailcli/internal/output"
-	"protonmailcli/internal/store"
 )
 
 type globalOptions struct {
-	authWriter    *store.Writer
 	publication   *authPublication
 	mode          output.Mode
 	noInput       bool

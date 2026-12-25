@@ -91,6 +91,13 @@ preserves the reported Keychain outcome. [Status](../internal/app/keychain_statu
 must never request authorization. [Migration](../internal/app/keychain_migration.go)
 checks both source files and retains its own lock order.
 
+[Authentication publication](../internal/app/auth_publication.go) checks the selected
+account and the command’s credential outcome before saving state. Run the
+[publication tests](../internal/app/auth_publication_test.go) when changing lock
+ownership. They verify that configuration contention prevents deletion and
+that a conflict after deletion reports the completed credential change while
+leaving the previous session state intact.
+
 ## Contract fixtures
 
 Run `go test ./internal/app -run TestContractFixtures -v`. The matcher checks

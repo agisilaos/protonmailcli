@@ -658,14 +658,12 @@ func TestMigrationDetectsReplacedStateDirectory(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer w.Close()
-	g := globalOptions{authWriter: w}
-	cfg := config.Default()
 	original, err := w.Load()
 	if err != nil {
 		t.Fatal(err)
 	}
-	st := &original
-	if err := g.checkAuthSelection(cfg, st); err != nil {
+	publication := authPublication{writer: w, selected: original}
+	if err := publication.checkSelection(); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.Rename(dir, dir+".old"); err != nil {
@@ -674,7 +672,7 @@ func TestMigrationDetectsReplacedStateDirectory(t *testing.T) {
 	if err := os.Mkdir(dir, 0700); err != nil {
 		t.Fatal(err)
 	}
-	if e, ok := g.checkAuthSelection(cfg, st).(cliError); !ok || e.exit != 6 {
+	if e, ok := publication.checkSelection().(cliError); !ok || e.exit != 6 {
 		t.Fatal("state replacement went undetected")
 	}
 }
@@ -802,7 +800,7 @@ func TestKeychainRejectsRetargetedStateParent(t *testing.T) {
 	defer w.Close()
 	cfg := config.Default()
 	cfg.Bridge.Username = "user@example.invalid"
-	g := globalOptions{authWriter: w}
+	publication := authPublication{writer: w}
 	if err := checkSetupAccount(w, cfg); err != nil {
 		t.Fatal(err)
 	}
@@ -812,7 +810,7 @@ func TestKeychainRejectsRetargetedStateParent(t *testing.T) {
 	if err := os.Symlink(t.TempDir(), link); err != nil {
 		t.Fatal(err)
 	}
-	for _, err := range []error{checkSetupAccount(w, cfg), g.checkAuthSelection(cfg, &model.State{})} {
+	for _, err := range []error{checkSetupAccount(w, cfg), publication.checkSelection()} {
 		if e, ok := err.(cliError); !ok || e.exit != 6 {
 			t.Fatalf("expected state conflict, got %v", err)
 		}
