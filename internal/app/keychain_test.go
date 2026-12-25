@@ -34,6 +34,12 @@ func (v *memoryVault) Read(i keychain.Item, ui bool) (string, error) {
 	}
 	return s, nil
 }
+func (v *memoryVault) Add(i keychain.Item, s string, ui bool) error {
+	if _, ok := v.items[i]; ok {
+		return keychain.ErrExists
+	}
+	return v.Save(i, s, ui)
+}
 func (v *memoryVault) Save(i keychain.Item, s string, ui bool) error {
 	v.ui = v.ui || ui
 	v.writes++
@@ -211,4 +217,72 @@ func TestKeychainSetupPreview(t *testing.T) {
 		t.Fatal("setup preview changed credentials")
 	}
 	runAuthFixture(t, args, 2, "--smtp-password-file", "unused")
+}
+
+func TestSetupCannotDowngradeUnreadableStore(t *testing.T) {
+	useMemoryVault(t)
+	for _, tc := range []struct{ env, value, config string }{
+		{"PMAIL_TIMEOUT", "invalid", "credential_store = 'keychain'"},
+		{"PMAIL_OUTPUT", "invalid", "credential_store = 'keychain'"},
+		{"PMAIL_OUTPUT", "", "credential_store = invalid"},
+	} {
+		t.Run(tc.env+tc.value, func(t *testing.T) {
+			t.Setenv(tc.env, tc.value)
+			path := filepath.Join(t.TempDir(), "config.toml")
+			before := "[bridge]\n" + tc.config + "\n"
+			if err := os.WriteFile(path, []byte(before), 0600); err != nil {
+				t.Fatal(err)
+			}
+			runAuthFixture(t, nil, 3, "--config", path, "--no-input", "setup", "--username", "user@example.invalid")
+			if b, err := os.ReadFile(path); err != nil || string(b) != before {
+				t.Fatal("configuration overwritten")
+			}
+		})
+	}
+}
+
+type competingVault struct{ *memoryVault }
+
+func (v competingVault) Add(i keychain.Item, password string, ui bool) error {
+	v.items[i] = "concurrent"
+	return v.memoryVault.Add(i, password, ui)
+}
+
+func TestMigrationPreservesConcurrentCredential(t *testing.T) {
+	v := useMemoryVault(t)
+	vault = competingVault{v}
+	args := imapCommandArgs(t, newWorkflowServer(t, &workflowServer{}))
+	cfg, err := config.Load(args[2])
+	if err != nil {
+		t.Fatal(err)
+	}
+	cfg.Bridge.PasswordFile = filepath.Join(t.TempDir(), "password")
+	if err := os.WriteFile(cfg.Bridge.PasswordFile, []byte("fixture-password"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := config.Save(args[2], cfg); err != nil {
+		t.Fatal(err)
+	}
+	runAuthFixture(t, args, 2, "auth", "migrate", "--to", "keychain")
+	if v.writes != 0 || v.items[credentialItem(cfg, cfg.Bridge.Username)] != "concurrent" {
+		t.Fatal("replaced concurrent credential")
+	}
+	if saved, err := config.Load(args[2]); err != nil || saved.Bridge != cfg.Bridge {
+		t.Fatal("switched configuration")
+	}
+}
+
+func TestMigrationRejectsSymlinkBeforeCredentialAccess(t *testing.T) {
+	v := useMemoryVault(t)
+	dir := t.TempDir()
+	link := filepath.Join(dir, "link")
+	if err := os.Symlink(filepath.Join(dir, "missing"), link); err != nil {
+		t.Skip(err)
+	}
+	for _, args := range [][]string{{"--dry-run"}, nil} {
+		runAuthFixture(t, args, 3, "--config", link, "--state", filepath.Join(dir, "state"), "auth", "migrate", "--to", "keychain")
+	}
+	if v.reads != 0 || v.writes != 0 {
+		t.Fatal("accessed Keychain")
+	}
 }

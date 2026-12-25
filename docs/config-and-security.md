@@ -138,6 +138,11 @@ denied, retry interactively after unlocking Keychain or granting access.
 Status, doctor, non-terminal commands and `--no-input` never request Keychain UI.
 An unavailable Keychain cannot silently switch the account to a different source.
 
+Setup stops if it cannot determine an existing configuration's credential store.
+Use the real file path for setup and migration. Migration rejects symlinks
+even in preview and creates items atomically so concurrent imports cannot
+replace an existing password.
+
 Migration requires a regular configuration file, a password file associated
 with the selected username and a working Bridge IMAP connection. It keeps
 custom TOML settings but rewrites formatting and comments. An existing item

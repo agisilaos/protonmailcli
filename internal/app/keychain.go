@@ -41,15 +41,19 @@ func selectSetupStore(cfg *config.Config, path string, opts *setupFlags, interac
 	}
 	info, err := os.Lstat(config.Expand(path))
 	fresh := os.IsNotExist(err)
-	if choice == "" && opts.passwordFile == "" && !useLocalStateMode() {
-		if fresh && interactive && runtimeStdinIsTTY() && keychain.Supported {
+	if !fresh {
+		if err != nil || !info.Mode().IsRegular() {
+			return cliError{exit: 3, code: "config_error", msg: "setup requires a regular configuration file", hint: "Check permissions and use the real file path."}
+		}
+		prev, err := config.Load(path)
+		if err != nil {
+			return cliError{exit: 3, code: "config_error", msg: "cannot determine the existing credential store", hint: "Check the configuration file and PMAIL_OUTPUT or PMAIL_TIMEOUT settings."}
+		}
+		if prev.Bridge.CredentialStore == "keychain" && choice == "" {
 			choice = "keychain"
 		}
-		if !fresh && err == nil && info.Mode().IsRegular() {
-			if prev, e := config.Load(path); e == nil && prev.Bridge.CredentialStore == "keychain" {
-				choice = "keychain"
-			}
-		}
+	} else if choice == "" && opts.passwordFile == "" && !useLocalStateMode() && interactive && runtimeStdinIsTTY() && keychain.Supported {
+		choice = "keychain"
 	}
 	if choice == "keychain" {
 		if opts.passwordFile != "" {
@@ -128,6 +132,10 @@ func saveCredential(cfg config.Config, user, password string, interactive bool) 
 	if err := vault.Save(item, password, interactive); err != nil {
 		return credentialError(err)
 	}
+	return checkSavedPassword(item, password, interactive)
+}
+
+func checkSavedPassword(item keychain.Item, password string, interactive bool) error {
 	stored, err := vault.Read(item, interactive)
 	if err != nil {
 		return cliError{exit: 3, code: "auth_missing", msg: "Keychain write succeeded but the saved password could not be read back", hint: "Check Keychain access before retrying."}
@@ -174,6 +182,7 @@ func setupKeychain(cfg config.Config, g globalOptions, interactive bool) error {
 	}
 	item := credentialItem(cfg, user)
 	password, err := vault.Read(item, true)
+	existing := err == nil
 	if err == nil {
 		reuse, e := confirmCredential("Reuse the saved Bridge password?", true)
 		if e != nil {
@@ -189,7 +198,10 @@ func setupKeychain(cfg config.Config, g globalOptions, interactive bool) error {
 	if err != nil {
 		return err
 	}
-	return saveCredential(cfg, user, password, true)
+	if existing {
+		return saveCredential(cfg, user, password, true)
+	}
+	return addCredential(cfg, user, password, true)
 }
 
 type credentialStatus struct {
@@ -319,19 +331,7 @@ func migrateCredentials(args []string, g globalOptions, cfg config.Config, st *m
 	if err != nil {
 		return nil, false, authUsage("cannot read the Bridge password file")
 	}
-	existing, err := vault.Read(credentialItem(cfg, user), cfg.AllowKeychainUI)
-	if err != nil && !errors.Is(err, keychain.ErrMissing) {
-		return nil, false, credentialError(err)
-	}
-	if err == nil && existing != pass {
-		return nil, false, authUsage("a different password already exists for this Keychain account")
-	}
-	if err == nil {
-		err = verifyBridge(cfg, user, pass)
-	} else {
-		err = saveCredential(cfg, user, pass, cfg.AllowKeychainUI)
-	}
-	if err != nil {
+	if err := addCredential(cfg, user, pass, cfg.AllowKeychainUI); err != nil {
 		return nil, false, err
 	}
 	if err = config.EnableKeychain(g.config, cfg.Bridge); err != nil {
@@ -340,4 +340,28 @@ func migrateCredentials(args []string, g globalOptions, cfg config.Config, st *m
 	now := time.Now().UTC()
 	st.Auth = model.AuthState{LoggedIn: true, Username: user, LastLoginAt: &now}
 	return result, true, nil
+}
+
+func addCredential(cfg config.Config, user, pass string, interactive bool) error {
+	if err := verifyBridge(cfg, user, pass); err != nil {
+		return err
+	}
+	// The same account can be used from two independent state files. Let
+	// Keychain arbitrate creation rather than replacing an intervening write.
+	item := credentialItem(cfg, user)
+	err := vault.Add(item, pass, interactive)
+	if errors.Is(err, keychain.ErrExists) {
+		existing, readErr := vault.Read(item, interactive)
+		if readErr != nil {
+			return credentialError(readErr)
+		}
+		if existing != pass {
+			return authUsage("a different password already exists for this Keychain account")
+		}
+	} else if err != nil {
+		return credentialError(err)
+	} else if err := checkSavedPassword(item, pass, interactive); err != nil {
+		return err
+	}
+	return nil
 }

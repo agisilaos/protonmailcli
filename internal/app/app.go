@@ -97,6 +97,11 @@ func (a App) runConfigured(rest []string, g globalOptions, local bool, requestID
 		return 0
 	}
 
+	if len(rest) > 1 && rest[0] == "auth" && rest[1] == "migrate" {
+		if info, err := os.Lstat(config.Expand(g.config)); err == nil && !info.Mode().IsRegular() {
+			return a.exitWithError(cliError{exit: 3, code: "config_error", msg: "migration requires a regular configuration file", hint: "Use --config with the real file path."}, fallbackMode(g.mode), g.profile, requestID, start)
+		}
+	}
 	cfg, err := g.loadConfig()
 	if err != nil {
 		if ce, ok := err.(cliError); ok && ce.code == "config_missing" {

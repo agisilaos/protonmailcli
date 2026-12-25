@@ -26,7 +26,7 @@ func TestUnsupportedNeverFallsBack(t *testing.T) {
 	if s, err := native.Read(Item{}, false); err != ErrUnavailable || s != "" {
 		t.Fatal("unexpected credential")
 	}
-	if native.Save(Item{}, "fixture", false) != ErrUnavailable || native.Delete(Item{}, false) != ErrUnavailable {
+	if native.Add(Item{}, "fixture", false) != ErrUnavailable || native.Save(Item{}, "fixture", false) != ErrUnavailable || native.Delete(Item{}, false) != ErrUnavailable {
 		t.Fatal("unsupported write succeeded")
 	}
 }

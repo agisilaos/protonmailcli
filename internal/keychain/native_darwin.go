@@ -11,7 +11,7 @@ package keychain
 // executable. Restrict lookups and deletes to the same default keychain.
 #pragma clang diagnostic push
 #pragma clang diagnostic ignored "-Wdeprecated-declarations"
-enum { readItem, saveItem, deleteItem };
+enum { readItem, addItem, saveItem, deleteItem };
 static OSStatus operate(int op, Boolean interactive, const char *service, UInt32 slen,
  const char *account, UInt32 alen, const void *password, UInt32 plen, void **out, UInt32 *len) {
  Boolean previous = false;
@@ -25,8 +25,12 @@ static OSStatus operate(int op, Boolean interactive, const char *service, UInt32
  SecKeychainItemRef item = NULL;
  status = SecKeychainCopyDefault(&keychain);
  if (!status && keychain != NULL) {
-   status = SecKeychainFindGenericPassword(keychain,slen,service,alen,account,
+   if (op == addItem) {
+     status = SecKeychainAddGenericPassword(keychain,slen,service,alen,account,plen,password,NULL);
+   } else {
+     status = SecKeychainFindGenericPassword(keychain,slen,service,alen,account,
      op == readItem ? len : NULL,op == readItem ? out : NULL,&item);
+   }
    if (op == saveItem && status == errSecItemNotFound) {
      status = SecKeychainAddGenericPassword(keychain,slen,service,alen,account,plen,password,NULL);
    } else if (!status && op == saveItem) {
@@ -82,6 +86,8 @@ func operate(op C.int, i Item, secret string, interactive bool) (string, error) 
 			return "", fmt.Errorf("invalid Keychain password size")
 		}
 		return C.GoStringN((*C.char)(out), C.int(n)), nil
+	case C.errSecDuplicateItem:
+		return "", ErrExists
 	case C.errSecItemNotFound:
 		return "", ErrMissing
 	case C.errSecInteractionNotAllowed, C.errSecAuthFailed, C.errSecUserCanceled:
@@ -93,6 +99,10 @@ func operate(op C.int, i Item, secret string, interactive bool) (string, error) 
 
 func (Native) Read(i Item, interactive bool) (string, error) {
 	return operate(C.readItem, i, "", interactive)
+}
+func (Native) Add(i Item, password string, interactive bool) error {
+	_, err := operate(C.addItem, i, password, interactive)
+	return err
 }
 func (Native) Save(i Item, password string, interactive bool) error {
 	_, err := operate(C.saveItem, i, password, interactive)

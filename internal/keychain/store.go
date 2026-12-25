@@ -7,6 +7,7 @@ import (
 )
 
 var (
+	ErrExists      = errors.New("Keychain item already exists")
 	ErrMissing     = errors.New("no saved Bridge password")
 	ErrAccess      = errors.New("Keychain access denied or interaction required")
 	ErrUnavailable = errors.New("macOS Keychain requires a macOS build with cgo")
@@ -24,6 +25,7 @@ func (i Item) service() string {
 
 type Store interface {
 	Read(Item, bool) (string, error)
+	Add(Item, string, bool) error // Create only. An existing item returns ErrExists.
 	Save(Item, string, bool) error
 	Delete(Item, bool) error
 }
