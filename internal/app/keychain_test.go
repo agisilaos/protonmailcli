@@ -790,3 +790,55 @@ func TestKeychainRejectsRetargetedStateParent(t *testing.T) {
 		}
 	}
 }
+
+type migrationEditVault struct {
+	*memoryVault
+	edit func()
+}
+
+func (v migrationEditVault) Add(i keychain.Item, password string, ui bool) error {
+	v.edit()
+	return v.memoryVault.Add(i, password, ui)
+}
+
+func TestMigrationRechecksBothSourceFiles(t *testing.T) {
+	for _, kind := range []string{"password", "replacement", "safety"} {
+		t.Run(kind, func(t *testing.T) {
+			v := useMemoryVault(t)
+			args := imapCommandArgs(t, newWorkflowServer(t, &workflowServer{}))
+			cfg, err := config.Load(args[2])
+			if err != nil {
+				t.Fatal(err)
+			}
+			path := filepath.Join(t.TempDir(), "password")
+			cfg.Bridge.PasswordFile = path
+			if err := os.WriteFile(path, []byte("fixture-password"), 0600); err != nil {
+				t.Fatal(err)
+			}
+			if err := config.Save(args[2], cfg); err != nil {
+				t.Fatal(err)
+			}
+			vault = migrationEditVault{v, func() {
+				switch kind {
+				case "safety":
+					cfg.Safety.AllowForceSend = false
+					err = config.Save(args[2], cfg)
+				case "password":
+					err = os.WriteFile(path, []byte("rotated"), 0600)
+				default:
+					if err = os.Rename(path, path+".old"); err == nil {
+						err = os.WriteFile(path, []byte("fixture-password"), 0600)
+					}
+				}
+				if err != nil {
+					t.Fatal(err)
+				}
+			}}
+			runAuthFixture(t, args, 6, "auth", "migrate", "--to", "keychain")
+			got, err := config.Load(args[2])
+			if err != nil || got.Bridge != cfg.Bridge || got.Safety != cfg.Safety {
+				t.Fatal("overwrote changed source")
+			}
+		})
+	}
+}

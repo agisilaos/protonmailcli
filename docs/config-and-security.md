@@ -159,6 +159,9 @@ the missing path. Setup and migration report a configuration conflict (exit 6)
 if file identity, permissions or contents change during the final checks.
 Setup and migration stage and rename files through an open directory handle. A retargeted
 parent symlink detected before a write stops the operation with exit 6.
+Migration snapshots the configuration before IMAP verification and rechecks
+both the configuration and the source password file before saving credentials
+and switching stores. If the source changes, review both stores before retrying.
 Migration removes the password-file setting regardless of TOML key casing and
 checks the rewritten Bridge settings, defaults and send safety policy before replacing the configuration.
 Login and logout resolve configuration symlinks and recheck the target.
