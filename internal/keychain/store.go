@@ -4,6 +4,7 @@ package keychain
 import (
 	"errors"
 	"fmt"
+	"io"
 )
 
 var (
@@ -25,6 +26,8 @@ func (i Item) service() string {
 
 type Store interface {
 	Supported() bool
+	Lock(Item) (io.Closer, error)
+	Replace(Item, string, bool) error
 	Read(Item, bool) (string, error)
 	Add(Item, string, bool) error // Create only. An existing item returns ErrExists.
 	Save(Item, string, bool) error

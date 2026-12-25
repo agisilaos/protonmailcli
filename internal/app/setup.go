@@ -207,6 +207,11 @@ func (a App) cmdSetup(args []string, g globalOptions, cfgPath string) error {
 			return err
 		}
 		if useKeychain {
+			itemLock, err := lockCredential(cfg, cfg.Bridge.Username)
+			if err != nil {
+				return err
+			}
+			defer itemLock.Close()
 			check, err = a.setupKeychain(cfg, check)
 			if err != nil {
 				return err

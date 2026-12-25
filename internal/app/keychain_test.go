@@ -2,6 +2,7 @@ package app
 
 import (
 	"bytes"
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
@@ -20,6 +21,15 @@ type memoryVault struct {
 	reads, writes, deletes int
 }
 
+func (*memoryVault) Lock(keychain.Item) (io.Closer, error) {
+	return io.NopCloser(strings.NewReader("")), nil
+}
+func (v *memoryVault) Replace(i keychain.Item, password string, ui bool) error {
+	if _, ok := v.items[i]; !ok {
+		return keychain.ErrMissing
+	}
+	return v.Save(i, password, ui)
+}
 func (*memoryVault) Supported() bool { return true }
 
 func (v *memoryVault) Read(i keychain.Item, ui bool) (string, error) {
@@ -1030,5 +1040,22 @@ func TestFileAuthRejectsStateAtConfigurationLock(t *testing.T) {
 				t.Fatal("created lock before overlap check")
 			}
 		}
+	}
+}
+
+func TestFileAuthRechecksLockAlias(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "config.toml")
+	if err := config.Save(path, config.Default()); err != nil {
+		t.Fatal(err)
+	}
+	state := filepath.Join(dir, "CONFIG.TOML.credentials.lock")
+	if _, err := os.Stat(filepath.Join(dir, "CONFIG.TOML")); err != nil {
+		t.Skip("case-sensitive volume")
+	}
+	runAuthFixture(t, []string{"--json", "--config", path, "--state", state}, 6, "auth", "logout")
+	info, err := os.Stat(path + ".credentials.lock")
+	if err != nil || info.Size() != 0 {
+		t.Fatal("state replaced the credential lock")
 	}
 }

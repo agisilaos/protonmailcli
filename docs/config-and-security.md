@@ -129,7 +129,9 @@ The native Security framework adapter uses local generic password items in
 the default file-based keychain. The CLI namespace includes the exact username,
 host and both ports. Changing one requires a matching item or a new login.
 Profiles and different config paths with the same identity share an item.
-Setup and migration recheck the verified password before saving settings.
+The CLI serializes changes to each Keychain item across profiles using a
+per-user lock in Application Support. Contention exits 6. The lock contains
+no password. Setup and migration recheck the verified password before saving settings.
 Setup also checks the previous item before replacing it. Removing or rotating
 the shared item during verification stops publication. Interactive verification
 can request access again if you granted one-time permission.

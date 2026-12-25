@@ -78,6 +78,9 @@ func (a App) dispatchWithState(route commandRoute, g globalOptions, cfg config.C
 		if lock != nil {
 			defer lock.Close()
 		}
+		if setupPathsOverlap(path, g.statePath) {
+			return nil, configurationChanged()
+		}
 		if err := checkBridgeConfig(path, cfg.Bridge); err != nil {
 			return nil, err
 		}

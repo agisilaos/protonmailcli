@@ -11,7 +11,7 @@ package keychain
 // executable. Restrict lookups and deletes to the same default keychain.
 #pragma clang diagnostic push
 #pragma clang diagnostic ignored "-Wdeprecated-declarations"
-enum { readItem, addItem, saveItem, deleteItem };
+enum { readItem, addItem, saveItem, replaceItem, deleteItem };
 static OSStatus operate(int op, Boolean interactive, const char *service, UInt32 slen,
  const char *account, UInt32 alen, const void *password, UInt32 plen, void **out, UInt32 *len) {
  Boolean previous = false;
@@ -33,7 +33,7 @@ static OSStatus operate(int op, Boolean interactive, const char *service, UInt32
    }
    if (op == saveItem && status == errSecItemNotFound) {
      status = SecKeychainAddGenericPassword(keychain,slen,service,alen,account,plen,password,NULL);
-   } else if (!status && op == saveItem) {
+   } else if (!status && (op == saveItem || op == replaceItem)) {
      status = SecKeychainItemModifyAttributesAndData(item,NULL,plen,password);
    } else if (!status && op == deleteItem) {
      status = SecKeychainItemDelete(item);
@@ -110,5 +110,10 @@ func (Native) Save(i Item, password string, interactive bool) error {
 }
 func (Native) Delete(i Item, interactive bool) error {
 	_, err := operate(C.deleteItem, i, "", interactive)
+	return err
+}
+
+func (Native) Replace(i Item, password string, interactive bool) error {
+	_, err := operate(C.replaceItem, i, password, interactive)
 	return err
 }

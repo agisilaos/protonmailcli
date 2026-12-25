@@ -140,6 +140,17 @@ func checkBridgeConfig(path string, expected config.Bridge) error {
 	return nil
 }
 
+func lockCredential(cfg config.Config, user string) (io.Closer, error) {
+	lock, err := vault.Lock(credentialItem(cfg, user))
+	if errors.Is(err, store.ErrBusy) {
+		return nil, cliError{exit: 6, code: "credential_busy", msg: "another command is updating this Bridge credential"}
+	}
+	if err != nil {
+		return nil, cliError{exit: 3, code: "config_error", msg: "cannot lock the Bridge credential", hint: "Check access to your Application Support directory."}
+	}
+	return lock, nil
+}
+
 func credentialTarget(cfg config.Config, user string) string {
 	return fmt.Sprintf("%q on %q (IMAP %d, SMTP %d)", user, cfg.Bridge.Host, cfg.Bridge.IMAPPort, cfg.Bridge.SMTPPort)
 }
@@ -216,11 +227,19 @@ func (a App) setupKeychain(cfg config.Config, check func() error) (func() error,
 	if err != nil {
 		return nil, err
 	}
-	beforeWrite := check
 	if existing {
-		beforeWrite = func() error { return verifyCredential(item, original, true, check) }
+		if err := verifyBridge(cfg, user, password); err != nil {
+			return nil, err
+		}
+		if err := verifyCredential(item, original, true, check); err != nil {
+			return nil, err
+		}
+		if err := vault.Replace(item, password, true); err != nil {
+			return nil, credentialError(err)
+		}
+		return verifySaved, nil
 	}
-	if err := persistCredential(cfg, user, password, true, existing, beforeWrite); err != nil {
+	if err := persistCredential(cfg, user, password, true, false, check); err != nil {
 		return nil, err
 	}
 	return verifySaved, nil
@@ -319,6 +338,11 @@ func (a App) keychainAuth(action string, args []string, g globalOptions, cfg con
 	if !vault.Supported() {
 		return nil, false, credentialError(keychain.ErrUnavailable)
 	}
+	itemLock, err := lockCredential(cfg, user)
+	if err != nil {
+		return nil, false, err
+	}
+	defer itemLock.Close()
 	path, err := filepath.EvalSymlinks(config.Expand(g.config))
 	if err != nil {
 		return nil, false, configurationChanged()
@@ -468,6 +492,11 @@ func migrateCredentials(args []string, g globalOptions, cfg config.Config, st *m
 		return nil, false, err
 	}
 	defer lock.Close()
+	itemLock, err := lockCredential(cfg, user)
+	if err != nil {
+		return nil, false, err
+	}
+	defer itemLock.Close()
 	original, err := readConfigurationSnapshot(lock.Path)
 	if err != nil || original.info == nil {
 		return nil, false, configurationChanged()
