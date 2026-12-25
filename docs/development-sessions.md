@@ -172,18 +172,29 @@ state, its last commit date and why it is in that state:
 scripts/session list
 ```
 
-A worktree is `landed` when its HEAD has reached origin's default branch as the
-last fetch left it, `unlanded` when it carries commits that have not, `dirty`
-when it holds uncommitted paths, and `missing` when its directory is gone.
-Because the check is offline, a session that landed after the last fetch reads
-as unlanded, which holds it back rather than removing it.
+The survey uses the locally recorded default branch from the last fetch.
+A session can appear unlanded until you fetch again. A missing directory
+appears as `missing`. For existing checkouts, changes visible in
+`git status --porcelain` take precedence over the commit status.
+
+Preview the proposed removals from the main checkout.
 
 ```bash
-scripts/session prune           # propose
-scripts/session prune --apply   # carry it out
+scripts/session prune
 ```
 
-Review the proposal before using `--apply`. It removes clean landed
-worktrees and clears missing registrations. It keeps dirty and unlanded
-checkouts for manual review. See [Archived sessions](#archived-sessions)
-for recovery instructions.
+**Ignored files can be deleted even in a clean checkout.** The survey skips
+ignored files and removal uses `git worktree remove --force`. The archive
+preserves the commit only. It cannot recover ignored credentials, local
+settings or other uncommitted files.
+
+Before applying, stop processes writing to the candidate worktrees. In every
+existing candidate run `git status --short --ignored --untracked-files=all`.
+Move ignored files you need outside the worktrees, including credentials.
+Keep any checkout you are unsure about. The command applies to all eligible
+worktrees, so defer pruning if any candidate is unsafe.
+
+Review the proposal again. Only then run `scripts/session prune --apply`
+from the main checkout. It surveys the worktrees again, removes clean landed
+checkouts and clears missing registrations. It keeps dirty and unlanded
+checkouts. See [Archived sessions](#archived-sessions) for commit recovery.
