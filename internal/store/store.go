@@ -37,7 +37,21 @@ func IsWritePermissionError(err error) bool {
 type Writer struct {
 	*Store
 	io.Closer
-	directory *os.File
+	sourceParent string
+	directory    *os.File
+}
+
+// Valid checks both the caller's alias and the pinned state directory.
+func (w *Writer) Valid() bool {
+	if w.directory == nil {
+		return true
+	}
+	expected, err := w.directory.Stat()
+	if err != nil {
+		return false
+	}
+	current, err := os.Stat(w.sourceParent)
+	return err == nil && os.SameFile(expected, current) && w.checkDirectory() == nil
 }
 
 func (w *Writer) Close() error {
@@ -66,7 +80,11 @@ func (s *Store) LockWriter() (*Writer, error) {
 		pinned.closeDirectory()
 		return nil, err
 	}
-	return &Writer{Store: pinned, Closer: lock, directory: dir}, nil
+	source, _ := filepath.Split(s.path)
+	if source == "" {
+		source = "."
+	}
+	return &Writer{Store: pinned, Closer: lock, directory: dir, sourceParent: source}, nil
 }
 
 func statWriterLock(file *os.File) (os.FileInfo, error) {

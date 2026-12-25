@@ -152,7 +152,8 @@ If Keychain access fails before the SMTP draft fallback starts, draft creation
 returns `auth_missing` (exit 3) with a recovery hint.
 
 Keychain changes recheck the locked account selection. A changed state
-directory or account during verification stops migration with exit 6.
+directory, retargeted `--state` parent symlink or account change during
+verification stops the operation with exit 6.
 Setup checks the nearest existing parent and rejects new symlinks along
 the missing path. Setup and migration report a configuration conflict (exit 6)
 if file identity, permissions or contents change during the final checks.

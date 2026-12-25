@@ -163,6 +163,9 @@ func checkSavedPassword(item keychain.Item, password string, interactive bool) e
 }
 
 func checkSetupAccount(writer *store.Writer, cfg config.Config) error {
+	if !writer.Valid() {
+		return authStateChanged()
+	}
 	st, err := writer.Load()
 	if err != nil {
 		return err
@@ -238,13 +241,20 @@ func keychainStatus(cfg config.Config, user string) credentialStatus {
 	return s
 }
 
+func authStateChanged() error {
+	return cliError{exit: 6, code: "state_changed", msg: "account state changed during authentication", hint: "Check the selected account and retry."}
+}
+
 func (g globalOptions) checkAuthSelection(cfg config.Config, selected *model.State) error {
 	if g.authWriter == nil {
 		return nil
 	}
+	if !g.authWriter.Valid() {
+		return authStateChanged()
+	}
 	current, err := g.authWriter.Load()
 	if err != nil || effectiveBridgeUsername(cfg, &current) != effectiveBridgeUsername(cfg, selected) || current.Auth.Username != selected.Auth.Username || current.Auth.PasswordFile != selected.Auth.PasswordFile {
-		return cliError{exit: 6, code: "state_changed", msg: "account state changed during authentication", hint: "Check the selected account and retry."}
+		return authStateChanged()
 	}
 	return nil
 }

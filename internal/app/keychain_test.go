@@ -761,3 +761,32 @@ func TestFileAuthGuardedLogoutRejectsDifferentSession(t *testing.T) {
 		t.Fatal("wrong session logged out")
 	}
 }
+
+func TestKeychainRejectsRetargetedStateParent(t *testing.T) {
+	link := filepath.Join(t.TempDir(), "current")
+	if err := os.Symlink(t.TempDir(), link); err != nil {
+		t.Skip(err)
+	}
+	w, err := store.New(filepath.Join(link, "state.json")).LockWriter()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer w.Close()
+	cfg := config.Default()
+	cfg.Bridge.Username = "user@example.invalid"
+	g := globalOptions{authWriter: w}
+	if err := checkSetupAccount(w, cfg); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Remove(link); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(t.TempDir(), link); err != nil {
+		t.Fatal(err)
+	}
+	for _, err := range []error{checkSetupAccount(w, cfg), g.checkAuthSelection(cfg, &model.State{})} {
+		if e, ok := err.(cliError); !ok || e.exit != 6 {
+			t.Fatalf("expected state conflict, got %v", err)
+		}
+	}
+}

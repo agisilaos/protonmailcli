@@ -79,6 +79,9 @@ func (a App) dispatchWithState(route commandRoute, g globalOptions, cfg config.C
 			return nil, err
 		}
 	}
+	if g.authWriter != nil && !g.authWriter.Valid() {
+		return nil, authStateChanged()
+	}
 	if err := s.save(); err != nil {
 		return nil, err
 	}
