@@ -148,7 +148,11 @@ for account selection and password precedence.
     either `version` or a failure `detail`. Both handshakes must succeed for
     `summary.bridge` to pass. No login or delivery is attempted.
 
-On failure, JSON retains `data.summary`, `data.checks` and `data.doctor`.
+When `doctor` reports `doctor_prereq_failed` or `bridge_unreachable`, JSON
+retains `data.summary`, `data.checks` and `data.doctor`. Earlier errors such
+as `config_missing` and `config_error` can stop the command before diagnostics
+run. These configuration errors omit `data` and exit 3.
+
 An invalid local trust file appears in `data.doctor.config.tlsCertFileError`
 even when TCP checks fail. See [Bridge transport](config-and-transport.md).
 
