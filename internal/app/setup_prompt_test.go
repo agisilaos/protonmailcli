@@ -42,6 +42,10 @@ func TestSetupPreservesConfigWhenPromptFails(t *testing.T) {
 		short     bool
 	}{
 		{"closed first prompt", 0, false},
+		{"closed host prompt", 1, false},
+		{"short SMTP prompt", 2, true},
+		{"closed IMAP prompt", 3, false},
+		{"short username prompt", 4, true},
 		{"short final prompt", 5, true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -76,6 +80,10 @@ func TestSetupPreservesConfigWhenInputFails(t *testing.T) {
 		input io.Reader
 	}{
 		{"first answer EOF", strings.NewReader("")},
+		{"host EOF", strings.NewReader("\n")},
+		{"SMTP port EOF", strings.NewReader("\n\n")},
+		{"IMAP port EOF", strings.NewReader("\n\n\n")},
+		{"username EOF", strings.NewReader("\n\n\n\n")},
 		{"final answer EOF", strings.NewReader("replacement\nlocalhost\n1025\n1143\nfixture@example.invalid\n")},
 		{"final whitespace at EOF", strings.NewReader("replacement\nlocalhost\n1025\n1143\nfixture@example.invalid\n  \t")},
 		{"whitespace at EOF", strings.NewReader(" \t")},
@@ -127,6 +135,8 @@ func TestSetupPortInputs(t *testing.T) {
 	}{
 		{"malformed SMTP", "abc", "31143", "SMTP", false, 0, 0},
 		{"malformed IMAP", "31025", "abc", "IMAP", false, 0, 0},
+		{"mode on IMAP", "1025", "1143 implicit", "IMAP", false, 0, 0},
+		{"SMTP mode without port", "implicit", "1143", "SMTP", false, 0, 0},
 		{"numeric prefix", "1025x", "31143", "SMTP", false, 0, 0},
 		{"integer overflow", "31025", "99999999999999999999999999", "IMAP", false, 0, 0},
 		{"zero IMAP", "1025", "0", "IMAP", false, 0, 0},
@@ -297,5 +307,67 @@ func TestSetupSMTPMode(t *testing.T) {
 				t.Fatalf("mode %t, error %v", cfg.Bridge.SMTPImplicitTLS, err)
 			}
 		})
+	}
+}
+
+func TestSetupPortErrorPrecedence(t *testing.T) {
+	for _, tc := range []struct {
+		answer, want string
+	}{
+		{"bad automatic", "SMTP mode must be starttls or implicit"},
+		{"bad implicit", "Bridge SMTP port must be a decimal integer from 1 to 65535"},
+		{"1025 implicit extra", "Bridge SMTP port must be a decimal integer from 1 to 65535"},
+		{"65536 starttls", "Bridge SMTP port must be from 1 to 65535"},
+	} {
+		t.Run(tc.answer, func(t *testing.T) {
+			path := filepath.Join(t.TempDir(), "config.toml")
+			var out, prompts bytes.Buffer
+			code := Run([]string{"--json", "--config", path, "setup", "--interactive"},
+				strings.NewReader("\n\n"+tc.answer+"\n"), &out, &prompts)
+			if code != 2 || !strings.Contains(out.String(), tc.want) || strings.Contains(prompts.String(), "IMAP") {
+				t.Fatalf("exit=%d output=%s prompts=%q", code, &out, &prompts)
+			}
+			if _, err := os.Stat(path); !os.IsNotExist(err) {
+				t.Fatalf("expected no config file, got %v", err)
+			}
+		})
+	}
+}
+
+func TestInteractiveSetupDryRunValidatesWithoutSaving(t *testing.T) {
+	for _, tc := range []struct {
+		port string
+		exit int
+	}{
+		{"465 implicit", 0},
+		{"465 invalid", 2},
+	} {
+		t.Run(tc.port, func(t *testing.T) {
+			path := filepath.Join(t.TempDir(), "config.toml")
+			input := strings.NewReader("\n\n" + tc.port + "\n\nuser\n\n")
+			var out, prompts bytes.Buffer
+			code := Run([]string{"--config", path, "--dry-run", "setup", "--interactive"}, input, &out, &prompts)
+			if code != tc.exit || !strings.Contains(prompts.String(), "Bridge SMTP port") {
+				t.Fatalf("exit=%d output=%s prompts=%q", code, &out, &prompts)
+			}
+			if _, err := os.Stat(path); !os.IsNotExist(err) {
+				t.Fatalf("expected no config file, got %v", err)
+			}
+		})
+	}
+}
+
+func TestSetupMissingUsernameWithoutInput(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "config.toml")
+	var input setupBlankAnswers
+	var out, prompts bytes.Buffer
+	code := Run([]string{"--json", "--config", path, "--no-input", "setup"}, &input, &out, &prompts)
+	if code != 2 || input.reads != 0 || !strings.Contains(prompts.String(), "--no-input setup --username") ||
+		!strings.Contains(out.String(), "--username is required in non-interactive setup") ||
+		!strings.Contains(out.String(), "--no-input setup --username") {
+		t.Fatalf("exit=%d output=%s prompts=%q reads=%d", code, &out, &prompts, input.reads)
+	}
+	if _, err := os.Stat(path); !os.IsNotExist(err) {
+		t.Fatalf("expected no config file, got %v", err)
 	}
 }
