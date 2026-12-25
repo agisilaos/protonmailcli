@@ -402,3 +402,25 @@ func TestKeychainWriteRechecksAfterVerification(t *testing.T) {
 		}
 	}
 }
+
+func TestKeychainStatusPreviewAndLogoutNotice(t *testing.T) {
+	v := useMemoryVault(t)
+	cfg := config.Default()
+	cfg.Bridge.CredentialStore = "keychain"
+	cfg.Bridge.Username = "user@example.invalid"
+	dir := t.TempDir()
+	path := filepath.Join(dir, "config.toml")
+	if err := config.Save(path, cfg); err != nil {
+		t.Fatal(err)
+	}
+	prefix := []string{"--json", "--config", path, "--state", filepath.Join(dir, "state.json")}
+	out := runAuthFixture(t, prefix, 0, "--dry-run", "auth", "status")
+	if !strings.Contains(out, `"action":"status"`) || v.reads != 0 {
+		t.Fatal(out)
+	}
+	var result, diag bytes.Buffer
+	code := Run(append(prefix, "--no-input", "auth", "logout", "--yes"), strings.NewReader(""), &result, &diag)
+	if code != 0 || v.deletes != 1 || !strings.Contains(diag.String(), credentialTarget(cfg, cfg.Bridge.Username)) {
+		t.Fatalf("exit %d, diagnostics %s", code, &diag)
+	}
+}

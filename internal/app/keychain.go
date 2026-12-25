@@ -160,24 +160,19 @@ func checkSavedPassword(item keychain.Item, password string, interactive bool) e
 	return nil
 }
 
-func setupKeychain(cfg config.Config, g globalOptions, interactive bool, check func() error) error {
-	user := cfg.Bridge.Username
-	if strings.TrimSpace(user) == "" {
-		return authUsage("Keychain setup requires a Bridge username")
-	}
-	if g.dryRun {
-		return nil
-	}
-	if !interactive || !runtimeStdinIsTTY() {
-		return authUsage("use setup --interactive in a terminal to save a Bridge password")
-	}
-	st, err := store.New(g.statePath).Load()
+func checkSetupAccount(writer *store.Writer, cfg config.Config) error {
+	st, err := writer.Load()
 	if err != nil {
 		return err
 	}
-	if effectiveBridgeUsername(cfg, &st) != user {
+	if effectiveBridgeUsername(cfg, &st) != cfg.Bridge.Username {
 		return authUsage("the selected Bridge account differs from the setup username. Check --state or select the intended account first")
 	}
+	return nil
+}
+
+func setupKeychain(cfg config.Config, check func() error) error {
+	user := cfg.Bridge.Username
 	checks, _ := checkBridgePorts(cfg.Bridge)
 	for _, check := range checks {
 		status := "unreachable"
@@ -247,6 +242,9 @@ func keychainAuth(action string, args []string, g globalOptions, cfg config.Conf
 		return nil, false, authUsage("Keychain authentication requires Bridge mode")
 	}
 	if action == "status" {
+		if g.dryRun {
+			return credentialPreview(cfg, user, action), false, nil
+		}
 		return keychainStatus(cfg, user), false, nil
 	}
 	if action == "login" {
@@ -276,7 +274,11 @@ func keychainAuth(action string, args []string, g globalOptions, cfg config.Conf
 		if err := fs.Parse(args); err != nil {
 			return nil, false, err
 		}
-		if !*yes {
+		if *yes {
+			if _, err := fmt.Fprintf(runtimeStderr, "Removing the saved Keychain password for %s.\n", credentialTarget(cfg, user)); err != nil {
+				return nil, false, err
+			}
+		} else {
 			confirmed := false
 			if cfg.AllowKeychainUI {
 				var err error

@@ -139,7 +139,8 @@ Status, doctor, non-terminal commands and `--no-input` never request Keychain UI
 An unavailable Keychain cannot silently switch the account to a different source.
 
 Setup, login, logout and migration coordinate writes with a lock beside the configuration
-file, even with separate state paths. Setup exits 6 if the file changed during
+file, even with separate state paths. Keychain setup also locks the account
+selection until the configuration has been saved. Setup exits 6 if the file changed during
 the prompts. Credential changes recheck the selected Bridge settings under the lock immediately before writing or deleting an item. Migration requires a build with native Keychain support, including
 for previews.
 

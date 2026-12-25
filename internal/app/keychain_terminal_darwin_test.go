@@ -3,6 +3,7 @@
 package app
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"os/exec"
@@ -11,7 +12,26 @@ import (
 	"testing"
 
 	"protonmailcli/internal/config"
+	"protonmailcli/internal/keychain"
+	"protonmailcli/internal/store"
 )
+
+type setupLockProbe struct {
+	*memoryVault
+	state string
+	t     *testing.T
+}
+
+func (v setupLockProbe) Add(i keychain.Item, password string, ui bool) error {
+	w, err := store.New(v.state).LockWriter()
+	if w != nil {
+		w.Close()
+	}
+	if !errors.Is(err, store.ErrBusy) {
+		v.t.Fatal("setup did not lock account selection")
+	}
+	return v.memoryVault.Add(i, password, ui)
+}
 
 // A pseudo-terminal drives the real password reader while the child uses
 // only synthetic credentials, a loopback TLS peer and an in-memory store.
@@ -26,6 +46,7 @@ func TestKeychainTerminal(t *testing.T) {
 		}
 		cfg.Bridge.SMTPPort = cfg.Bridge.IMAPPort
 		dir := t.TempDir()
+		vault = setupLockProbe{v, filepath.Join(dir, "state.json"), t}
 		path := filepath.Join(dir, "config.toml")
 		for _, cmd := range [][]string{
 			{"setup", "--username", cfg.Bridge.Username, "--bridge-imap-port", fmt.Sprint(cfg.Bridge.IMAPPort), "--bridge-smtp-port", fmt.Sprint(cfg.Bridge.IMAPPort), "--tls-cert-file", cfg.Bridge.TLSCertFile},

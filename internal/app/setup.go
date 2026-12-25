@@ -10,6 +10,7 @@ import (
 
 	"protonmailcli/internal/config"
 	"protonmailcli/internal/output"
+	"protonmailcli/internal/store"
 )
 
 // bufio.Reader can return a whole line before reporting an error from the same read.
@@ -150,24 +151,48 @@ func (a App) cmdSetup(args []string, g globalOptions, cfgPath string) error {
 		g.noInput = true
 		return cliError{exit: 2, code: "validation_error", msg: "--username is required in non-interactive setup", hint: g.setupHint()}
 	}
+	useKeychain := cfg.Bridge.CredentialStore == "keychain"
+	if useKeychain && strings.TrimSpace(cfg.Bridge.Username) == "" {
+		return authUsage("Keychain setup requires a Bridge username")
+	}
 	if !g.dryRun {
+		check := func() error { return original.check(cfgPath) }
+		if useKeychain {
+			if !useInteractive || !runtimeStdinIsTTY() {
+				return authUsage("use setup --interactive in a terminal to save a Bridge password")
+			}
+			// Match auth commands' lock order. Hold the selection through
+			// password entry, verification and configuration publication.
+			writer, err := store.New(g.statePath).LockWriter()
+			if errors.Is(err, store.ErrBusy) {
+				return cliError{exit: 6, code: "state_busy", msg: err.Error()}
+			}
+			if err != nil {
+				return err
+			}
+			defer writer.Close()
+			check = func() error {
+				if err := original.check(cfgPath); err != nil {
+					return err
+				}
+				return checkSetupAccount(writer, cfg)
+			}
+		}
 		lock, err := lockConfiguration(cfgPath)
 		if err != nil {
 			return err
 		}
 		defer lock.Close()
-		if err := original.check(cfgPath); err != nil {
+		if err := check(); err != nil {
 			return err
 		}
-	}
-	if cfg.Bridge.CredentialStore == "keychain" {
-		if err := setupKeychain(cfg, g, useInteractive, func() error { return original.check(cfgPath) }); err != nil {
-			return err
-		}
-	}
-	if !g.dryRun {
-		if err := original.check(cfgPath); err != nil {
-			return err
+		if useKeychain {
+			if err := setupKeychain(cfg, check); err != nil {
+				return err
+			}
+			if err := check(); err != nil {
+				return err
+			}
 		}
 		if err := config.Save(cfgPath, cfg); err != nil {
 			if cfg.Bridge.CredentialStore == "keychain" {
