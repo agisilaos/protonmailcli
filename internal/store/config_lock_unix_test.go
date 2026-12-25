@@ -86,7 +86,17 @@ func TestConfigurationLockPrivatePublication(t *testing.T) {
 			t.Fatalf("expected %o: %v %v", mode, info, err)
 		}
 	}
-	if err := lock.PublishPrivate(func() error { check(0600); return os.ErrInvalid }); err == nil {
+	if err := lock.PublishPrivate(func() error {
+		check(0600)
+		if other, err := LockConfiguration(path); err != ErrBusy {
+			if other != nil {
+				other.Close()
+			}
+			t.Fatalf("expected contention, got %v", err)
+		}
+		check(0600)
+		return os.ErrInvalid
+	}); err == nil {
 		t.Fatal("expected failure")
 	}
 	check(0660)

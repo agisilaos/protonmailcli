@@ -28,7 +28,8 @@ func lockUnixWriterFile(statePath string) (*os.File, error) {
 }
 
 func lockUnixWriterFileWith(statePath string, tryLock func(*os.File) error, configuration bool) (*os.File, error) {
-	mode, group, err := readableWriterAccess(statePath, configuration)
+	target := statePath
+	mode, group, err := readableWriterAccess(target, configuration)
 	if configuration {
 		statePath += ".credentials"
 	}
@@ -51,6 +52,29 @@ func lockUnixWriterFileWith(statePath string, tryLock func(*os.File) error, conf
 	if err != nil {
 		return nil, err
 	}
+	if err := tryLock(file); err != nil {
+		if errors.Is(err, syscall.EWOULDBLOCK) {
+			return nil, ErrBusy
+		}
+		if errors.Is(err, syscall.EBADF) && opened.writeAccessErr != nil {
+			return nil, fmt.Errorf("exclusive state lock requires write access: %w", errors.Join(opened.writeAccessErr, err))
+		}
+		return nil, err
+	}
+	current, err := os.Lstat(path)
+	if err != nil || !os.SameFile(info, current) {
+		return nil, fmt.Errorf("state lock file changed while locking: %s", path)
+	}
+	// Only the lock holder may reconcile permissions. A previous holder
+	// can replace the target between the initial probe and acquisition.
+	mode, group, err = readableWriterAccess(target, configuration)
+	if err != nil {
+		return nil, err
+	}
+	info, err = statWriterLock(file)
+	if err != nil {
+		return nil, err
+	}
 	// Match shared access without chmod/chown on already matching sidecars.
 	// Never change an alias's permissions or group through the lock path.
 	changeGroup := group >= 0 && int(info.Sys().(*syscall.Stat_t).Gid) != group
@@ -68,19 +92,6 @@ func lockUnixWriterFileWith(statePath string, tryLock func(*os.File) error, conf
 				return nil, fmt.Errorf("match state lock permissions (the lock owner may need to update them): %w", err)
 			}
 		}
-	}
-	if err := tryLock(file); err != nil {
-		if errors.Is(err, syscall.EWOULDBLOCK) {
-			return nil, ErrBusy
-		}
-		if errors.Is(err, syscall.EBADF) && opened.writeAccessErr != nil {
-			return nil, fmt.Errorf("exclusive state lock requires write access: %w", errors.Join(opened.writeAccessErr, err))
-		}
-		return nil, err
-	}
-	current, err := os.Lstat(path)
-	if err != nil || !os.SameFile(info, current) {
-		return nil, fmt.Errorf("state lock file changed while locking: %s", path)
 	}
 	// Closing this same descriptor releases its advisory lock.
 	keepOpen = true
