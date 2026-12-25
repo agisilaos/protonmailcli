@@ -236,3 +236,20 @@ if "symbolic-ref" in sys.argv and sys.argv[-1] == "refs/remotes/origin/HEAD":
         self.assertIn("cannot verify origin/HEAD", self.session(self.repo, "list", **env))
         self.assertIn("Nothing to prune", self.session(self.repo, "prune", "--apply", **env))
         self.assertTrue(self.worktree.is_dir())
+
+    def test_prune_keeps_redirected_checkout(self):
+        self.mark_landed()
+        copy = self.root / "copy"
+        self.git(self.repo, "worktree", "add", "--detach", copy, self.git(self.worktree, "rev-parse", "HEAD"))
+        self.git(self.repo, "config", "extensions.worktreeConfig", "true")
+        self.git(self.worktree, "config", "--worktree", "core.worktree", copy)
+        private = self.worktree / "private.pass"
+        private.write_text("fixture")
+        self.assertIn("different checkout", self.session(self.repo, "prune", "--apply"))
+        self.assertEqual(private.read_text(), "fixture")
+
+    def test_prune_keeps_private_worktree_refs(self):
+        self.mark_landed()
+        self.git(self.worktree, "update-ref", "refs/worktree/keep", self.base)
+        self.assertIn("additional worktree references", self.session(self.repo, "prune", "--apply"))
+        self.assertEqual(self.git(self.worktree, "rev-parse", "refs/worktree/keep"), self.base)

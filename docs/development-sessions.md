@@ -117,6 +117,9 @@ against disposable local Git remotes.
 ## Archived sessions
 
 The session commands preserve different forms of recovery data.
+Before closing a worktree, give any detached commits you want to keep a
+permanent branch or tag. Neither command archives the worktree’s HEAD reflog.
+Bulk cleanup keeps worktrees with additional private Git references.
 
 - `scripts/session end` retains the local branch and prints the path to the
   archived checkout files.

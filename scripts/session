@@ -784,6 +784,12 @@ def default_base(main_checkout):
 
 
 def require_session_origin(checkout, original):
+    if Path(git("rev-parse", "--show-toplevel", cwd=checkout)) != checkout:
+        raise SessionError("Git is inspecting a different checkout")
+    refs = git("for-each-ref", "--format=%(refname)", "refs/worktree/", "refs/bisect/",
+               "refs/rewritten/", cwd=checkout, reject_warnings=True)
+    if any(ref != SESSION_BASE for ref in refs.splitlines()):
+        raise SessionError("checkout holds additional worktree references")
     record = session_origin(checkout)
     if not record.is_file() or record.read_bytes() != os.fsencode(original):
         raise SessionError("cannot verify original session path")
