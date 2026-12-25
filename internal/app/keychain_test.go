@@ -699,3 +699,11 @@ func TestSetupRejectsInsertedSymlinks(t *testing.T) {
 		}
 	}
 }
+
+func TestSetupMissingDirectoryWithForwardSlashes(t *testing.T) {
+	path := filepath.ToSlash(filepath.Join(t.TempDir(), "one", "two", "config.toml"))
+	snapshot, err := readConfigurationSnapshot(path)
+	if err != nil || len(snapshot.missing) != 2 {
+		t.Fatalf("missing directories %v, error %v", snapshot.missing, err)
+	}
+}

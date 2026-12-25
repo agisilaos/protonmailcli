@@ -139,7 +139,10 @@ func readConfigurationSnapshot(path string) (configurationSnapshot, error) {
 	var missing []string
 	parent, statErr := os.Stat(dir)
 	for os.IsNotExist(statErr) {
-		component := strings.TrimRight(dir, string(os.PathSeparator))
+		component := dir
+		for len(component) > len(filepath.VolumeName(dir)) && os.IsPathSeparator(component[len(component)-1]) {
+			component = component[:len(component)-1]
+		}
 		missing = append(missing, component)
 		next, _ := filepath.Split(component)
 		if next == "" {

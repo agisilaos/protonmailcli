@@ -51,8 +51,8 @@ Combining `setup --interactive` with global `--no-input` or setup's
 
 The prompts cover profile, host, SMTP port and mode, IMAP port, username
 and either a password file path or a hidden Keychain password prompt. Setup writes prompts to stderr. Press Enter after each answer or to accept a
-default. Only the final password-file path can end with EOF after a nonempty
-answer. Earlier EOF, a missing final answer, or a prompt or input read failure
+default. Only the final password-file path can end with EOF after an answer
+containing a non-whitespace character. Earlier EOF, a missing final answer, or a prompt or input read failure
 exits with status 1 and preserves the existing configuration.
 
 Both setup modes require SMTP and IMAP ports from 1 to 65535. An invalid port

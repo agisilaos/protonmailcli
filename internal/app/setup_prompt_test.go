@@ -77,6 +77,7 @@ func TestSetupPreservesConfigWhenInputFails(t *testing.T) {
 	}{
 		{"first answer EOF", strings.NewReader("")},
 		{"final answer EOF", strings.NewReader("replacement\nlocalhost\n1025\n1143\nfixture@example.invalid\n")},
+		{"final whitespace at EOF", strings.NewReader("replacement\nlocalhost\n1025\n1143\nfixture@example.invalid\n  \t")},
 		{"whitespace at EOF", strings.NewReader(" \t")},
 		{"partial answer with input error", setupInputError("partial answer")},
 		{"complete final answer with input error", io.MultiReader(strings.NewReader("\n\n\n\nfixture@example.invalid\n"), setupInputError("/path/to/fixture.pass\n"))},

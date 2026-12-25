@@ -83,7 +83,7 @@ func (a App) cmdSetup(args []string, g globalOptions, cfgPath string) error {
 				err = input.failure
 			}
 			answer = strings.TrimSuffix(strings.TrimSuffix(answer, "\n"), "\r")
-			if err != nil && !(final && errors.Is(err, io.EOF) && answer != "") {
+			if err != nil && !(final && errors.Is(err, io.EOF) && strings.TrimSpace(answer) != "") {
 				askErr = fmt.Errorf("read setup input: %w", err)
 				return ""
 			}
