@@ -96,7 +96,7 @@ if sys.argv[3:6] == ["worktree", "move", str(worktree)]:
         self.session(self.repo, "prune", "--apply")
         self.assertFalse(self.worktree.exists())
 
-    def test_prune_keeps_locked_in_progress_and_default_branch_sessions(self):
+    def test_prune_keeps_locked_and_in_progress_sessions(self):
         self.mark_landed()
         self.git(self.repo, "worktree", "lock", self.worktree)
         self.assertIn("locked worktree", self.session(self.repo, "prune", "--apply"))
@@ -105,8 +105,13 @@ if sys.argv[3:6] == ["worktree", "move", str(worktree)]:
         self.git(self.worktree, "merge", "--no-commit", other)
         self.assertIn("finish the Git operation", self.session(self.repo, "prune", "--apply"))
         self.git(self.worktree, "merge", "--abort")
+        self.assertTrue(self.worktree.is_dir())
+        self.assertEqual(self.git(self.repo, "for-each-ref", "refs/archive"), "")
+
+    def test_prune_keeps_default_branch_session(self):
+        head = self.mark_landed()
         default = "refs/remotes/origin/fix/mailbox-preview"
-        self.git(self.repo, "update-ref", default, self.base)
+        self.git(self.repo, "update-ref", default, head)
         self.git(self.repo, "symbolic-ref", "refs/remotes/origin/HEAD", default)
         self.assertIn(": default branch", self.session(self.repo, "prune", "--apply"))
         self.assertTrue(self.worktree.is_dir())
