@@ -665,12 +665,15 @@ func (s *sliceFlag) Set(v string) error {
 func cmdDoctor(cfg config.Config, st *model.State) (any, bool, error) {
 	timeout := 3 * time.Second
 	certFile := config.Expand(cfg.Bridge.TLSCertFile)
-	smtp, smtpTLS := bridge.CheckTransport(cfg.Bridge.Host, cfg.Bridge.SMTPPort, timeout, "smtp", certFile, cfg.Bridge.SMTPImplicitTLS)
-	imap, imapTLS := bridge.CheckTransport(cfg.Bridge.Host, cfg.Bridge.IMAPPort, timeout, "imap", certFile, false)
-	checks := []bridge.HealthStatus{smtp, imap}
-	bridgeOK := smtpTLS.OK && imapTLS.OK
+	checks, handshakes, certErr := bridge.CheckTransports(cfg.Bridge.Host, cfg.Bridge.SMTPPort, cfg.Bridge.IMAPPort, timeout, certFile, cfg.Bridge.SMTPImplicitTLS)
+	bridgeOK := handshakes[0].OK && handshakes[1].OK
 	authDetails, authOK := doctorAuthPrereqs(cfg, st)
 	configDetails, configOK := doctorConfigPrereqs(cfg)
+	if certErr != nil {
+		configOK = false
+		configDetails["ok"] = false
+		configDetails["tlsCertFileError"] = certErr.Error()
+	}
 	ok := bridgeOK && authOK && configOK
 	data := map[string]any{
 		"ok":     ok,
@@ -681,20 +684,24 @@ func cmdDoctor(cfg config.Config, st *model.State) (any, bool, error) {
 			"config":      configOK,
 		},
 		"doctor": map[string]any{
-			"bridge": map[string]any{"ok": bridgeOK, "checks": checks, "tls": []bridge.TLSStatus{smtpTLS, imapTLS}},
+			"bridge": map[string]any{"ok": bridgeOK, "checks": checks, "tls": handshakes},
 			"auth":   authDetails,
 			"config": configDetails,
 		},
 	}
 	if !configOK || !authOK {
+		hint := "Run setup and auth login, then retry doctor"
+		if certErr != nil {
+			hint = "Check bridge.tls_cert_file and retry doctor"
+		}
 		return data, false, cliError{
 			exit: 3,
 			code: "doctor_prereq_failed",
 			msg:  "one or more doctor prerequisites are not satisfied",
-			hint: "Run setup and auth login, then retry doctor",
+			hint: hint,
 		}
 	}
-	if !bridgeOK && smtp.OK && imap.OK {
+	if !bridgeOK && checks[0].OK && checks[1].OK {
 		return data, false, cliError{exit: 4, code: "bridge_unreachable", msg: "Bridge TLS negotiation failed", hint: "Inspect doctor.bridge.tls for certificate and transport settings"}
 	}
 	if !bridgeOK {

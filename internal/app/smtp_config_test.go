@@ -1,6 +1,7 @@
 package app
 
 import (
+	"encoding/json"
 	"io"
 	"net"
 	"os"
@@ -114,5 +115,59 @@ func TestDoctorTLSFailureWithReachablePorts(t *testing.T) {
 	code, out := runWorkflow(t, append(args, "doctor"), "")
 	if code != 4 || !strings.Contains(out, "bridge_unreachable") || !strings.Contains(out, "smtp_implicit_tls") || strings.Contains(out, "untrusted-banner") {
 		t.Fatalf("exit %d: %s", code, out)
+	}
+}
+
+func TestDoctorLocalTrustFailurePrecedesConnectivity(t *testing.T) {
+	for _, tc := range []struct {
+		name      string
+		reachable bool
+	}{{"missing", false}, {"malformed", true}} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Setenv("PMAIL_SMTP_PASSWORD", "fixture")
+			dir := t.TempDir()
+			cfg := config.Default()
+			cfg.Bridge.Username = "fixture@example.invalid"
+			cfg.Bridge.TLSCertFile = dir + "/trust.pem"
+			listener, err := net.Listen("tcp", "127.0.0.1:0")
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer listener.Close()
+			port := listener.Addr().(*net.TCPAddr).Port
+			cfg.Bridge.SMTPPort = port
+			cfg.Bridge.IMAPPort = port
+			if tc.reachable {
+				if err := os.WriteFile(cfg.Bridge.TLSCertFile, []byte("malformed"), 0600); err != nil {
+					t.Fatal(err)
+				}
+			} else {
+				listener.Close()
+			}
+			path := dir + "/config.toml"
+			if err := config.Save(path, cfg); err != nil {
+				t.Fatal(err)
+			}
+			code, out := runWorkflow(t, []string{"--json", "--config", path, "--state", dir + "/state.json", "doctor"}, "")
+			var result struct {
+				Data struct {
+					Summary struct{ Config bool }
+					Doctor  struct {
+						Config struct {
+							OK               bool
+							TLSCertFileError string
+						}
+					}
+					Checks []struct{ OK bool }
+				}
+			}
+			if err := json.Unmarshal([]byte(out), &result); err != nil {
+				t.Fatal(err)
+			}
+			d := result.Data
+			if code != 3 || !strings.Contains(out, "doctor_prereq_failed") || !strings.Contains(out, `"retryable":false`) || d.Summary.Config || d.Doctor.Config.OK || d.Doctor.Config.TLSCertFileError == "" || len(d.Checks) != 2 || d.Checks[0].OK != tc.reachable || d.Checks[1].OK != tc.reachable {
+				t.Fatalf("exit %d: %s", code, out)
+			}
+		})
 	}
 }

@@ -98,7 +98,11 @@ func TestDoctorDistinguishesTCPFromTLS(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			server, cert := smtpTestCertificate(t, tc.validHost)
 			cfg, received := smtpFixture(t, "221 bye", "354 send data\r\n", "250 accepted\r\n", server, true)
-			tcp, status := CheckTransport(cfg.Host, cfg.Port, 500*time.Millisecond, "smtp", cert, tc.implicit)
+			trust, err := bridgeTLSConfig("Bridge", cfg.Host, cert)
+			if err != nil {
+				t.Fatal(err)
+			}
+			tcp, status := checkTransport(cfg.Host, cfg.Port, 500*time.Millisecond, "smtp", cert, tc.implicit, trust)
 			if !tcp.OK || status.OK || !strings.Contains(status.Detail, tc.detail) || len(received) != 0 {
 				t.Fatalf("TCP %+v TLS %+v", tcp, status)
 			}

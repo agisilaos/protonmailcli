@@ -44,9 +44,16 @@ type TLSStatus struct {
 	Detail  string `json:"detail,omitempty"`
 }
 
-// CheckTransport reports TCP separately from the verified handshake on the
-// same socket. It never authenticates or starts a mail transaction.
-func CheckTransport(host string, port int, timeout time.Duration, name, certFile string, implicit bool) (HealthStatus, TLSStatus) {
+// CheckTransports validates local trust once, independently of reachability.
+// Both TCP results remain available even if TLS configuration is invalid.
+func CheckTransports(host string, smtpPort, imapPort int, timeout time.Duration, certFile string, implicit bool) ([]HealthStatus, []TLSStatus, error) {
+	policy, err := bridgeTLSConfig("Bridge", host, certFile)
+	smtp, smtpTLS := checkTransport(host, smtpPort, timeout, "smtp", certFile, implicit, policy)
+	imap, imapTLS := checkTransport(host, imapPort, timeout, "imap", certFile, false, policy)
+	return []HealthStatus{smtp, imap}, []TLSStatus{smtpTLS, imapTLS}, err
+}
+
+func checkTransport(host string, port int, timeout time.Duration, name, certFile string, implicit bool, trust *tls.Config) (HealthStatus, TLSStatus) {
 	status := TLSStatus{Name: name, Mode: "starttls"}
 	if name == "smtp" && implicit {
 		status.Mode = "implicit"
@@ -62,11 +69,12 @@ func CheckTransport(host string, port int, timeout time.Duration, name, certFile
 		status.Detail = err.Error()
 		return tcp, status
 	}
-	policy, err := bridgeTLSConfig(name, host, certFile)
-	if err != nil {
-		status.Detail = err.Error()
+	if trust == nil {
+		status.Detail = "TLS check skipped. Check bridge.tls_cert_file"
 		return tcp, status
 	}
+	policy := trust.Clone()
+	var err error
 	var state tls.ConnectionState
 	switch name {
 	case "smtp":

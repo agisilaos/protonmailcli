@@ -81,8 +81,11 @@ use the same system roots, optional certificate file, hostname checks and
 TLS 1.2 minimum, including on loopback. This applies to single sends, batches
 and SMTP draft fallback. Receipt and recovery rules are unchanged.
 
-`doctor` first checks TCP reachability for each endpoint, then verifies TLS
-on that connection without authenticating. It reports certificate and protocol
+`doctor` validates local trust once before checking TCP reachability. An unreadable
+or malformed certificate file produces `doctor.config.tlsCertFileError` and
+exit 3 even when both ports are closed. TCP results remain available. With
+valid local trust, it verifies TLS on each connection without authenticating.
+It reports remote certificate and protocol
 failures in `doctor.bridge.tls` and exits with `bridge_unreachable` (4) unless
 a config or auth prerequisite takes precedence (3). A reachable
 SMTP port with a greeting timeout can indicate an implicit TLS listener.
