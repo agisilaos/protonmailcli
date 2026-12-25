@@ -1,0 +1,92 @@
+package app
+
+import (
+	"fmt"
+	"strings"
+	"time"
+
+	"protonmailcli/internal/bridge"
+	"protonmailcli/internal/config"
+	"protonmailcli/internal/output"
+)
+
+// Keep follow-up commands on the same configuration and state files.
+func (g globalOptions) setupCLI() string {
+	cmd := "protonmailcli"
+	if g.config != "" && g.config != config.DefaultConfigPath() {
+		cmd += " --config " + shellQuoteArgument(g.config)
+	}
+	if g.statePath != "" && g.statePath != config.DefaultStatePath() {
+		cmd += " --state " + shellQuoteArgument(g.statePath)
+	}
+	return cmd
+}
+
+func (g globalOptions) setupHint() string {
+	if g.noInput || g.mode == output.ModeJSON || g.mode == output.ModePlain {
+		return "Run " + g.setupCLI() + " --no-input setup --username user@example.invalid --smtp-password-file /path/to/bridge-password with your Bridge details."
+	}
+	return "Run " + g.setupCLI() + " setup --interactive using the mailbox details in Proton Mail Bridge."
+}
+
+func missingConfiguration(g globalOptions, doctor bool, path string) (cliError, any) {
+	issue := cliError{exit: 3, code: "config_missing", msg: "configuration not found", hint: g.setupHint()}
+	if fallbackMode(g.mode) == output.ModeHuman {
+		issue.msg += fmt.Sprintf(" at %q", path)
+	}
+	if !doctor {
+		return issue, nil
+	}
+
+	// No configured endpoint or account yet. Never read credentials or state here.
+	checks, reachable := checkBridgePorts(config.Default().Bridge)
+	if !reachable {
+		issue.hint = "Start Proton Mail Bridge or check its port settings. " + issue.hint
+	}
+	if fallbackMode(g.mode) == output.ModeHuman {
+		issue.msg += "\nDefault local ports (TCP only, no login)"
+		for _, check := range checks {
+			status := "unreachable"
+			if check.OK {
+				status = "reachable"
+			}
+			issue.msg += fmt.Sprintf("\n  %-4s  %-16s  %s", strings.ToUpper(check.Name), check.Addr, status)
+		}
+		return issue, nil
+	}
+	return issue, map[string]any{"ok": false, "configPath": path, "checks": checks, "usingDefaults": true}
+}
+
+func checkBridgePorts(b config.Bridge) ([]bridge.HealthStatus, bool) {
+	const timeout = 3 * time.Second
+	smtp := bridge.CheckTCP(b.Host, b.SMTPPort, timeout, "smtp")
+	imap := bridge.CheckTCP(b.Host, b.IMAPPort, timeout, "imap")
+	return []bridge.HealthStatus{smtp, imap}, smtp.OK && imap.OK
+}
+
+func (a App) printSetupSummary(g globalOptions, path string, cfg config.Config) {
+	if !g.dryRun {
+		if cfg.Bridge.CredentialStore == "keychain" {
+			fmt.Fprintf(a.Stdout, "Verified IMAP login for %q using macOS Keychain.\n", cfg.Bridge.Username)
+		}
+		fmt.Fprintf(a.Stdout, "Saved configuration to %q.\nCheck Bridge ports and credential settings with %s doctor.\n", path, g.setupCLI())
+		return
+	}
+	fmt.Fprintf(a.Stdout, "Preview only. No configuration written to %q.\n", path)
+	b := cfg.Bridge
+	fmt.Fprintf(a.Stdout, "  Profile        %q\n  Bridge host    %q\n  Ports          IMAP %d, SMTP %d\n", cfg.Profile, b.Host, b.IMAPPort, b.SMTPPort)
+	if b.Username == "" {
+		fmt.Fprintln(a.Stdout, "  Username       not set")
+	} else {
+		fmt.Fprintf(a.Stdout, "  Username       %q\n", b.Username)
+	}
+	if b.CredentialStore == "keychain" {
+		fmt.Fprintln(a.Stdout, "  Credentials    macOS Keychain (unchecked)")
+		return
+	}
+	file := "not set"
+	if b.PasswordFile != "" {
+		file = "path supplied (unchecked)"
+	}
+	fmt.Fprintln(a.Stdout, "  Password file ", file)
+}

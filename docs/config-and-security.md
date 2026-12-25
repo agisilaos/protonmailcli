@@ -41,17 +41,16 @@ For an interactive session run `protonmailcli setup --interactive`.
 Setup builds a fresh configuration. Review any existing file before replacing
 it, especially custom certificate paths and safety settings.
 
-Interactive setup takes the host, username and password file path from the
-prompts. Re-enter these values even if you supplied `--bridge-host`,
-`--username` or `--smtp-password-file`. Those flags apply only to
-non-interactive setup. Blank answers use `127.0.0.1` for the host and leave
-the username and password file path empty.
+Interactive setup uses supplied flags as prompt defaults. Press Enter to
+keep them. The file path stays hidden. On macOS with cgo, new interactive
+setups default to [Keychain](#macos-keychain) unless a password file or
+file mode is selected. Use `--dry-run setup --interactive` to preview settings.
 
 Combining `setup --interactive` with global `--no-input` or setup's
 `--non-interactive` exits 2 before reading input or writing configuration.
 
 The prompts cover profile, host, SMTP port and mode, IMAP port, username
-and password file path, in that order. Setup writes prompts to stderr. Press Enter after each answer or to accept a
+and either a password file path or a hidden Keychain password prompt. Setup writes prompts to stderr. Press Enter after each answer or to accept a
 default. Only the final password-file path can end with EOF after a nonempty
 answer. Earlier EOF, a missing final answer, or a prompt or input read failure
 exits with status 1 and preserves the existing configuration.
@@ -81,9 +80,8 @@ protonmailcli --json --no-input setup --non-interactive \
 
 Configuration updates are written to a private temporary file beside the target,
 then replace it only after writing, syncing, and closing succeed. A failed staging
-write leaves the previous configuration readable. Saved configs use permissions
-0600. Atomic replacement does not serialize concurrent writers or guarantee
-recovery after power loss.
+write leaves the previous configuration readable. Setup saves new files with permissions
+0600. Atomic replacement does not guarantee recovery after power loss.
 
 ## Settings and precedence
 
@@ -115,22 +113,57 @@ Invalid TOML or defaults return `config_error`. A missing file returns
 `config_missing`. For certificate trust and SMTP mode, see
 [Bridge transport](config-and-transport.md).
 
+## macOS Keychain
+
+New interactive terminal setups on macOS with cgo use `credential_store = "keychain"`
+in the Bridge section. A noninteractive setup, a supplied password file or
+`--credential-store file` keeps file/environment behavior. Keychain password
+entry requires a real terminal and disables echo. Use the generated Bridge
+password. The CLI verifies IMAP login over STARTTLS with the configured
+certificate policy before saving a new password. SMTP reachability alone
+cannot establish that a password is valid.
+
+The native Security framework adapter uses local generic password items in
+the default file-based keychain. The CLI namespace includes the exact username,
+host and both ports. Changing one requires a matching item or a new login.
+Profiles and different config paths with the same identity share an item.
+The CLI does not enumerate other applications' credentials. Only the store
+selection and account settings belong in config or state.
+
+The selected account takes precedence over the auth username and config
+username. Keychain mode ignores both saved file paths and
+`PMAIL_SMTP_PASSWORD`, including during draft fallback. An explicit password
+file on a mail command overrides Keychain for that command. When access is
+denied, retry interactively after unlocking Keychain or granting access.
+Status, doctor, non-terminal commands and `--no-input` never request Keychain UI.
+An unavailable Keychain cannot silently switch the account to a different source.
+
+Migration requires a regular configuration file, a password file associated
+with the selected username and a working Bridge IMAP connection. It keeps
+custom TOML settings but rewrites formatting and comments. An existing item
+with a different password stops migration. If the config write fails after
+the Keychain write, the saved item may already exist. Check the original file
+and retry migration. A failure to save CLI state after a Keychain change
+does not undo that change. Check `auth status` and the selected account.
+Logout removes only the selected entry. Any original password file, other
+accounts and Bridge sessions outside the CLI remain intact.
+
 ## Runtime credential sources
 
-Bridge credentials are resolved in this order:
+For legacy or file configurations, Bridge credentials are resolved in this order:
 
 1. `PMAIL_SMTP_PASSWORD` environment variable
 2. password file path from flag/auth/config (`--smtp-password-file`, auth state, or config)
 
 For `message send` and `message send-many`, `--smtp-password-file` supplies the
 password for both the initial IMAP draft read and the SMTP send. It can be the
-only configured password source, including for `--dry-run`. A nonempty
+only configured password source, including for `--dry-run`. In file mode, a nonempty
 `PMAIL_SMTP_PASSWORD` still takes precedence over password files.
 
 Username is resolved from the selected Bridge account, then auth state, then
 config. Doctor uses the same precedence.
 
-Login records local session details. It checks that the password file is
+File login records local session details. It checks that the password file is
 regular, readable, at most 64 KiB and nonempty after trimming. It rejects
 named pipes and devices without waiting. `doctor` uses the same reader.
 Neither command verifies the password with the server. `auth logout` marks
@@ -159,7 +192,7 @@ login exits 1 before reading the answer or saving state.
 ## Secrets policy
 
 - Do not pass raw secrets directly on command lines.
-- Use password files (`--password-file`, `--smtp-password-file`) or `PMAIL_SMTP_PASSWORD` in controlled environments.
+- Prefer macOS Keychain where available. Otherwise use password files (`--password-file`, `--smtp-password-file`) or `PMAIL_SMTP_PASSWORD` in controlled environments.
 - Never commit password files, private keys, or token material.
 
 IMAP debug logging (`PMAIL_IMAP_DEBUG=1`) omits the login exchange, including

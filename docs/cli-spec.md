@@ -20,7 +20,7 @@ protonmailcli completion <bash|zsh|fish>
 - `--profile <name>`
 - `--config <path>`
 - `--state <path>`
-- `--expect-account <username>` requires an exact match with the effective Bridge username for draft, message, search, mailbox, and tag commands. A mismatch exits 2 before Bridge access or receipt replay. Local-state mode rejects this option.
+- `--expect-account <username>` requires an exact match with the effective Bridge username for draft, message, search, mailbox, tag, `auth logout` and `auth migrate` commands. A mismatch exits 2 before Bridge access or receipt replay. Local-state mode rejects this option.
 
 Place global flags before the resource. Unknown flags and unexpected positional
 arguments on known leaf commands exit 2 before configuration or state access.
@@ -51,6 +51,7 @@ auth
   login
   status
   logout
+  migrate
 
 draft
   create
@@ -109,8 +110,16 @@ both formats; reuse the returned ID unchanged.
 Non-interactive setup requires `--username`. The two mode flags are mutually
 exclusive. Global `--no-input` also conflicts with `--interactive`.
 
+Interactive prompts use the setup flags as defaults. Enter keeps a supplied
+password file path without echoing it. Human output names the saved file and
+suggests a doctor command. A human dry run shows the target, profile, host, ports,
+username and whether a password file path was supplied. It neither reads
+the password file nor writes settings.
+
 - `--interactive`
 - `--non-interactive`
+- `--credential-store keychain|file` (defaults to Keychain for a new interactive macOS terminal with cgo, file otherwise)
+- `--tls-cert-file <path>` (trusted public certificate PEM)
 - `--bridge-host <host>`
 - `--bridge-smtp-port <port>`
 - `--smtp-implicit-tls` starts TLS before the SMTP greeting. The interactive SMTP port answer accepts an optional `implicit` or `starttls` after the number. Setup lowercases the mode before matching it.
@@ -123,9 +132,31 @@ See [setup](config-and-security.md#setup) for prompt order, defaults and file ha
 
 ### `auth login|status|logout`
 
-Login accepts `--username` and `--password-file`. It saves local session details.
+File login accepts `--username` and `--password-file`. It saves local session details.
 See [credential sources](config-and-security.md#runtime-credential-sources)
 for account selection and password precedence.
+
+### Keychain authentication
+
+- `auth login [--username <username>]` prompts in a terminal without echo.
+  Verify IMAP login, update and read back the item, then select that account.
+  Use `auth login` again to rotate the password. File-based login retains its
+  existing `--password-file` behavior.
+- `auth status` reports `username`, `credentialStore`, `bridge`, `status` and
+  `loggedIn` for Keychain accounts. Here `loggedIn` describes a locally
+  available password. No remote session is tested. Status values are
+  `available`, `missing`, `authorization required` or `unavailable`.
+- `auth migrate --to keychain` verifies and imports a password file, preserves
+  the file and switches the configuration to Keychain. It ignores environment
+  passwords. Use `--expect-account` to guard the selection.
+- `auth logout [--yes]` prompts before removing a Keychain item. A declined
+  or missing confirmation exits 7. Missing items count as already removed.
+  Use `--no-input --expect-account user@example.invalid auth logout --yes`
+  only after reviewing the username. File-mode logout retains its old behavior.
+- Global `--dry-run` previews these credential changes without login or Keychain
+  access. Missing or inaccessible credentials exit 3 on mail commands.
+  `--no-input` suppresses authorization UI. On other platforms and builds
+  without cgo, Keychain storage is unavailable.
 
 ### `bridge account list`
 
@@ -139,8 +170,13 @@ for account selection and password precedence.
 
 ### `doctor`
 
-- no sub-action
-- returns grouped diagnostics for:
+Before setup, `doctor` checks only the default loopback TCP ports. It skips
+state and credentials and exits 3 with `config_missing`. JSON and plain
+results include `data.ok=false`, `configPath`, `usingDefaults=true` and
+`checks`. A malformed configuration remains an error without fallback.
+Before setup, the port checks skip TLS negotiation and login.
+
+With a configuration file, doctor returns grouped diagnostics for:
   - config prerequisites
   - auth prerequisites
   - Bridge TCP checks (`imap`, `smtp`) in `checks` and `doctor.bridge.checks`
@@ -306,7 +342,8 @@ Bridge `tag list` collects user keywords from INBOX. See
 
 ### stdout
 
-- Human mode prints the result fields as indented JSON. For example, `draft create`
+- Human mode uses short text for setup, Keychain status, a pre-setup doctor report and a
+  successful doctor check. Other result fields appear as indented JSON. For example, `draft create`
   shows the draft ID you can pass to `draft get`, and `mailbox list` shows the
   available mailbox names and IDs. A fresh `--dry-run draft create` reports a
   creation plan with `wouldCreate`. Local previews retain `createPath: local_state`.

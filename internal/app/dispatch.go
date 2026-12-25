@@ -76,7 +76,7 @@ func (r commandRoute) stateAccess() stateAccess {
 		return handlerLoadsState
 	}
 	switch r.resource + " " + r.action {
-	case "auth login", "auth logout", "filter create", "filter delete", "filter apply":
+	case "auth login", "auth logout", "auth migrate", "filter create", "filter delete", "filter apply":
 		return writeState
 	case "draft create", "draft create-many":
 		if !r.local {

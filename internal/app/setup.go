@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"protonmailcli/internal/config"
+	"protonmailcli/internal/output"
 )
 
 // bufio.Reader can return a whole line before reporting an error from the same read.
@@ -49,6 +50,13 @@ func (a App) cmdSetup(args []string, g globalOptions, cfgPath string) error {
 	useInteractive := opts.interactive || (!opts.nonInteractive && !g.noInput && a.stdinIsTTY())
 	cfg := config.Default()
 	cfg.Profile = opts.profile
+	cfg.Bridge.TLSCertFile = opts.certFile
+	if err := selectSetupStore(&cfg, cfgPath, opts, useInteractive); err != nil {
+		return err
+	}
+	cfg.Bridge.Host = opts.host
+	cfg.Bridge.Username = opts.username
+	cfg.Bridge.PasswordFile = opts.passwordFile
 	cfg.Bridge.SMTPPort = opts.smtpPort
 	cfg.Bridge.SMTPImplicitTLS = opts.smtpImplicitTLS
 	cfg.Bridge.IMAPPort = opts.imapPort
@@ -76,10 +84,10 @@ func (a App) cmdSetup(args []string, g globalOptions, cfgPath string) error {
 			}
 			return answer
 		}
-		if v := ask(fmt.Sprintf("Profile [%s]: ", cfg.Profile), false); v != "" {
+		if v := ask(fmt.Sprintf("Open Proton Mail Bridge and find your account’s mailbox details.\nPress Enter to accept a default in brackets.\nProfile [%s]: ", cfg.Profile), false); v != "" {
 			cfg.Profile = v
 		}
-		if v := ask("Bridge host [127.0.0.1]: ", false); v != "" {
+		if v := ask(fmt.Sprintf("Bridge host [%s]: ", cfg.Bridge.Host), false); v != "" {
 			cfg.Bridge.Host = v
 		}
 		askPort := func(protocol string, port *int) {
@@ -115,25 +123,44 @@ func (a App) cmdSetup(args []string, g globalOptions, cfgPath string) error {
 		}
 		askPort("SMTP", &cfg.Bridge.SMTPPort)
 		askPort("IMAP", &cfg.Bridge.IMAPPort)
-		if v := ask("Bridge username/email: ", false); v != "" {
+		userPrompt := "Bridge username/email: "
+		if cfg.Bridge.Username != "" {
+			userPrompt = fmt.Sprintf("Bridge username/email [%s]: ", cfg.Bridge.Username)
+		}
+		if v := ask(userPrompt, false); v != "" {
 			cfg.Bridge.Username = v
 		}
-		if v := ask("SMTP password file path (optional): ", true); v != "" {
-			cfg.Bridge.PasswordFile = v
+		if cfg.Bridge.CredentialStore != "keychain" {
+			filePrompt := "Bridge password file path (optional, never type the password here): "
+			if cfg.Bridge.PasswordFile != "" {
+				filePrompt = "Bridge password file path (Enter keeps --smtp-password-file): "
+			}
+			if v := ask(filePrompt, true); v != "" {
+				cfg.Bridge.PasswordFile = v
+			}
 		}
 		if askErr != nil {
 			return askErr
 		}
-	} else {
-		cfg.Bridge.Host = opts.host
-		cfg.Bridge.Username = opts.username
-		cfg.Bridge.PasswordFile = opts.passwordFile
-		if cfg.Bridge.Username == "" {
-			return cliError{exit: 2, code: "validation_error", msg: "--username is required in non-interactive setup", hint: "Pass --username or use --interactive"}
+	} else if cfg.Bridge.Username == "" {
+		g.noInput = true
+		return cliError{exit: 2, code: "validation_error", msg: "--username is required in non-interactive setup", hint: g.setupHint()}
+	}
+	if cfg.Bridge.CredentialStore == "keychain" {
+		if err := setupKeychain(cfg, g, useInteractive); err != nil {
+			return err
 		}
 	}
-	if g.dryRun {
-		return nil
+	if !g.dryRun {
+		if err := config.Save(cfgPath, cfg); err != nil {
+			if cfg.Bridge.CredentialStore == "keychain" {
+				return cliError{exit: 3, code: "config_error", msg: "Bridge login verified but configuration could not be saved", hint: "Check the configuration path and permissions. Rerun setup to reuse the saved Keychain item."}
+			}
+			return err
+		}
 	}
-	return config.Save(cfgPath, cfg)
+	if fallbackMode(g.mode) == output.ModeHuman {
+		a.printSetupSummary(g, cfgPath, cfg)
+	}
+	return nil
 }

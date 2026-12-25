@@ -22,8 +22,10 @@ replace `./protonmailcli` with `protonmailcli` in those recipes.
 ## Setup
 
 Start Bridge and find the host, ports, username and Bridge password for your
-account. Save the Bridge password in a private file outside the repository and enter
-its path during setup. Keep your Proton account password out of the CLI.
+account. Keep your Proton account password out of the CLI. On macOS builds
+with cgo, a new interactive setup defaults to **macOS Keychain**. Enter the
+Bridge password at the hidden prompt. For file mode, use
+`--credential-store file` and supply a private password file outside the repository.
 
 Setup writes a new configuration. For an existing installation, review
 [configuration and credentials](docs/config-and-security.md) before rerunning it.
@@ -43,6 +45,22 @@ protonmailcli --json mailbox list
 `doctor` checks local prerequisites. Builds with implicit TLS support also
 verify IMAP and SMTP TLS without logging in. Use `mailbox list` to check authenticated access.
 For certificate errors, see [Bridge trust and transport](docs/config-and-transport.md).
+
+### Move a password file to Keychain
+
+Check the selected username and Bridge ports in the preview. Substitute your
+username in the next command. Migration keeps the original password file.
+
+```bash
+protonmailcli bridge account list
+protonmailcli --dry-run auth migrate --to keychain
+protonmailcli --expect-account user@example.invalid auth migrate --to keychain
+protonmailcli auth status
+```
+
+Use `auth login` to rotate a password. In Keychain mode, `auth logout` asks
+before removing the selected account's saved password. See
+[Keychain setup and recovery](docs/config-and-security.md#macos-keychain).
 
 ## Usage
 

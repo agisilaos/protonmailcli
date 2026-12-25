@@ -34,6 +34,20 @@ func resolveBridgeCredentials(cfg config.Config, st *model.State, passwordFileOv
 	if username == "" {
 		return "", "", cliError{exit: 3, code: "config_error", msg: "bridge username is missing", hint: "Run setup or auth login"}
 	}
+	if cfg.Bridge.CredentialStore == "keychain" {
+		if passwordFileOverride != "" {
+			pass, err := readPasswordFile(passwordFileOverride)
+			if err != nil {
+				return "", "", cliError{exit: 2, code: "validation_error", msg: "cannot read explicit password file"}
+			}
+			return username, pass, nil
+		}
+		pass, err := vault.Read(credentialItem(cfg, username), cfg.AllowKeychainUI)
+		if err != nil {
+			return "", "", credentialError(err)
+		}
+		return username, pass, nil
+	}
 	password := strings.TrimSpace(os.Getenv("PMAIL_SMTP_PASSWORD"))
 	passwordFile := firstNonEmpty(passwordFileOverride, st.Auth.PasswordFile, cfg.Bridge.PasswordFile)
 	if password == "" && passwordFile != "" {
@@ -58,6 +72,11 @@ func bridgeClientWithPolicy(cfg config.Config, st *model.State, passwordFileOver
 	if err != nil {
 		return nil, "", "", err
 	}
+	c, err := dialBridge(cfg, username, password, policy)
+	return c, username, password, err
+}
+
+func dialBridge(cfg config.Config, username, password string, policy *bridge.TLSPolicy) (*bridge.IMAPClient, error) {
 	timeout := 30 * time.Second
 	if strings.TrimSpace(cfg.Timeout) != "" {
 		if d, err := time.ParseDuration(cfg.Timeout); err == nil && d > 0 {
@@ -71,15 +90,15 @@ func bridgeClientWithPolicy(cfg config.Config, st *model.State, passwordFileOver
 	}, timeout)
 	if err != nil {
 		if errors.Is(err, bridge.ErrTLSConfig) {
-			return nil, "", "", cliError{exit: 3, code: "config_error", msg: err.Error(), hint: "Check bridge.tls_cert_file and local certificate trust"}
+			return nil, cliError{exit: 3, code: "config_error", msg: err.Error(), hint: "Check bridge.tls_cert_file and local certificate trust"}
 		}
 		var certificateError *tls.CertificateVerificationError
 		if errors.As(err, &certificateError) {
-			return nil, "", "", cliError{exit: 3, code: "config_error", msg: err.Error(), hint: "Check the Bridge certificate's validity, bridge.host hostname, and bridge.tls_cert_file trust"}
+			return nil, cliError{exit: 3, code: "config_error", msg: err.Error(), hint: "Check the Bridge certificate's validity, bridge.host hostname, and bridge.tls_cert_file trust"}
 		}
-		return nil, "", "", cliError{exit: 4, code: "imap_connect_failed", msg: err.Error()}
+		return nil, cliError{exit: 4, code: "imap_connect_failed", msg: err.Error()}
 	}
-	return c, username, password, nil
+	return c, nil
 }
 
 func parseUID(id string) (string, error) {

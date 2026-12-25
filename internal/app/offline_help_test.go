@@ -13,7 +13,7 @@ import (
 )
 
 func TestLeafHelpBeforeConfigurationAndState(t *testing.T) {
-	paths := []string{"setup", "completion", "draft list", "draft get", "draft create", "draft create-many", "draft update", "draft delete", "message get", "message send", "message send-many", "message follow-up", "mailbox list", "mailbox resolve", "search messages", "search drafts", "tag list", "tag create", "tag add", "tag remove", "filter list", "filter create", "filter delete", "filter test", "filter apply", "auth login", "auth status", "auth logout", "bridge account list", "bridge account use", "doctor"}
+	paths := []string{"setup", "completion", "draft list", "draft get", "draft create", "draft create-many", "draft update", "draft delete", "message get", "message send", "message send-many", "message follow-up", "mailbox list", "mailbox resolve", "search messages", "search drafts", "tag list", "tag create", "tag add", "tag remove", "filter list", "filter create", "filter delete", "filter test", "filter apply", "auth login", "auth status", "auth logout", "auth migrate", "bridge account list", "bridge account use", "doctor"}
 	for _, local := range []string{"", "1"} {
 		t.Setenv("PMAIL_USE_LOCAL_STATE", local)
 		dir := t.TempDir()

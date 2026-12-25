@@ -6,10 +6,16 @@ Usage:
   protonmailcli doctor
   protonmailcli completion <bash|zsh|fish>
 
+Getting started:
+  protonmailcli doctor                Check local Bridge ports before setup
+  protonmailcli setup --interactive   Enter settings from Proton Mail Bridge
+  protonmailcli doctor                Check the saved settings
+  protonmailcli mailbox list          Test IMAP login without reading messages
+
 Resources:
   setup
   bridge     account list|use
-  auth       login|status|logout
+  auth       login|status|logout|migrate
   draft      create|create-many|update|get|list|delete
   message    send|send-many|get|follow-up
   search     messages|drafts
@@ -19,5 +25,5 @@ Resources:
 
 Global flags:
   --json --plain --no-input --dry-run --profile <name> --config <path> --state <path>
-  --expect-account <username>  Require this Bridge account for mail commands
+  --expect-account <username>  Require this Bridge account for mail, logout or migration
   -h, --help  --version

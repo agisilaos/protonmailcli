@@ -38,9 +38,20 @@ func cmdDoctor(cfg config.Config, st *model.State) (any, bool, error) {
 		},
 	}
 	if !configOK || !authOK {
-		hint := "Run setup and auth login, then retry doctor"
-		if certErr != nil {
+		var hint string
+		switch {
+		case certErr != nil:
 			hint = "Check bridge.tls_cert_file and retry doctor"
+		case !configOK:
+			hint = "Check bridge.host, bridge.imap_port and bridge.smtp_port in the configuration file."
+		case cfg.Bridge.CredentialStore == "keychain":
+			hint = "Check auth status and use auth login for the selected Bridge account."
+		case authDetails["usernameConfigured"] == false:
+			hint = "Set the Bridge username. Run protonmailcli auth login --help for options."
+		case authDetails["passwordFileConfigured"] == true:
+			hint = "Check that the Bridge password file is readable, nonempty and no larger than 64 KiB."
+		default:
+			hint = "Provide a Bridge password file with auth login --password-file or set PMAIL_SMTP_PASSWORD."
 		}
 		return data, false, cliError{
 			exit: 3,
@@ -77,6 +88,11 @@ func doctorConfigPrereqs(cfg config.Config) (map[string]any, bool) {
 
 func doctorAuthPrereqs(cfg config.Config, st *model.State) (map[string]any, bool) {
 	username := effectiveBridgeUsername(cfg, st)
+	if cfg.Bridge.CredentialStore == "keychain" {
+		status := keychainStatus(cfg, username)
+		ok := status.Status == "available"
+		return map[string]any{"ok": ok, "usernameConfigured": username != "", "credentialStore": "keychain", "status": status.Status}, ok
+	}
 	passwordFromEnv := strings.TrimSpace(os.Getenv("PMAIL_SMTP_PASSWORD")) != ""
 	passwordFile := firstNonEmpty(st.Auth.PasswordFile, cfg.Bridge.PasswordFile)
 	passwordFileReadable := false

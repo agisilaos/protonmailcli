@@ -1,0 +1,214 @@
+package app
+
+import (
+	"bytes"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"protonmailcli/internal/bridge"
+	"protonmailcli/internal/config"
+	"protonmailcli/internal/keychain"
+	"protonmailcli/internal/model"
+)
+
+type memoryVault struct {
+	items                  map[keychain.Item]string
+	denied, corrupt, ui    bool
+	reads, writes, deletes int
+}
+
+func (v *memoryVault) Read(i keychain.Item, ui bool) (string, error) {
+	v.ui = v.ui || ui
+	v.reads++
+	if v.denied {
+		return "", keychain.ErrAccess
+	}
+	s, ok := v.items[i]
+	if !ok {
+		return "", keychain.ErrMissing
+	}
+	if v.corrupt {
+		return "wrong", nil
+	}
+	return s, nil
+}
+func (v *memoryVault) Save(i keychain.Item, s string, ui bool) error {
+	v.ui = v.ui || ui
+	v.writes++
+	v.items[i] = s
+	return nil
+}
+func (v *memoryVault) Delete(i keychain.Item, ui bool) error {
+	v.ui = v.ui || ui
+	v.deletes++
+	if v.denied {
+		return keychain.ErrAccess
+	}
+	delete(v.items, i)
+	return nil
+}
+func useMemoryVault(t *testing.T) *memoryVault {
+	t.Helper()
+	prev := vault
+	v := &memoryVault{items: map[keychain.Item]string{}}
+	vault = v
+	t.Cleanup(func() { vault = prev })
+	t.Setenv("PMAIL_USE_LOCAL_STATE", "0")
+	return v
+}
+func runAuthFixture(t *testing.T, prefix []string, want int, args ...string) string {
+	t.Helper()
+	var out, diag bytes.Buffer
+	code := Run(append(append([]string{}, prefix...), args...), strings.NewReader(""), &out, &diag)
+	if code != want || strings.Contains(out.String()+diag.String(), "fixture-password") {
+		t.Fatalf("unexpected result for %q: exit %d %s %s", args, code, &out, &diag)
+	}
+	return out.String()
+}
+
+func TestKeychainMigrationAndLogout(t *testing.T) {
+	v := useMemoryVault(t)
+	peer := &workflowServer{}
+	prefix := imapCommandArgs(t, newWorkflowServer(t, peer))
+	cfg, err := config.Load(prefix[2])
+	if err != nil {
+		t.Fatal(err)
+	}
+	file := filepath.Join(t.TempDir(), "pass")
+	if err := os.WriteFile(file, []byte("fixture-password\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	cfg.Bridge.PasswordFile = file
+	if err = config.Save(prefix[2], cfg); err != nil {
+		t.Fatal(err)
+	}
+	f, err := os.OpenFile(prefix[2], os.O_APPEND|os.O_WRONLY, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = f.WriteString("\n[custom]\nkeep = true\n"); err != nil {
+		t.Fatal(err)
+	}
+	f.Close()
+	t.Setenv("PMAIL_PROFILE", "temporary")
+	user := cfg.Bridge.Username
+	item := credentialItem(cfg, user)
+	runAuthFixture(t, prefix, 0, "--dry-run", "auth", "migrate", "--to", "keychain")
+	runAuthFixture(t, prefix, 2, "--expect-account", "wrong", "auth", "migrate", "--to", "keychain")
+	if cmds, _ := peer.snapshot(); len(cmds) > 0 || v.reads != 0 || v.writes != 0 {
+		t.Fatal("preview or mismatch accessed credentials")
+	}
+	v.corrupt = true
+	runAuthFixture(t, prefix, 3, "auth", "migrate", "--to", "keychain")
+	if c, e := config.Load(prefix[2]); e != nil || c.Bridge.PasswordFile != file || c.Bridge.CredentialStore != "" {
+		t.Fatal("premature configuration switch")
+	}
+	v.corrupt = false
+	runAuthFixture(t, prefix, 0, "--no-input", "auth", "migrate", "--to", "keychain")
+	if v.items[item] != "fixture-password" || v.ui {
+		t.Fatal("wrong credential or interaction")
+	}
+	if b, e := os.ReadFile(file); e != nil || string(b) != "fixture-password\n" {
+		t.Fatal("changed original file")
+	}
+	for _, p := range []string{prefix[2], prefix[4]} {
+		b, e := os.ReadFile(p)
+		if e != nil || bytes.Contains(b, []byte("fixture-password")) || bytes.Contains(b, []byte(file)) {
+			t.Fatal("persisted secret or file reference")
+		}
+		if p == prefix[2] && (!bytes.Contains(b, []byte("keep = true")) || bytes.Contains(b, []byte("temporary"))) {
+			t.Fatal("lost custom settings or persisted environment")
+		}
+	}
+	runAuthFixture(t, prefix, 0, "mailbox", "list")
+	cmds, _ := peer.snapshot()
+	if !strings.Contains(strings.Join(cmds, "\n"), "fixture-password") || strings.Contains(strings.Join(cmds, "\n"), "synthetic-only") {
+		t.Fatal("wrong IMAP credential")
+	}
+	other := "other@example.invalid"
+	otherItem := credentialItem(cfg, other)
+	v.items[otherItem] = "second"
+	runAuthFixture(t, prefix, 0, "bridge", "account", "use", "--username", other)
+	if out := runAuthFixture(t, prefix, 0, "auth", "status"); !strings.Contains(out, other) || !strings.Contains(out, "available") {
+		t.Fatal(out)
+	}
+	runAuthFixture(t, prefix, 0, "--dry-run", "auth", "logout")
+	runAuthFixture(t, prefix, 7, "--no-input", "auth", "logout")
+	runAuthFixture(t, prefix, 2, "--expect-account", user, "auth", "logout", "--yes")
+	if v.deletes != 0 {
+		t.Fatal("unconfirmed deletion")
+	}
+	runAuthFixture(t, prefix, 0, "--expect-account", other, "--no-input", "auth", "logout", "--yes")
+	if v.deletes != 1 || v.items[item] == "" || v.items[otherItem] != "" || v.ui {
+		t.Fatal("wrong Keychain deletion")
+	}
+	runAuthFixture(t, prefix, 3, "mailbox", "list")
+	runAuthFixture(t, prefix, 0, "bridge", "account", "use", "--username", user)
+	runAuthFixture(t, prefix, 0, "mailbox", "list")
+}
+
+func TestKeychainFailureAndIsolation(t *testing.T) {
+	v := useMemoryVault(t)
+	cfg := config.Default()
+	cfg.Bridge.CredentialStore = "keychain"
+	cfg.Bridge.Username = "user@example.invalid"
+	st := &model.State{}
+	id := credentialItem(cfg, cfg.Bridge.Username)
+	v.items[id] = "fixture-password"
+	t.Setenv("PMAIL_SMTP_PASSWORD", "inherited")
+	for _, change := range []func(*config.Bridge){
+		func(b *config.Bridge) { b.Username = "another" },
+		func(b *config.Bridge) { b.Host = "localhost" },
+		func(b *config.Bridge) { b.IMAPPort++ },
+		func(b *config.Bridge) { b.SMTPPort++ },
+	} {
+		c := cfg
+		change(&c.Bridge)
+		if _, p, err := resolveBridgeCredentials(c, st, ""); err == nil || p != "" {
+			t.Fatal("cross-account or cross-endpoint leak")
+		}
+	}
+	v.denied = true
+	cfg.AllowKeychainUI = true
+	if keychainStatus(cfg, id.Username).Status != "authorization required" || v.ui {
+		t.Fatal("interactive status")
+	}
+	if _, ok := doctorAuthPrereqs(cfg, st); ok || v.ui {
+		t.Fatal("interactive doctor")
+	}
+	cfg.AllowKeychainUI = false
+	if _, _, err := resolveBridgeCredentials(cfg, st, ""); err == nil || v.ui {
+		t.Fatal("used environment fallback")
+	}
+	oldSend := smtpSendFn
+	t.Cleanup(func() { smtpSendFn = oldSend })
+	smtpSendFn = func(bridge.SMTPConfig, bridge.SendInput) error { t.Fatal("unexpected SMTP send"); return nil }
+	if _, err := createDraftViaMoveFallback(cfg, st, nil, "Drafts", id.Username, nil, "", "", "inherited", nil); err == nil || !strings.Contains(err.Error(), "Keychain") {
+		t.Fatal("draft fallback ignored Keychain error")
+	}
+	cfg.Bridge.TLSCertFile = filepath.Join(t.TempDir(), "missing")
+	v.denied = false
+	if err := saveCredential(cfg, id.Username, "new", false); err == nil || v.writes != 0 || v.items[id] != "fixture-password" {
+		t.Fatal("unverified replacement")
+	}
+}
+
+func TestKeychainSetupPreview(t *testing.T) {
+	v := useMemoryVault(t)
+	path := filepath.Join(t.TempDir(), "config.toml")
+	args := []string{"--config", path, "--dry-run", "setup", "--username", "user@example.invalid", "--credential-store", "keychain"}
+	want := 0
+	if !keychain.Supported {
+		want = 3
+	}
+	out := runAuthFixture(t, nil, want, args...)
+	if want == 0 && !strings.Contains(out, "macOS Keychain") {
+		t.Fatal(out)
+	}
+	if _, err := os.Stat(path); !os.IsNotExist(err) || v.writes != 0 || v.reads != 0 {
+		t.Fatal("setup preview changed credentials")
+	}
+	runAuthFixture(t, args, 2, "--smtp-password-file", "unused")
+}

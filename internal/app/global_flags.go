@@ -69,18 +69,22 @@ func parseGlobal(args []string) (globalOptions, []string, error) {
 	return g, args[i:], nil
 }
 
-func (g globalOptions) validateAccountScope(resource string, local bool) error {
+func (g globalOptions) validateAccountScope(rest []string, local bool) error {
 	if g.expectAccount == "" {
 		return nil
 	}
+	resource := rest[0]
+	if resource == "auth" && len(rest) > 1 && (rest[1] == "logout" || rest[1] == "migrate") {
+		resource = "auth account"
+	}
 	switch resource {
-	case "draft", "message", "search", "mailbox", "tag":
+	case "auth account", "draft", "message", "search", "mailbox", "tag":
 		if local {
 			return cliError{exit: 2, code: "validation_error", msg: "--expect-account requires Bridge mode"}
 		}
 		return nil
 	default:
-		return cliError{exit: 2, code: "usage_error", msg: "--expect-account applies to Bridge draft, message, search, mailbox and tag commands"}
+		return cliError{exit: 2, code: "usage_error", msg: "--expect-account applies to Bridge mail commands, auth logout and auth migrate"}
 	}
 }
 

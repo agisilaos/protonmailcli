@@ -7,21 +7,24 @@ import (
 )
 
 type setupFlags struct {
-	interactive     bool
-	nonInteractive  bool
-	host            string
-	smtpPort        int
-	smtpImplicitTLS bool
-	imapPort        int
-	username        string
-	passwordFile    string
-	profile         string
+	credentialStore, certFile string
+	interactive               bool
+	nonInteractive            bool
+	host                      string
+	smtpPort                  int
+	smtpImplicitTLS           bool
+	imapPort                  int
+	username                  string
+	passwordFile              string
+	profile                   string
 }
 
 func newSetupFlags() (*flag.FlagSet, *setupFlags) {
 	opts := &setupFlags{}
 	fs := flag.NewFlagSet("setup", flag.ContinueOnError)
 	fs.SetOutput(io.Discard)
+	fs.StringVar(&opts.credentialStore, "credential-store", "", "keychain or file (new interactive macOS setups use keychain)")
+	fs.StringVar(&opts.certFile, "tls-cert-file", "", "trusted Bridge public certificate PEM path")
 	fs.BoolVar(&opts.interactive, "interactive", false, "interactive prompts")
 	fs.BoolVar(&opts.nonInteractive, "non-interactive", false, "disable prompts")
 	fs.StringVar(&opts.host, "bridge-host", "127.0.0.1", "Bridge host")
@@ -432,6 +435,15 @@ func newAuthLoginFlags() (*flag.FlagSet, *authLoginFlags) {
 	fs.StringVar(&opts.username, "username", "", "Bridge username/email")
 	fs.StringVar(&opts.passwordFile, "password-file", "", "path to Bridge password file")
 	return fs, opts
+}
+
+func logoutFlags() (*flag.FlagSet, *bool) {
+	fs := emptyHelpFlags("auth logout")
+	return fs, fs.Bool("yes", false, "remove the current account's Keychain item without confirmation")
+}
+func migrateFlags() (*flag.FlagSet, *string) {
+	fs := emptyHelpFlags("auth migrate")
+	return fs, fs.String("to", "", "credential destination (keychain)")
 }
 
 type sliceFlag []string

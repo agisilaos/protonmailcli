@@ -66,7 +66,7 @@ func (a App) runCommand(args []string) int {
 	}
 
 	local := useLocalStateMode()
-	if err := g.validateAccountScope(rest[0], local); err != nil {
+	if err := g.validateAccountScope(rest, local); err != nil {
 		return a.exitWithError(err, fallbackMode(g.mode), g.profile, requestID, start)
 	}
 
@@ -91,14 +91,21 @@ func (a App) runConfigured(rest []string, g globalOptions, local bool, requestID
 		if err := a.cmdSetup(rest[1:], g, g.config); err != nil {
 			return a.exitWithError(err, fallbackMode(g.mode), g.profile, requestID, start)
 		}
-		_ = output.PrintSuccess(a.Stdout, fallbackMode(g.mode), setupResponse{Configured: !g.dryRun, ConfigPath: g.config, DryRun: g.dryRun}, g.profile, requestID, start)
+		if mode := fallbackMode(g.mode); mode != output.ModeHuman {
+			_ = output.PrintSuccess(a.Stdout, mode, setupResponse{Configured: !g.dryRun, ConfigPath: g.config, DryRun: g.dryRun}, g.profile, requestID, start)
+		}
 		return 0
 	}
 
 	cfg, err := g.loadConfig()
 	if err != nil {
+		if ce, ok := err.(cliError); ok && ce.code == "config_missing" {
+			issue, details := missingConfiguration(g, rest[0] == "doctor", g.config)
+			return a.exitWithError(issue, fallbackMode(g.mode), g.profile, requestID, start, details)
+		}
 		return a.exitWithError(err, fallbackMode(g.mode), g.profile, requestID, start)
 	}
+	cfg.AllowKeychainUI = !g.noInput && !g.dryRun && a.stdinIsTTY()
 	route := commandRoute{resource: rest[0], local: local}
 	if len(rest) > 1 {
 		route.action, route.args = rest[1], rest[2:]
@@ -109,6 +116,31 @@ func (a App) runConfigured(rest []string, g globalOptions, local bool, requestID
 	}
 	if g.dryRun {
 		fmt.Fprintln(a.Stderr, "dry-run: no changes applied")
+	}
+	if status, ok := data.(credentialStatus); ok && g.mode == output.ModeHuman {
+		fmt.Fprintf(a.Stdout, "Account       %q\nCredentials   macOS Keychain\nStatus        %s (IMAP login not tested)\nBridge        %q\n", status.Username, status.Status, status.Bridge)
+		return 0
+	}
+	if rest[0] == "auth" && g.mode == output.ModeHuman && !g.dryRun {
+		if result, ok := data.(authLoginResponse); ok && cfg.Bridge.CredentialStore == "keychain" {
+			if result.LoggedIn {
+				fmt.Fprintf(a.Stdout, "Verified IMAP login and saved the Bridge password for %q in macOS Keychain.\n", result.Username)
+			} else {
+				fmt.Fprintf(a.Stdout, "Signed out %q. No Keychain password remains for this account and endpoint.\n", result.Username)
+			}
+			return 0
+		}
+		if rest[1] == "migrate" {
+			fmt.Fprintln(a.Stdout, "Verified IMAP login and switched to macOS Keychain. The original password file was retained.")
+			return 0
+		}
+	}
+	if rest[0] == "doctor" && g.mode == output.ModeHuman {
+		fmt.Fprintln(a.Stdout, "IMAP and SMTP TLS checks passed. Credential settings are present.")
+		if !useLocalStateMode() {
+			fmt.Fprintf(a.Stdout, "To test IMAP login, replace the example username with your Bridge username.\n  %s --expect-account user@example.invalid mailbox list\n", g.setupCLI())
+		}
+		return 0
 	}
 	_ = output.PrintSuccess(a.Stdout, g.mode, data, g.profile, requestID, start)
 	return normalizeExitCode(data)

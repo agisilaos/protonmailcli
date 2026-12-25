@@ -162,10 +162,16 @@ func leafFlags(path string, local bool) *flag.FlagSet {
 	case "bridge account use":
 		fs, _ := newBridgeAccountUseFlags()
 		return fs
+	case "auth logout":
+		fs, _ := logoutFlags()
+		return fs
+	case "auth migrate":
+		fs, _ := migrateFlags()
+		return fs
 	case "auth login":
 		fs, _ := newAuthLoginFlags()
 		return fs
-	case "mailbox list", "filter list", "auth status", "auth logout", "bridge account list", "doctor", "completion":
+	case "mailbox list", "filter list", "auth status", "bridge account list", "doctor", "completion":
 		return emptyHelpFlags(path)
 	default:
 		return nil

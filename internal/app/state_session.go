@@ -38,10 +38,14 @@ func (a App) dispatchWithState(route commandRoute, g globalOptions, cfg config.C
 			return nil, err
 		}
 	}
+	if s.writeErr != nil && route.resource == "auth" && (cfg.Bridge.CredentialStore == "keychain" || route.action == "migrate") {
+		return nil, s.writeErr
+	}
 	data, changed, err := a.dispatch(route, g, cfg, &s.state)
 	if err != nil || !changed || g.dryRun {
 		return data, err
 	}
+
 	if err := s.save(); err != nil {
 		return nil, err
 	}

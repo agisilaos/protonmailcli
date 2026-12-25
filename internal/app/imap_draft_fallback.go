@@ -88,7 +88,7 @@ func saveDraftWithFallback(c imapDraftClient, cfg config.Config, st *model.State
 func createDraftViaMoveFallback(cfg config.Config, st *model.State, policy *bridge.TLSPolicy, draftsMailbox, username string, to []string, subject, body, envPassword string, extraHeaders map[string]string) (draftRecord, error) {
 	_, password, err := resolveBridgeCredentials(cfg, st, "")
 	if err != nil {
-		if strings.TrimSpace(envPassword) == "" {
+		if cfg.Bridge.CredentialStore == "keychain" || strings.TrimSpace(envPassword) == "" {
 			return draftRecord{}, err
 		}
 		password = strings.TrimSpace(envPassword)

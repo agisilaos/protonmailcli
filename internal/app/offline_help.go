@@ -37,7 +37,9 @@ func (cmd *leafCommand) offlineHelp(g globalOptions, stdout io.Writer) (any, boo
 func commandHelpNotes(name string) string {
 	switch name {
 	case "setup":
-		return "Noninteractive setup requires --username; optional password-file values are paths, not passwords.\nExample: protonmailcli --no-input setup --username user@example.invalid"
+		return "Start Proton Mail Bridge and open your account’s mailbox details.\nOn macOS, new terminal setups use Keychain. Enter the Bridge password only at the hidden prompt.\nExample: protonmailcli setup --interactive\nNoninteractive setup requires --username. For file credentials pass a path to --smtp-password-file.\nExample: protonmailcli --no-input setup --username user@example.invalid"
+	case "doctor":
+		return "Checks configured TLS connections and credential prerequisites without logging in.\nBefore setup, checks default local ports and exits 3 for missing configuration.\nExample: protonmailcli doctor"
 	case "completion":
 		return "Usage: protonmailcli completion <bash|zsh|fish>\nExample: protonmailcli completion bash > protonmailcli.bash"
 	case "draft create":
@@ -58,8 +60,14 @@ func commandHelpNotes(name string) string {
 		return "Requires --name.\nExample: protonmailcli mailbox resolve --name Inbox"
 	case "search":
 		return "Select messages or drafts; optional filters narrow results.\nExample: protonmailcli search messages --query Example"
+	case "auth status":
+		return "Check local credential availability without a login or authorization prompt.\nExample: protonmailcli auth status"
+	case "auth logout":
+		return "Remove the selected account's CLI-owned Keychain password after confirmation. File credentials are retained.\nExample: protonmailcli --dry-run auth logout"
+	case "auth migrate":
+		return "Verify the current account's password file and store the password in macOS Keychain. The original file is retained.\nExample: protonmailcli --dry-run auth migrate --to keychain"
 	case "auth login":
-		return "Uses --username or the configured username. Noninteractive login also needs --password-file or a configured password file; interactive login can prompt for missing values.\nExample: protonmailcli --no-input auth login --username user@example.invalid --password-file /path/to/bridge-password"
+		return "For Keychain accounts, enter a password in the terminal to verify and save it.\nFor file accounts, use --username or the configured username. Noninteractive login also needs --password-file or a configured password file; interactive login can prompt for missing values.\nExample: protonmailcli --no-input auth login --username user@example.invalid --password-file /path/to/bridge-password"
 	case "bridge account use":
 		return "Requires --username.\nExample: protonmailcli " + name + " --username user@example.invalid"
 	case "tag create":
@@ -84,10 +92,16 @@ Usage:
   protonmailcli doctor
   protonmailcli completion <bash|zsh|fish>
 
+Getting started:
+  protonmailcli doctor                Check local Bridge ports before setup
+  protonmailcli setup --interactive   Enter settings from Proton Mail Bridge
+  protonmailcli doctor                Check the saved settings
+  protonmailcli mailbox list          Test IMAP login without reading messages
+
 Resources:
   setup
   bridge     account list|use
-  auth       login|status|logout
+  auth       login|status|logout|migrate
   draft      create|create-many|update|get|list|delete
   message    send|send-many|get|follow-up
   search     messages|drafts
@@ -97,6 +111,6 @@ Resources:
 
 Global flags:
   --json --plain --no-input --dry-run --profile <name> --config <path> --state <path>
-  --expect-account <username>  Require this Bridge account for mail commands
+  --expect-account <username>  Require this Bridge account for mail, logout or migration
   -h, --help  --version`)
 }

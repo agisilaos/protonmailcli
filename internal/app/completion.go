@@ -45,7 +45,7 @@ _protonmailcli_completions() {
     "") candidates="setup doctor completion bridge auth draft message search mailbox tag filter" ;;
     "bridge") candidates="account" ;;
     "bridge account") candidates="list use" ;;
-    "auth") candidates="login status logout" ;;
+    "auth") candidates="login status logout migrate" ;;
     "draft") candidates="create create-many update get list delete" ;;
     "message") candidates="send send-many get follow-up" ;;
     "search") candidates="messages drafts" ;;

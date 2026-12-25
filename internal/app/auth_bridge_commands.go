@@ -11,6 +11,12 @@ import (
 )
 
 func (a App) cmdAuth(action string, args []string, g globalOptions, cfg config.Config, st *model.State) (any, bool, error) {
+	if action == "migrate" {
+		return migrateCredentials(args, g, cfg, st)
+	}
+	if cfg.Bridge.CredentialStore == "keychain" {
+		return keychainAuth(action, args, g, cfg, st)
+	}
 	switch action {
 	case "status":
 		return authStatusResponse{
@@ -80,6 +86,10 @@ func cmdBridge(action string, args []string, cfg config.Config, st *model.State)
 	}
 	switch args[0] {
 	case "list":
+		active := strings.TrimSpace(st.Bridge.ActiveUsername)
+		if cfg.Bridge.CredentialStore == "keychain" {
+			active = effectiveBridgeUsername(cfg, st)
+		}
 		seen := map[string]struct{}{}
 		out := []bridgeAccountItem{}
 		for _, u := range []string{cfg.Bridge.Username, st.Auth.Username, st.Bridge.ActiveUsername} {
@@ -93,13 +103,13 @@ func cmdBridge(action string, args []string, cfg config.Config, st *model.State)
 			seen[u] = struct{}{}
 			out = append(out, bridgeAccountItem{
 				Username: u,
-				Active:   strings.TrimSpace(st.Bridge.ActiveUsername) != "" && st.Bridge.ActiveUsername == u,
+				Active:   active == u,
 			})
 		}
 		return bridgeAccountListResponse{
 			Accounts: out,
 			Count:    len(out),
-			Active:   strings.TrimSpace(st.Bridge.ActiveUsername),
+			Active:   active,
 		}, false, nil
 	case "use":
 		fs, opts := newBridgeAccountUseFlags()

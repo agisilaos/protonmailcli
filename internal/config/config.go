@@ -11,14 +11,16 @@ import (
 )
 
 type Config struct {
-	Profile string
-	Output  string
-	Timeout string
-	Bridge  Bridge
-	Safety  Safety
+	AllowKeychainUI bool // Runtime permission, never serialized.
+	Profile         string
+	Output          string
+	Timeout         string
+	Bridge          Bridge
+	Safety          Safety
 }
 
 type Bridge struct {
+	CredentialStore string `toml:"credential_store,omitempty"`
 	Host            string `toml:"host"`
 	IMAPPort        int    `toml:"imap_port"`
 	SMTPPort        int    `toml:"smtp_port"`
@@ -100,6 +102,9 @@ func Load(path string) (Config, error) {
 		return cfg, err
 	}
 	cfg = Config{Profile: parsed.Defaults.Profile, Output: parsed.Defaults.Output, Timeout: parsed.Defaults.Timeout, Bridge: parsed.Bridge, Safety: parsed.Safety}
+	if v := cfg.Bridge.CredentialStore; v != "" && v != "file" && v != "keychain" {
+		return cfg, fmt.Errorf("unknown Bridge credential store")
+	}
 	if profile := os.Getenv("PMAIL_PROFILE"); profile != "" {
 		cfg.Profile = profile
 	}
@@ -123,7 +128,11 @@ func Save(path string, cfg Config) error {
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		return err
 	}
-	content, err := toml.Marshal(asFile(cfg))
+	return saveTOML(path, asFile(cfg))
+}
+
+func saveTOML(path string, value any) error {
+	content, err := toml.Marshal(value)
 	if err != nil {
 		return err
 	}
@@ -143,4 +152,37 @@ func Save(path string, cfg Config) error {
 		return err
 	}
 	return os.Rename(f.Name(), path)
+}
+
+// EnableKeychain changes only credential settings, preserving custom keys and
+// the stored defaults (which may differ from environment overrides).
+func EnableKeychain(path string, expected Bridge) error {
+	path = Expand(path)
+	info, err := os.Lstat(path)
+	if err != nil {
+		return err
+	}
+	if !info.Mode().IsRegular() {
+		return fmt.Errorf("use the regular configuration file path for migration")
+	}
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		return err
+	}
+	parsed := asFile(Default())
+	if err := toml.Unmarshal(raw, &parsed); err != nil || parsed.Bridge != expected {
+		return fmt.Errorf("Bridge configuration changed during migration")
+	}
+	var doc map[string]any
+	if err := toml.Unmarshal(raw, &doc); err != nil {
+		return err
+	}
+	b, ok := doc["bridge"].(map[string]any)
+	if !ok {
+		b = map[string]any{}
+		doc["bridge"] = b
+	}
+	b["credential_store"] = "keychain"
+	delete(b, "password_file")
+	return saveTOML(path, doc)
 }
