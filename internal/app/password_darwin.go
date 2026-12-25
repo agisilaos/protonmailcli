@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"os/signal"
 
 	"golang.org/x/sys/unix"
 )
@@ -16,6 +17,9 @@ func readHiddenPassword(file *os.File) (password []byte, err error) {
 	if err != nil {
 		return nil, err
 	}
+	interrupted := make(chan os.Signal, 1)
+	signal.Notify(interrupted, os.Interrupt, unix.SIGTERM, unix.SIGHUP, unix.SIGQUIT, unix.SIGTSTP)
+	defer signal.Stop(interrupted)
 	hidden := *prior
 	hidden.Lflag &^= unix.ECHO | unix.ECHONL
 	hidden.Lflag |= unix.ICANON
@@ -24,12 +28,35 @@ func readHiddenPassword(file *os.File) (password []byte, err error) {
 		return nil, err
 	}
 	defer func() {
-		if restore := unix.IoctlSetTermios(fd, unix.TIOCSETA, prior); restore != nil && err == nil {
+		request := uint(unix.TIOCSETA)
+		if err != nil {
+			request = unix.TIOCSETAF
+		}
+		if restore := unix.IoctlSetTermios(fd, request, prior); restore != nil {
 			err = restore
 		}
 	}()
 	if _, err = fmt.Fprint(runtimeStderr, "Bridge password (hidden): "); err != nil {
 		return nil, err
+	}
+	// Poll so a signal can cancel the read even if the kernel restarts it.
+	fds := []unix.PollFd{{Fd: int32(fd), Events: unix.POLLIN}}
+	for {
+		n, pollErr := unix.Poll(fds, 50)
+		select {
+		case <-interrupted:
+			return nil, fmt.Errorf("password entry interrupted")
+		default:
+		}
+		if pollErr == unix.EINTR {
+			continue
+		}
+		if pollErr != nil {
+			return nil, pollErr
+		}
+		if n > 0 {
+			break
+		}
 	}
 	buf := make([]byte, 65538)
 	n, err := file.Read(buf)

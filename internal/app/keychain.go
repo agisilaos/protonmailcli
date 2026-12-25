@@ -434,18 +434,18 @@ func migrateCredentials(args []string, g globalOptions, cfg config.Config, st *m
 	if err = checkConfig(); err != nil {
 		return nil, false, err
 	}
-	pass, source, err := readPasswordSource(path)
+	raw, source, err := readPasswordSource(path)
 	if err != nil {
 		return nil, false, authUsage("cannot read the Bridge password file")
 	}
 	check := func() error {
 		current, info, err := readPasswordSource(path)
-		if err != nil || current != pass || !config.SameFileAccess(source, info) {
+		if err != nil || current != raw || !config.SameFileAccess(source, info) {
 			return cliError{exit: 6, code: "config_changed", msg: "password file changed during migration", hint: "Check the selected account and password file before retrying."}
 		}
 		return checkConfig()
 	}
-	if err := persistCredential(cfg, user, pass, cfg.AllowKeychainUI, false, check); err != nil {
+	if err := persistCredential(cfg, user, strings.TrimSpace(raw), cfg.AllowKeychainUI, false, check); err != nil {
 		return nil, false, err
 	}
 	if err = check(); err != nil {

@@ -56,8 +56,10 @@ func TestKeychainTerminal(t *testing.T) {
 		} {
 			prefix := []string{"--config", path, "--state", filepath.Join(dir, "state.json")}
 			if cmd[0] == "setup" {
-				if code := Run(append(prefix, cmd...), os.Stdin, os.Stdout, os.Stderr); code != 1 || v.writes != 0 {
-					t.Fatalf("interrupted setup exit %d", code)
+				for range 2 {
+					if code := Run(append(prefix, cmd...), os.Stdin, os.Stdout, os.Stderr); code != 1 || v.writes != 0 {
+						t.Fatalf("interrupted setup exit %d", code)
+					}
 				}
 			}
 			if code := Run(append(prefix, cmd...), os.Stdin, os.Stdout, os.Stderr); code != 0 {
@@ -90,7 +92,7 @@ func TestKeychainTerminal(t *testing.T) {
 		return
 	}
 	const script = `
-import os,pty,sys,subprocess,select,termios
+import os,pty,sys,subprocess,select,termios,signal
 master,slave=pty.openpty()
 p=subprocess.Popen([sys.argv[1],'-test.run=^TestKeychainTerminal$'],stdin=slave,stdout=slave,stderr=slave)
 buf=b''
@@ -107,12 +109,17 @@ def send(prompt,answer,hidden=False):
    if not termios.tcgetattr(slave)[3] & termios.ECHO: break
    time.sleep(.01)
   else: raise RuntimeError("visible password")
+ if answer is False:
+  p.send_signal(signal.SIGINT)
+  return
+ if not hidden and not termios.tcgetattr(slave)[3] & termios.ECHO: raise RuntimeError("echo not restored")
  os.write(master,answer+b'\n' if answer is not None else b'\x04')
 try:
- for i in [-1,0,1]:
+ for i in [-2,-1,0,1]:
   for prompt in [b'Profile [',b'Bridge host [',b'Bridge SMTP port [',b'Bridge IMAP port [',b'Bridge username/email [']:
    send(prompt,b' synthetic@example.invalid ' if b'username' in prompt else b'')
-  if i==-1: send(b'Bridge password (hidden)',None,True)
+  if i==-2: send(b'Bridge password (hidden)',False,True)
+  elif i==-1: send(b'Bridge password (hidden)',None,True)
   elif i==0: send(b'Bridge password (hidden)',b'first-fixture',True)
   else: send(b'Reuse the saved Bridge password?',b'y')
  send(b'Bridge password (hidden)',b'next-fixture',True)

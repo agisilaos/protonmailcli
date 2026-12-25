@@ -118,8 +118,8 @@ Invalid TOML or defaults return `config_error`. A missing file returns
 New interactive terminal setups on macOS with cgo use `credential_store = "keychain"`
 in the Bridge section. A noninteractive setup, a supplied password file or
 `--credential-store file` keeps file/environment behavior. Keychain password
-entry requires a real terminal and disables echo. Ctrl-D at an empty hidden
-prompt cancels setup with exit 1. An initial account mismatch exits 2. A
+entry requires a real terminal and disables echo. Ctrl-C or Ctrl-D at an empty hidden
+prompt cancels setup with exit 1 and restores terminal echo. An initial account mismatch exits 2. A
 selection change after that initial check exits 6. Use the generated Bridge
 password. The CLI verifies IMAP login over STARTTLS with the configured
 certificate policy before saving a new password. SMTP reachability alone
@@ -162,7 +162,7 @@ if file identity, permissions or contents change during the final checks.
 Setup and migration stage and rename files through an open directory handle. A retargeted
 parent symlink detected before a write stops the operation with exit 6.
 Migration snapshots the configuration before IMAP verification and rechecks
-both the configuration and the source password file before saving credentials
+both the configuration and the raw password file, including whitespace, before saving credentials
 and switching stores. If the source changes, review both stores before retrying.
 Migration removes the password-file setting regardless of TOML key casing and
 checks the rewritten Bridge settings, defaults and send safety policy before replacing the configuration.

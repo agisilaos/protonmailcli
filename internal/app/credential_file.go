@@ -11,8 +11,8 @@ import (
 )
 
 func readPasswordFile(path string) (string, error) {
-	pass, _, err := readPasswordSource(path)
-	return pass, err
+	raw, _, err := readPasswordSource(path)
+	return strings.TrimSpace(raw), err
 }
 
 func readPasswordSource(path string) (string, os.FileInfo, error) {
@@ -37,9 +37,10 @@ func readPasswordSource(path string) (string, os.FileInfo, error) {
 	if len(b) > maxPasswordBytes {
 		return "", nil, fmt.Errorf("password-file exceeds 64 KiB")
 	}
-	password := strings.TrimSpace(string(b))
-	if password == "" {
+	raw := string(b)
+	clear(b)
+	if strings.TrimSpace(raw) == "" {
 		return "", nil, fmt.Errorf("password-file must contain a nonempty password")
 	}
-	return password, info, nil
+	return raw, info, nil
 }

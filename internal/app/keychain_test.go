@@ -802,7 +802,7 @@ func (v migrationEditVault) Add(i keychain.Item, password string, ui bool) error
 }
 
 func TestMigrationRechecksBothSourceFiles(t *testing.T) {
-	for _, kind := range []string{"password", "replacement", "safety"} {
+	for _, kind := range []string{"password", "replacement", "safety", "whitespace"} {
 		t.Run(kind, func(t *testing.T) {
 			v := useMemoryVault(t)
 			args := imapCommandArgs(t, newWorkflowServer(t, &workflowServer{}))
@@ -823,6 +823,8 @@ func TestMigrationRechecksBothSourceFiles(t *testing.T) {
 				case "safety":
 					cfg.Safety.AllowForceSend = false
 					err = config.Save(args[2], cfg)
+				case "whitespace":
+					err = os.WriteFile(path, []byte(" fixture-password "), 0600)
 				case "password":
 					err = os.WriteFile(path, []byte("rotated"), 0600)
 				default:
