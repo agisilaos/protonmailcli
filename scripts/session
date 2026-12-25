@@ -67,7 +67,7 @@ def session_environment():
     }
 
 
-def git(*args, cwd=ROOT, capture=True, extra_env=None, input_text=None, umask=-1, reject_warnings=False):
+def git(*args, cwd=ROOT, capture=True, extra_env=None, input_text=None, umask=-1, reject_warnings=False, raw=False):
     env = {**session_environment(), "GIT_NO_REPLACE_OBJECTS": "1", "GIT_GRAFT_FILE": ""}
     env.update(extra_env or {})
     result = subprocess.run(
@@ -75,13 +75,15 @@ def git(*args, cwd=ROOT, capture=True, extra_env=None, input_text=None, umask=-1
         check=True,
         stdout=subprocess.PIPE if capture else None,
         stderr=subprocess.PIPE if reject_warnings else None,
-        text=True,
+        text=not raw,
         env=env,
         input=input_text,
         umask=umask,
     )
     if reject_warnings and result.stderr:
         raise SessionError("Git reported a warning during checkout inspection")
+    if raw:
+        return result.stdout
     return result.stdout.rstrip("\n") if capture else None
 
 
@@ -211,7 +213,7 @@ def current_session(main_checkout, cwd=ROOT, original=ROOT, *, pruning=False):
     if name == branch or not SESSION_NAME.fullmatch(name) or original != worktree_path(main_checkout, name):
         raise SessionError("run from the checkout made by scripts/session start")
     try:
-        base = git("rev-parse", "--verify", "--quiet", SESSION_BASE, cwd=cwd)
+        base = git("show-ref", "--hash", "--verify", "--", SESSION_BASE, cwd=cwd, reject_warnings=True)
     except subprocess.CalledProcessError as error:
         raise SessionError("this checkout has no session record from scripts/session start") from error
     for marker in (
@@ -657,8 +659,8 @@ def land(main_checkout, dry_run):
 
 
 def registered_worktree(path, main_checkout):
-    records = git("worktree", "list", "--porcelain", "-z", cwd=main_checkout)
-    return f"worktree {path}" in records.split("\0")
+    records = git("worktree", "list", "--porcelain", "-z", cwd=main_checkout, raw=True)
+    return b"worktree " + os.fsencode(path) in records.split(b"\0")
 
 
 def end(main_checkout):
@@ -773,7 +775,7 @@ def default_base(main_checkout):
     try:
         branch = git("symbolic-ref", "--quiet", "refs/remotes/origin/HEAD", cwd=main_checkout)
         if branch.startswith("refs/remotes/origin/"):
-            base = git("rev-parse", "--verify", "--quiet", branch + "^{commit}", cwd=main_checkout)
+            base = git("show-ref", "--hash", "--verify", "--", branch, cwd=main_checkout, reject_warnings=True)
             return branch.removeprefix("refs/remotes/origin/"), base
     except subprocess.CalledProcessError:
         pass
@@ -828,11 +830,11 @@ def inspect_session(main_checkout, checkout, default, base):
 
 
 def survey(main_checkout):
-    records = git("worktree", "list", "--porcelain", "-z", cwd=main_checkout)
+    records = git("worktree", "list", "--porcelain", "-z", cwd=main_checkout, raw=True)
     default, base = default_base(main_checkout)
     rows = []
-    for record in records.rstrip("\0").split("\0\0"):
-        fields = dict(field.partition(" ")[::2] for field in record.split("\0"))
+    for record in records.rstrip(b"\0").split(b"\0\0"):
+        fields = dict(field.partition(" ")[::2] for field in os.fsdecode(record).split("\0"))
         checkout = Path(fields["worktree"])
         if checkout == main_checkout:
             continue

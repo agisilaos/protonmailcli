@@ -195,3 +195,20 @@ if "status" in sys.argv and "--porcelain" in sys.argv:
         self.assertIn("invalid archive reference", self.session(self.repo, "list"))
         self.assertIn("Nothing to prune", self.session(self.repo, "prune", "--apply"))
         self.assertTrue(self.worktree.is_dir())
+
+    def test_prune_does_not_resolve_missing_tracking_ref_through_tag(self):
+        head = self.mark_landed()
+        self.git(self.repo, "update-ref", "-d", "refs/remotes/origin/master")
+        self.git(self.repo, "update-ref", "refs/tags/refs/remotes/origin/master", head)
+        self.assertIn("cannot verify origin/HEAD", self.session(self.repo, "prune", "--apply"))
+        self.assertTrue(self.worktree.is_dir())
+
+    def test_prune_handles_non_utf8_lock_reason_on_another_worktree(self):
+        self.mark_landed()
+        other = self.root / "other"
+        self.git(self.repo, "worktree", "add", "--detach", other, self.base)
+        self.git(self.repo, "worktree", "lock", "--reason", bytes([255]), other)
+        self.assertIn("locked worktree", self.session(self.repo, "list"))
+        self.session(self.repo, "prune", "--apply")
+        self.assertTrue(other.is_dir())
+        self.assertFalse(self.worktree.exists())
