@@ -67,18 +67,21 @@ def session_environment():
     }
 
 
-def git(*args, cwd=ROOT, capture=True, extra_env=None, input_text=None, umask=-1):
+def git(*args, cwd=ROOT, capture=True, extra_env=None, input_text=None, umask=-1, reject_warnings=False):
     env = {**session_environment(), "GIT_NO_REPLACE_OBJECTS": "1", "GIT_GRAFT_FILE": ""}
     env.update(extra_env or {})
     result = subprocess.run(
         ["git", "-C", cwd, *args],
         check=True,
         stdout=subprocess.PIPE if capture else None,
+        stderr=subprocess.PIPE if reject_warnings else None,
         text=True,
         env=env,
         input=input_text,
         umask=umask,
     )
+    if reject_warnings and result.stderr:
+        raise SessionError("Git reported a warning during checkout inspection")
     return result.stdout.rstrip("\n") if capture else None
 
 
@@ -202,7 +205,7 @@ def start(main_checkout, name):
     print(f"Session checkout: {path} (origin/{branch} at {base})")
 
 
-def current_session(main_checkout, cwd=ROOT, original=ROOT):
+def current_session(main_checkout, cwd=ROOT, original=ROOT, *, pruning=False):
     branch = git("branch", "--show-current", cwd=cwd)
     name = branch.removeprefix("fix/")
     if name == branch or not SESSION_NAME.fullmatch(name) or original != worktree_path(main_checkout, name):
@@ -219,14 +222,14 @@ def current_session(main_checkout, cwd=ROOT, original=ROOT):
         if Path(path).exists():
             raise SessionError("finish the Git operation in this checkout first")
     inspection = checkout_inspection(cwd)
-    if git(*inspection, "status", "--porcelain", "--untracked-files=all", cwd=cwd):
+    if git(*inspection, "status", "--porcelain", "--untracked-files=all", cwd=cwd, reject_warnings=pruning):
         raise DirtyCheckout("commit the session's changes or set them aside before continuing")
-    if git(*inspection, "ls-files", "--others", "--ignored", "--exclude-standard", cwd=cwd):
+    if git(*inspection, "ls-files", "--others", "--ignored", "--exclude-standard", cwd=cwd, reject_warnings=pruning):
         raise DirtyCheckout("move ignored files out of the session checkout before continuing")
-    tracked = git(*inspection, "ls-files", "-v", "-z", cwd=cwd).split("\0")
+    tracked = git(*inspection, "ls-files", "-v", "-z", cwd=cwd, reject_warnings=pruning).split("\0")
     if any(entry.startswith("S ") or entry[:1].islower() for entry in tracked):
         raise SessionError("restore normal index tracking before continuing")
-    if git(*inspection, "rev-parse", "--shared-index-path", cwd=cwd):
+    if git(*inspection, "rev-parse", "--shared-index-path", cwd=cwd, reject_warnings=pruning):
         raise SessionError("disable the split index in the session checkout before continuing")
     return branch, base
 
@@ -688,14 +691,14 @@ def archive_checkout(main_checkout, checkout, session, session_base, head, archi
         git("worktree", "move", checkout, moved, cwd=main_checkout)
         index = Path(git("rev-parse", "--path-format=absolute", "--git-path", "index", cwd=moved))
         with locked_index(index.with_name("index.lock")):
-            if (current_session(main_checkout, cwd=moved, original=checkout) != (session, session_base)
+            if (current_session(main_checkout, cwd=moved, original=checkout, pruning=bool(archive_ref)) != (session, session_base)
                     or git("rev-parse", "HEAD", cwd=moved) != head):
                 raise SessionError("the session changed before removal")
             if archive_ref:
                 require_session_origin(moved, checkout)
                 require_unused_archive(main_checkout, archive_ref)
                 default, base = default_base(main_checkout)
-                if session == default or not is_ancestor(head, base, cwd=main_checkout):
+                if not base or session == default or not is_ancestor(head, base, cwd=main_checkout):
                     raise SessionError("session is no longer eligible for pruning")
                 git("update-ref", "--no-deref", archive_ref, head, "", cwd=main_checkout)
                 print(f"archived {archive_ref}")
@@ -768,24 +771,13 @@ def default_base(main_checkout):
     therefore reads as unlanded, which holds it back rather than removing it.
     """
     try:
-        branch = git("symbolic-ref", "refs/remotes/origin/HEAD", cwd=main_checkout)
+        branch = git("symbolic-ref", "--quiet", "refs/remotes/origin/HEAD", cwd=main_checkout)
+        if branch.startswith("refs/remotes/origin/"):
+            base = git("rev-parse", "--verify", "--quiet", branch + "^{commit}", cwd=main_checkout)
+            return branch.removeprefix("refs/remotes/origin/"), base
     except subprocess.CalledProcessError:
-        # A clone made without a remote HEAD, as the script's own fixtures are.
-        # One remote-tracking branch is unambiguous; several are not.
-        candidates = [
-            line for line in git(
-                "for-each-ref", "--format=%(refname)", "refs/remotes/origin",
-                cwd=main_checkout,
-            ).splitlines() if line and not line.endswith("/HEAD")
-        ]
-        if len(candidates) != 1:
-            raise SessionError(
-                "cannot tell which branch origin defaults to; run: git remote set-head origin --auto"
-            ) from None
-        branch = candidates[0]
-    if not branch.startswith("refs/remotes/origin/"):
-        raise SessionError("cannot identify origin's default branch")
-    return branch.removeprefix("refs/remotes/origin/"), git("rev-parse", branch, cwd=main_checkout)
+        pass
+    return None, None
 
 
 def require_session_origin(checkout, original):
@@ -795,6 +787,10 @@ def require_session_origin(checkout, original):
 
 
 def require_unused_archive(main_checkout, reference):
+    try:
+        git("check-ref-format", reference, cwd=main_checkout)
+    except subprocess.CalledProcessError as error:
+        raise SessionError("invalid archive reference") from error
     # for-each-ref omits symbolic references whose targets have disappeared.
     try:
         git("symbolic-ref", "--quiet", "--no-recurse", reference, cwd=main_checkout)
@@ -812,7 +808,7 @@ def inspect_session(main_checkout, checkout, default, base):
     common = git("rev-parse", "--path-format=absolute", "--git-common-dir", cwd=checkout)
     if Path(common) != main_checkout / ".git" or not (checkout / ".git").is_file():
         raise SessionError("not a linked checkout of this repository")
-    session, session_base = current_session(main_checkout, cwd=checkout, original=checkout)
+    session, session_base = current_session(main_checkout, cwd=checkout, original=checkout, pruning=True)
     require_session_origin(checkout, checkout)
     if session == default:
         raise SessionError("default branch")
@@ -821,6 +817,8 @@ def inspect_session(main_checkout, checkout, default, base):
     head = git("rev-parse", "HEAD", cwd=checkout)
     if head == session_base or not is_ancestor(session_base, head, cwd=main_checkout):
         raise SessionError("no commits built on the recorded session base")
+    if not base:
+        raise SessionError("cannot verify origin/HEAD, run git remote set-head origin --auto")
     if not is_ancestor(head, base, cwd=main_checkout):
         return {"state": "unlanded", "detail": "HEAD is not on the default branch"}
     reference = f"refs/archive/worktree/{checkout.name}"

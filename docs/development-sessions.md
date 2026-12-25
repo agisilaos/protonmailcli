@@ -172,7 +172,9 @@ state, its last commit date and why it is in that state:
 scripts/session list
 ```
 
-The survey works offline using the locally recorded default branch. A session
+The survey works offline using the locally recorded default branch. If
+`origin/HEAD` is missing, verify the remote and run
+`git remote set-head origin --auto` before pruning. A session
 can appear unlanded until you fetch again. Only a clean, landed session created
 by `scripts/session start` at its original path is eligible for pruning.
 The original path is recorded in Git’s per-worktree metadata. Older sessions
@@ -196,8 +198,8 @@ scripts/session prune
 Stop concurrent edits before running `scripts/session prune --apply`. It
 surveys again, so the preview does not reserve a fixed set of sessions.
 Like `end`, it moves each eligible checkout for a final inspection under the
-index lock. Unreadable inspection output or a default branch change that
-invalidates eligibility stops removal of that checkout. For eligible
+index lock. Inspection warnings, unreadable output or a default branch change that
+invalidates eligibility stop removal of that checkout. For eligible
 checkouts it creates an archive reference without overwriting an
 existing one, retains the files and unregisters only that checkout. Keep the
 printed archive paths for recovery.

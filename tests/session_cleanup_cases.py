@@ -4,6 +4,7 @@ class SessionCleanupCases:
     def mark_landed(self):
         head = self.change(self.worktree, "session-change")
         self.git(self.repo, "update-ref", "refs/remotes/origin/master", head)
+        self.git(self.repo, "symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/master")
         return head
 
     def test_prune_keeps_new_session_without_commits(self):
@@ -166,4 +167,31 @@ if sys.argv[2] == os.environ["SESSION_TEST_WORKTREE"] and sys.argv[-3:] == ["ls-
         self.assertIn("could not verify checkout", listing)
         self.assertIn("repo-another", listing)
         self.assertIn("Nothing to prune", self.session(self.repo, "prune", "--apply", **env))
+        self.assertTrue(self.worktree.is_dir())
+
+    def test_prune_does_not_infer_default_from_one_tracking_branch(self):
+        head = self.mark_landed()
+        self.git(self.repo, "symbolic-ref", "-d", "refs/remotes/origin/HEAD")
+        self.git(self.repo, "update-ref", "-d", "refs/remotes/origin/master")
+        self.git(self.repo, "update-ref", "refs/remotes/origin/topic", head)
+        self.assertIn("cannot verify origin/HEAD", self.session(self.repo, "prune", "--apply"))
+        self.assertTrue(self.worktree.is_dir())
+
+    def test_prune_keeps_checkout_when_status_warns(self):
+        self.mark_landed()
+        env = self.git_wrapper("""
+if "status" in sys.argv and "--porcelain" in sys.argv:
+    print("warning: could not open directory", file=sys.stderr)
+    sys.exit(0)
+""")
+        self.assertIn("Git reported a warning", self.session(self.repo, "prune", "--apply", **env))
+        self.assertTrue(self.worktree.is_dir())
+
+    def test_prune_protects_checkout_with_invalid_archive_name(self):
+        self.repo = self.repo.rename(self.root / "repo spaced")
+        self.session(self.repo, "start", "spaced")
+        self.worktree = self.root / "repo spaced-spaced"
+        self.mark_landed()
+        self.assertIn("invalid archive reference", self.session(self.repo, "list"))
+        self.assertIn("Nothing to prune", self.session(self.repo, "prune", "--apply"))
         self.assertTrue(self.worktree.is_dir())
