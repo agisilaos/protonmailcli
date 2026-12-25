@@ -11,7 +11,7 @@ import (
 
 // In canonical mode Ctrl-D can return zero bytes without a syscall error.
 // Read a complete line and treat that response as EOF, never as a retry.
-func readHiddenPassword(file *os.File) (password []byte, err error) {
+func (a App) readHiddenPassword(file *os.File) (password []byte, err error) {
 	fd := int(file.Fd())
 	prior, err := unix.IoctlGetTermios(fd, unix.TIOCGETA)
 	if err != nil {
@@ -36,7 +36,7 @@ func readHiddenPassword(file *os.File) (password []byte, err error) {
 			err = restore
 		}
 	}()
-	if _, err = fmt.Fprint(runtimeStderr, "Bridge password (hidden): "); err != nil {
+	if _, err = fmt.Fprint(a.Stderr, "Bridge password (hidden): "); err != nil {
 		return nil, err
 	}
 	// Poll so a signal can cancel the read even if the kernel restarts it.

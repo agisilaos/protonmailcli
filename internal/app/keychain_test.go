@@ -328,9 +328,8 @@ func TestLogoutEOFIsNotConfirmation(t *testing.T) {
 	cfg.Bridge.Username = "user@example.invalid"
 	cfg.AllowKeychainUI = true
 	for _, answer := range []string{"", "y"} {
-		restore := bindRuntimeIO(App{Stdin: strings.NewReader(answer), Stderr: &bytes.Buffer{}})
-		_, _, err := keychainAuth("logout", nil, globalOptions{}, cfg, &model.State{})
-		restore()
+		a := App{Stdin: strings.NewReader(answer), Stderr: &bytes.Buffer{}}
+		_, _, err := a.keychainAuth("logout", nil, globalOptions{}, cfg, &model.State{})
 		if ce, ok := err.(cliError); !ok || ce.exit != 7 || v.deletes != 0 {
 			t.Fatalf("EOF: %v", err)
 		}
@@ -375,9 +374,8 @@ func TestLogoutRechecksConfirmedEndpoint(t *testing.T) {
 		}
 	}}
 	var prompt bytes.Buffer
-	restore := bindRuntimeIO(App{Stdin: input, Stderr: &prompt})
-	defer restore()
-	_, _, err := keychainAuth("logout", nil, globalOptions{config: path}, cfg, &model.State{})
+	a := App{Stdin: input, Stderr: &prompt}
+	_, _, err := a.keychainAuth("logout", nil, globalOptions{config: path}, cfg, &model.State{})
 	if ce, ok := err.(cliError); !ok || ce.exit != 6 || v.deletes != 0 || !strings.Contains(prompt.String(), "IMAP 1143, SMTP 1025") {
 		t.Fatalf("err %v prompt %s", err, &prompt)
 	}
@@ -475,8 +473,8 @@ func TestUnsupportedKeychainLogin(t *testing.T) {
 	cfg.Bridge.Username = "user@example.invalid"
 	cfg.AllowKeychainUI = true
 	var diag bytes.Buffer
-	defer bindRuntimeIO(App{Stdin: strings.NewReader(""), Stderr: &diag})()
-	_, _, err := keychainAuth("login", nil, globalOptions{}, cfg, &model.State{})
+	a := App{Stdin: strings.NewReader(""), Stderr: &diag}
+	_, _, err := a.keychainAuth("login", nil, globalOptions{}, cfg, &model.State{})
 	if e, ok := err.(cliError); !ok || e.exit != 3 || e.msg != keychain.ErrUnavailable.Error() || diag.Len() != 0 {
 		t.Fatalf("%v %s", err, diag.String())
 	}
@@ -756,7 +754,7 @@ func TestFileAuthGuardedLogoutRejectsDifferentSession(t *testing.T) {
 	st.Bridge.ActiveUsername = "b"
 	st.Auth.Username = "a"
 	st.Auth.LoggedIn = true
-	_, changed, err := cmdAuth("logout", nil, globalOptions{expectAccount: "b"}, cfg, st)
+	_, changed, err := (App{}).cmdAuth("logout", nil, globalOptions{expectAccount: "b"}, cfg, st)
 	if e, ok := err.(cliError); !ok || e.exit != 2 || changed || !st.Auth.LoggedIn {
 		t.Fatal("wrong session logged out")
 	}

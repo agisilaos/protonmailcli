@@ -56,7 +56,7 @@ func (a App) cmdSetup(args []string, g globalOptions, cfgPath string) error {
 	if err != nil {
 		return err
 	}
-	if err := selectSetupStore(&cfg, cfgPath, opts, useInteractive); err != nil {
+	if err := a.selectSetupStore(&cfg, cfgPath, opts, useInteractive); err != nil {
 		return err
 	}
 	cfg.Bridge.Host = opts.host
@@ -159,7 +159,7 @@ func (a App) cmdSetup(args []string, g globalOptions, cfgPath string) error {
 	if !g.dryRun {
 		check := func() error { return original.check(cfgPath) }
 		if useKeychain {
-			if !useInteractive || !runtimeStdinIsTTY() {
+			if !useInteractive || !a.stdinIsTTY() {
 				return authUsage("use setup --interactive in a terminal to save a Bridge password")
 			}
 			// Match auth commands' lock order. Hold the selection through
@@ -204,7 +204,7 @@ func (a App) cmdSetup(args []string, g globalOptions, cfgPath string) error {
 			return err
 		}
 		if useKeychain {
-			if err := setupKeychain(cfg, check); err != nil {
+			if err := a.setupKeychain(cfg, check); err != nil {
 				return err
 			}
 			if err := check(); err != nil {

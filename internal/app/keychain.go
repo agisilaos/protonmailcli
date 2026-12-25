@@ -36,7 +36,7 @@ func credentialError(err error) error {
 }
 func authUsage(msg string) error { return cliError{exit: 2, code: "validation_error", msg: msg} }
 
-func selectSetupStore(cfg *config.Config, path string, opts *setupFlags, interactive bool) error {
+func (a App) selectSetupStore(cfg *config.Config, path string, opts *setupFlags, interactive bool) error {
 	choice := opts.credentialStore
 	if choice != "" && choice != "file" && choice != "keychain" {
 		return authUsage("--credential-store must be keychain or file")
@@ -54,7 +54,7 @@ func selectSetupStore(cfg *config.Config, path string, opts *setupFlags, interac
 		if prev.Bridge.CredentialStore == "keychain" && choice == "" {
 			choice = "keychain"
 		}
-	} else if choice == "" && opts.passwordFile == "" && !useLocalStateMode() && interactive && runtimeStdinIsTTY() && keychain.Supported {
+	} else if choice == "" && opts.passwordFile == "" && !useLocalStateMode() && interactive && a.stdinIsTTY() && keychain.Supported {
 		choice = "keychain"
 	}
 	if choice == "keychain" {
@@ -75,15 +75,15 @@ func selectSetupStore(cfg *config.Config, path string, opts *setupFlags, interac
 	return nil
 }
 
-func confirmCredential(prompt string, defaultYes bool) (bool, error) {
+func (a App) confirmCredential(prompt string, defaultYes bool) (bool, error) {
 	suffix := " [y/N] "
 	if defaultYes {
 		suffix = " [Y/n] "
 	}
-	if _, err := fmt.Fprint(runtimeStderr, prompt+suffix); err != nil {
+	if _, err := fmt.Fprint(a.Stderr, prompt+suffix); err != nil {
 		return false, err
 	}
-	line, err := bufio.NewReader(runtimeStdinReader).ReadString('\n')
+	line, err := bufio.NewReader(a.Stdin).ReadString('\n')
 	if errors.Is(err, io.EOF) && !defaultYes {
 		return false, nil
 	}
@@ -101,14 +101,14 @@ func confirmCredential(prompt string, defaultYes bool) (bool, error) {
 	return false, authUsage("answer yes or no")
 }
 
-func promptBridgePassword() (string, error) {
-	file, ok := runtimeStdinReader.(*os.File)
-	if !ok || !isTTY(file) {
+func (a App) promptBridgePassword() (string, error) {
+	file, ok := a.Stdin.(*os.File)
+	if !ok || !a.stdinIsTTY() {
 		return "", authUsage("enter the Bridge password in an interactive terminal")
 	}
-	raw, err := readHiddenPassword(file)
+	raw, err := a.readHiddenPassword(file)
 	defer clear(raw)
-	fmt.Fprintln(runtimeStderr)
+	fmt.Fprintln(a.Stderr)
 	if err != nil {
 		return "", fmt.Errorf("read Bridge password: %w", err)
 	}
@@ -172,7 +172,7 @@ func checkSetupAccount(writer *store.Writer, cfg config.Config) error {
 	return nil
 }
 
-func setupKeychain(cfg config.Config, check func() error) error {
+func (a App) setupKeychain(cfg config.Config, check func() error) error {
 	user := cfg.Bridge.Username
 	checks, _ := checkBridgePorts(cfg.Bridge)
 	for _, check := range checks {
@@ -180,21 +180,21 @@ func setupKeychain(cfg config.Config, check func() error) error {
 		if check.OK {
 			status = "reachable"
 		}
-		if _, err := fmt.Fprintf(runtimeStderr, "%s %q %s\n", strings.ToUpper(check.Name), check.Addr, status); err != nil {
+		if _, err := fmt.Fprintf(a.Stderr, "%s %q %s\n", strings.ToUpper(check.Name), check.Addr, status); err != nil {
 			return err
 		}
 		if check.Name == "imap" && !check.OK {
 			return cliError{exit: 4, code: "bridge_unreachable", msg: "Bridge IMAP port unreachable", hint: "Check Bridge and the IMAP port."}
 		}
 	}
-	if _, err := fmt.Fprintf(runtimeStderr, "Using macOS Keychain for %s.\n", credentialTarget(cfg, user)); err != nil {
+	if _, err := fmt.Fprintf(a.Stderr, "Using macOS Keychain for %s.\n", credentialTarget(cfg, user)); err != nil {
 		return err
 	}
 	item := credentialItem(cfg, user)
 	password, err := vault.Read(item, true)
 	existing := err == nil
 	if err == nil {
-		reuse, e := confirmCredential("Reuse the saved Bridge password?", true)
+		reuse, e := a.confirmCredential("Reuse the saved Bridge password?", true)
 		if e != nil {
 			return e
 		}
@@ -204,7 +204,7 @@ func setupKeychain(cfg config.Config, check func() error) error {
 	} else if !errors.Is(err, keychain.ErrMissing) {
 		return credentialError(err)
 	}
-	password, err = promptBridgePassword()
+	password, err = a.promptBridgePassword()
 	if err != nil {
 		return err
 	}
@@ -255,7 +255,7 @@ func (g globalOptions) checkAuthSelection(cfg config.Config, selected *model.Sta
 	return nil
 }
 
-func keychainAuth(action string, args []string, g globalOptions, cfg config.Config, st *model.State) (any, bool, error) {
+func (a App) keychainAuth(action string, args []string, g globalOptions, cfg config.Config, st *model.State) (any, bool, error) {
 	user := effectiveBridgeUsername(cfg, st)
 	if useLocalStateMode() {
 		return nil, false, authUsage("Keychain authentication requires Bridge mode")
@@ -315,14 +315,14 @@ func keychainAuth(action string, args []string, g globalOptions, cfg config.Conf
 			return nil, false, err
 		}
 		if *yes {
-			if _, err := fmt.Fprintf(runtimeStderr, "Removing the saved Keychain password for %s.\n", credentialTarget(cfg, user)); err != nil {
+			if _, err := fmt.Fprintf(a.Stderr, "Removing the saved Keychain password for %s.\n", credentialTarget(cfg, user)); err != nil {
 				return nil, false, err
 			}
 		} else {
 			confirmed := false
 			if cfg.AllowKeychainUI {
 				var err error
-				confirmed, err = confirmCredential(fmt.Sprintf("Remove the saved Keychain password for %s?", credentialTarget(cfg, user)), false)
+				confirmed, err = a.confirmCredential(fmt.Sprintf("Remove the saved Keychain password for %s?", credentialTarget(cfg, user)), false)
 				if err != nil {
 					return nil, false, err
 				}
@@ -351,10 +351,10 @@ func keychainAuth(action string, args []string, g globalOptions, cfg config.Conf
 	if !cfg.AllowKeychainUI {
 		return nil, false, authUsage("run auth login in an interactive terminal")
 	}
-	if _, err := fmt.Fprintf(runtimeStderr, "Update macOS Keychain for %s.\n", credentialTarget(cfg, user)); err != nil {
+	if _, err := fmt.Fprintf(a.Stderr, "Update macOS Keychain for %s.\n", credentialTarget(cfg, user)); err != nil {
 		return nil, false, err
 	}
-	pass, err := promptBridgePassword()
+	pass, err := a.promptBridgePassword()
 	if err != nil {
 		return nil, false, err
 	}

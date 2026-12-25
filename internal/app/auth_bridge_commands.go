@@ -15,7 +15,7 @@ func (a App) cmdAuth(action string, args []string, g globalOptions, cfg config.C
 		return migrateCredentials(args, g, cfg, st)
 	}
 	if cfg.Bridge.CredentialStore == "keychain" {
-		return keychainAuth(action, args, g, cfg, st)
+		return a.keychainAuth(action, args, g, cfg, st)
 	}
 	switch action {
 	case "status":
