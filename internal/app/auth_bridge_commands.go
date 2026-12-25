@@ -92,7 +92,11 @@ func cmdBridge(action string, args []string, cfg config.Config, st *model.State)
 		}
 		seen := map[string]struct{}{}
 		out := []bridgeAccountItem{}
-		for _, u := range []string{cfg.Bridge.Username, st.Auth.Username, st.Bridge.ActiveUsername} {
+		users := []string{cfg.Bridge.Username, st.Auth.Username, st.Bridge.ActiveUsername}
+		if cfg.Bridge.CredentialStore == "keychain" {
+			users = append(users, st.Bridge.KeychainUsernames...)
+		}
+		for _, u := range users {
 			u = strings.TrimSpace(u)
 			if u == "" {
 				continue

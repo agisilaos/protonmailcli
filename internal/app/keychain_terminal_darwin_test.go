@@ -70,6 +70,10 @@ func TestKeychainTerminal(t *testing.T) {
 				t.Fatal("rotation failed")
 			}
 		}
+		state, err := store.New(filepath.Join(dir, "state.json")).Load()
+		if err != nil || len(state.Bridge.KeychainUsernames) != 1 || state.Bridge.KeychainUsernames[0] != cfg.Bridge.Username {
+			t.Fatal("login history did not survive logout")
+		}
 		if len(v.items) != 0 || v.deletes != 1 || v.writes != 2 {
 			t.Fatal("unexpected credential changes")
 		}

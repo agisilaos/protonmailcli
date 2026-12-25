@@ -60,7 +60,8 @@ type IdempotencyRecord struct {
 }
 
 type BridgeState struct {
-	ActiveUsername string `json:"activeUsername,omitempty"`
+	KeychainUsernames []string `json:"keychainUsernames,omitempty"`
+	ActiveUsername    string   `json:"activeUsername,omitempty"`
 }
 
 type State struct {

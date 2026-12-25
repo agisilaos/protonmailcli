@@ -138,7 +138,7 @@ denied, retry interactively after unlocking Keychain or granting access.
 Status, doctor, non-terminal commands and `--no-input` never request Keychain UI.
 An unavailable Keychain cannot silently switch the account to a different source.
 
-Setup, login, logout and migration coordinate writes with a lock beside the
+Setup, login, logout and migration coordinate writes with a `.credentials.lock` file beside the
 configuration file, even with separate state paths. File login and logout can
 still save user state if the directory is read-only and no lock file exists.
 They recheck the configuration immediately before saving. Keychain setup also locks the account

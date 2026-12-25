@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"slices"
 	"strings"
 	"time"
 
@@ -332,9 +333,18 @@ func keychainAuth(action string, args []string, g globalOptions, cfg config.Conf
 	if err = persistCredential(cfg, user, pass, true, true, check); err != nil {
 		return nil, false, err
 	}
+	rememberKeychainUser(st, st.Auth.Username)
+	rememberKeychainUser(st, user)
 	st.Bridge.ActiveUsername = user
 	st.Auth = model.AuthState{LoggedIn: true, Username: user, LastLoginAt: &now}
 	return authLoginResponse{LoggedIn: true, Username: user}, true, nil
+}
+
+func rememberKeychainUser(st *model.State, user string) {
+	user = strings.TrimSpace(user)
+	if user != "" && !slices.Contains(st.Bridge.KeychainUsernames, user) {
+		st.Bridge.KeychainUsernames = append(st.Bridge.KeychainUsernames, user)
+	}
 }
 
 func migrateCredentials(args []string, g globalOptions, cfg config.Config, st *model.State) (any, bool, error) {
@@ -384,6 +394,7 @@ func migrateCredentials(args []string, g globalOptions, cfg config.Config, st *m
 	if err = config.EnableKeychain(g.config, cfg.Bridge); err != nil {
 		return nil, false, cliError{exit: 3, code: "config_error", msg: "Keychain item saved but configuration switch failed", hint: "Check file permissions and the configuration path before retrying migration."}
 	}
+	rememberKeychainUser(st, user)
 	now := time.Now().UTC()
 	st.Auth = model.AuthState{LoggedIn: true, Username: user, LastLoginAt: &now}
 	return result, true, nil

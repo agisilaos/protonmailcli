@@ -163,6 +163,9 @@ for account selection and password precedence.
 
 - no flags
 - lists known usernames and current active username
+- Keychain login and migration remember usernames in the selected state file.
+  Logout deletes the password and keeps the username in this list. Use
+  `auth status` to check availability for the selected account.
 
 ### `bridge account use`
 

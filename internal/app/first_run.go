@@ -102,11 +102,13 @@ func lockConfiguration(path string) (*store.Writer, error) {
 }
 
 func configurationWriter(path string, stateOnly bool) (*store.Writer, error) {
-	writer, err := store.New(config.Expand(path)).LockWriter()
+	// Coordinate by pathname without treating the TOML file as replaceable JSON state.
+	lockBase := config.Expand(path) + ".credentials"
+	writer, err := store.New(lockBase).LockWriter()
 	// File auth saves only user state. A read-only directory without a
 	// lock file cannot host a concurrent migration by this user.
 	if stateOnly && store.IsWritePermissionError(err) {
-		if _, statErr := os.Lstat(config.Expand(path) + ".lock"); os.IsNotExist(statErr) {
+		if _, statErr := os.Lstat(lockBase + ".lock"); os.IsNotExist(statErr) {
 			return nil, nil
 		}
 	}

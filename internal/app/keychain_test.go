@@ -502,3 +502,50 @@ func TestFileAuthReadOnlyConfigDirectory(t *testing.T) {
 		runAuthFixture(t, prefix, 0, "auth", action)
 	}
 }
+
+func TestKeychainAccountHistory(t *testing.T) {
+	cfg := config.Default()
+	cfg.Bridge.CredentialStore = "keychain"
+	cfg.Bridge.Username = "a"
+	st := model.State{}
+	for _, name := range []string{"a", "b", "b", "c"} {
+		rememberKeychainUser(&st, name)
+		st.Auth.Username = name
+		st.Bridge.ActiveUsername = name
+	}
+	result, _, err := cmdBridge("account", []string{"list"}, cfg, &st)
+	if err != nil {
+		t.Fatal(err)
+	}
+	list := result.(bridgeAccountListResponse)
+	if list.Count != 3 || list.Active != "c" || list.Accounts[2].Username != "b" || len(st.Bridge.KeychainUsernames) != 3 {
+		t.Fatalf("%+v", list)
+	}
+}
+
+func TestFileAuthHardLinkedConfig(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "config.toml")
+	cfg := config.Default()
+	cfg.Bridge.Username = "user@example.invalid"
+	cfg.Bridge.PasswordFile = filepath.Join(dir, "password")
+	if err := os.WriteFile(cfg.Bridge.PasswordFile, []byte("fixture"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := config.Save(path, cfg); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Link(path, path+".copy"); err != nil {
+		t.Skip(err)
+	}
+	prefix := []string{"--config", path, "--state", filepath.Join(dir, "state.json"), "--json"}
+	for _, action := range []string{"login", "logout"} {
+		runAuthFixture(t, prefix, 0, "auth", action)
+	}
+	lock, err := lockConfiguration(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer lock.Close()
+	runAuthFixture(t, prefix, 6, "auth", "logout")
+}
