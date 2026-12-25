@@ -91,6 +91,20 @@ this prompt:
    path before Git updated its registration, use `git worktree repair <path>`
    from the primary checkout.
 
+## Maintaining the session helper
+
+[The entry point](../scripts/session) parses commands, handles signals and
+serializes landing and cleanup. Keep its sibling modules together when
+copying the helper into a disposable repository.
+
+| Workflow | Modules |
+| --- | --- |
+| Git environment, branch resolution and remote configuration | [Git](../scripts/session_git.py) and [transport](../scripts/session_transport.py) |
+| Session creation, inspection and index locks | [Checkout](../scripts/session_checkout.py) |
+| Candidate installation, review, release checks and publication | [Rebase](../scripts/session_rebase.py), [landing](../scripts/session_landing.py) and [push](../scripts/session_push.py) |
+| Offline inventory and pruning | [Cleanup](../scripts/session_cleanup.py) |
+| Closing a session and restoring interrupted moves | [Archive](../scripts/session_archive.py), shared by `end` and `prune` |
+
 ## Partial checkout recovery
 
 If `start` prints a checkout path and base after setup stops, fix the

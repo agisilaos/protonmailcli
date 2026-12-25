@@ -36,7 +36,10 @@ assert sys.argv[sys.argv.index("--sandbox") + 1] == "read-only"
 assert "--no-ext-diff --no-textconv" in sys.argv[-1]
 assert Path.cwd() != Path(os.environ["SESSION_TEST_WORKTREE"])
 assert not subprocess.check_output(["git", "remote"])
-assert Path("scripts/session_transport.py").stat().st_mode & 0o777 == 0o644
+for name in ("archive", "checkout", "cleanup", "git", "landing", "push", "rebase", "transport"):
+    module = Path("scripts") / f"session_{name}.py"
+    assert module.stat().st_mode & 0o777 == 0o644
+subprocess.run(["scripts/session", "--help"], check=True, stdout=subprocess.DEVNULL)
 assert Path("scripts/release-check.sh").stat().st_mode & 0o777 == 0o755
 if os.environ.get("SESSION_TEST_EXPECT_CONDITIONAL_HOOK"):
     events = subprocess.run(
@@ -142,7 +145,8 @@ class SessionTests(SessionCleanupCases, SessionEndCases, SessionPushCases, Sessi
         scripts = self.repo / "scripts"
         scripts.mkdir()
         shutil.copy2(ROOT / "scripts/session", scripts / "session")
-        shutil.copy2(ROOT / "scripts/session_transport.py", scripts / "session_transport.py")
+        for module in (ROOT / "scripts").glob("session_*.py"):
+            shutil.copy2(module, scripts / module.name)
         gate = scripts / "release-check.sh"
         gate.write_text(RELEASE_CHECK)
         gate.chmod(0o755)
