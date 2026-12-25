@@ -12,6 +12,7 @@ import tempfile
 import unittest
 
 sys.dont_write_bytecode = True
+from session_cleanup_cases import SessionCleanupCases
 from session_end_cases import SessionEndCases
 from session_push_cases import SessionPushCases
 from session_rebase_cases import SessionRebaseCases
@@ -106,7 +107,7 @@ sys.exit(int(os.environ.get("SESSION_TEST_GATE_EXIT", "0")))
 
 
 # Keep the original SessionTests.test_* selectors for focused runs.
-class SessionTests(SessionEndCases, SessionPushCases, SessionRebaseCases, unittest.TestCase):
+class SessionTests(SessionCleanupCases, SessionEndCases, SessionPushCases, SessionRebaseCases, unittest.TestCase):
     def setUp(self):
         temporary = tempfile.TemporaryDirectory(prefix="proton-session-test-")
         self.addCleanup(temporary.cleanup)

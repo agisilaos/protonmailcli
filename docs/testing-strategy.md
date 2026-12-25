@@ -66,7 +66,8 @@ checks that overlapping commands keep their own recipients, certificate
 policies and destination UIDs.
 
 The [session test runner](../tests/session-script-test.py) sets up the local
-repositories for the [end](../tests/session_end_cases.py),
+repositories for the [list and prune](../tests/session_cleanup_cases.py),
+[end](../tests/session_end_cases.py),
 [rebase](../tests/session_rebase_cases.py) and [push](../tests/session_push_cases.py)
 cases. Run an individual case by its original name.
 

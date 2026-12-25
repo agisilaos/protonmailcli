@@ -1,0 +1,125 @@
+class SessionCleanupCases:
+    archive_ref = "refs/archive/worktree/repo-mailbox-preview"
+
+    def mark_landed(self):
+        head = self.change(self.worktree, "session-change")
+        self.git(self.repo, "update-ref", "refs/remotes/origin/master", head)
+        return head
+
+    def test_prune_keeps_new_session_without_commits(self):
+        self.assertIn("no commits built", self.session(self.repo, "prune", "--apply"))
+        self.assertTrue(self.worktree.is_dir())
+
+    def test_list_and_prune_preview_then_archive_only_a_landed_session(self):
+        head = self.mark_landed()
+        listing = self.session(self.repo, "list")
+        self.assertIn(f"{self.worktree}  {head[:9]}  landed", listing)
+        self.assertIn("would   " + str(self.worktree), self.session(self.repo, "prune"))
+        self.assertTrue(self.worktree.is_dir())
+        self.assertEqual(self.git(self.repo, "for-each-ref", "refs/archive"), "")
+        self.session(self.repo, "prune", "--apply")
+        self.assertFalse(self.worktree.exists())
+        saved = list(self.root.glob(".repo-mailbox-preview-end-*/files/session-change"))
+        self.assertEqual([path.read_text() for path in saved], ["session-change"])
+        self.assertEqual(self.git(self.repo, "rev-parse", self.archive_ref), head)
+        self.assertEqual(self.git(self.repo, "rev-parse", "fix/mailbox-preview"), head)
+        self.assertIn("No session worktrees", self.session(self.repo, "list"))
+        self.assertIn("Nothing to prune", self.session(self.repo, "prune", "--apply"))
+
+    def test_prune_keeps_unrelated_matching_locked_and_missing_worktrees(self):
+        self.mark_landed()
+        manual = self.root / "repo-manual"
+        other = self.root / "other"
+        missing = self.root / "offline"
+        self.git(self.repo, "worktree", "add", "-b", "fix/manual", manual, self.base)
+        self.git(self.repo, "worktree", "add", "--detach", other, self.base)
+        self.git(self.repo, "worktree", "add", "--detach", missing, self.base)
+        missing.rename(self.root / "away")
+        self.git(self.repo, "worktree", "lock", self.worktree)
+        listing = self.session(self.repo, "list")
+        for reason in ("no session record", "not a session branch", "missing", "locked worktree"):
+            self.assertIn(reason, listing)
+        self.git(self.repo, "worktree", "unlock", self.worktree)
+        self.session(self.repo, "prune", "--apply")
+        self.assertFalse(self.worktree.exists())
+        registered = self.git(self.repo, "worktree", "list", "--porcelain")
+        for path in (manual, other, missing):
+            self.assertIn(f"worktree {path}\n", registered)
+        self.assertTrue(manual.is_dir())
+        self.assertTrue(other.is_dir())
+
+    def test_prune_keeps_dirty_ignored_and_unlanded_sessions(self):
+        self.mark_landed()
+        self.git(self.repo, "config", "status.showUntrackedFiles", "no")
+        for name in ("local.pass", "scratch", ".gitignore"):
+            path = self.worktree / name
+            path.write_text("fixture")
+            self.assertIn("dirty", self.session(self.repo, "list"))
+            self.assertIn("Nothing to prune", self.session(self.repo, "prune", "--apply"))
+            self.assertEqual(path.read_text(), "fixture")
+            path.unlink()
+        self.git(self.worktree, "restore", ".gitignore")
+        self.change(self.worktree, "ahead")
+        self.assertIn("unlanded", self.session(self.repo, "list"))
+        self.assertIn("Nothing to prune", self.session(self.repo, "prune", "--apply"))
+        self.assertTrue((self.worktree / "ahead").exists())
+
+    def test_prune_keeps_current_checkout_and_hidden_index_changes(self):
+        self.mark_landed()
+        self.assertIn("current checkout", self.session(self.worktree, "prune", "--apply"))
+        self.git(self.worktree, "update-index", "--skip-worktree", ".gitignore")
+        path = self.worktree / ".gitignore"
+        path.write_text("private")
+        self.assertIn("restore normal index tracking", self.session(self.repo, "prune", "--apply"))
+        self.assertEqual(path.read_text(), "private")
+
+    def test_prune_preserves_existing_archive(self):
+        self.mark_landed()
+        tip = self.change(self.repo, "other")
+        self.git(self.repo, "update-ref", self.archive_ref, tip)
+        self.assertIn("archive already exists", self.session(self.repo, "prune", "--apply"))
+        self.assertEqual(self.git(self.repo, "rev-parse", self.archive_ref), tip)
+        self.assertTrue(self.worktree.exists())
+
+    def test_prune_restores_ignored_file_added_during_move(self):
+        self.mark_landed()
+        env = self.git_wrapper("""
+worktree = Path(os.environ["SESSION_TEST_WORKTREE"])
+if sys.argv[3:6] == ["worktree", "move", str(worktree)]:
+    (worktree / "late.pass").write_text("private")
+""")
+        self.assertIn("restored", self.session(self.repo, "prune", "--apply", status=1, **env))
+        self.assertEqual((self.worktree / "late.pass").read_text(), "private")
+        self.assertEqual(self.git(self.repo, "for-each-ref", "refs/archive"), "")
+        (self.worktree / "late.pass").unlink()
+        self.session(self.repo, "prune", "--apply")
+        self.assertFalse(self.worktree.exists())
+
+    def test_prune_keeps_locked_in_progress_and_default_branch_sessions(self):
+        self.mark_landed()
+        self.git(self.repo, "worktree", "lock", self.worktree)
+        self.assertIn("locked worktree", self.session(self.repo, "prune", "--apply"))
+        self.git(self.repo, "worktree", "unlock", self.worktree)
+        other = self.change(self.repo, "parallel-change")
+        self.git(self.worktree, "merge", "--no-commit", other)
+        self.assertIn("finish the Git operation", self.session(self.repo, "prune", "--apply"))
+        self.git(self.worktree, "merge", "--abort")
+        default = "refs/remotes/origin/fix/mailbox-preview"
+        self.git(self.repo, "update-ref", default, self.base)
+        self.git(self.repo, "symbolic-ref", "refs/remotes/origin/HEAD", default)
+        self.assertIn(": default branch", self.session(self.repo, "prune", "--apply"))
+        self.assertTrue(self.worktree.is_dir())
+        self.assertEqual(self.git(self.repo, "for-each-ref", "refs/archive"), "")
+
+    def test_prune_preserves_archive_and_checkout_when_unregister_fails(self):
+        head = self.mark_landed()
+        env = self.git_wrapper("""
+if sys.argv[3:5] == ["worktree", "remove"]:
+    sys.exit(1)
+""")
+        result = self.session(self.repo, "prune", "--apply", status=1, **env)
+        self.assertIn(f"restored {self.worktree}", result)
+        self.assertEqual(self.git(self.worktree, "rev-parse", "HEAD"), head)
+        self.assertEqual(self.git(self.repo, "rev-parse", self.archive_ref), head)
+        self.assertIn("archive already exists", self.session(self.repo, "prune", "--apply"))
+        self.assertTrue((self.worktree / "session-change").is_file())

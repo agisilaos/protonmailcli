@@ -121,8 +121,8 @@ The session commands preserve different forms of recovery data.
 - `scripts/session end` retains the local branch and prints the path to the
   archived checkout files.
 - `scripts/session prune --apply` records each clean landed checkout’s HEAD
-  under `refs/archive/worktree/<checkout-name>` before removal. A missing
-  checkout has no working directory to archive.
+  under `refs/archive/worktree/<checkout-name>` before removal. It also retains
+  the checkout files in the same way as `end`.
 - Older archives may include `refs/archive/branch/<branch-name>` or explicit
   commits capturing abandoned work. Pruning never commits dirty files.
 
@@ -172,36 +172,32 @@ state, its last commit date and why it is in that state:
 scripts/session list
 ```
 
-The survey uses the locally recorded default branch from the last fetch.
-A session can appear unlanded until you fetch again. A missing directory
-appears as `missing`. For existing checkouts, changes visible in
-`git status --porcelain` take precedence over the commit status.
+The survey works offline using the locally recorded default branch. A session
+can appear unlanded until you fetch again. Only a clean, landed session created
+by `scripts/session start` at its original path is eligible for pruning.
 
-Preview the proposed removals from the main checkout.
+- `dirty` includes tracked changes, untracked files and ignored files, even
+  when Git normally hides untracked files.
+- `unlanded` means the default branch does not contain the session HEAD.
+- `missing` registrations stay intact, including worktrees on offline volumes.
+- `protected` includes unrelated, current and locked checkouts, sessions without
+  commits beyond their recorded base, operations in progress, hidden index
+  entries and existing archive references.
+
+Preview from the main checkout and review every proposed removal.
 
 ```bash
 scripts/session prune
 ```
 
-**Pruning uses forced removal.** The preview does not reserve the candidate
-list. Stop concurrent changes and check all worktrees before applying.
+Stop concurrent edits before running `scripts/session prune --apply`. It
+surveys again, so the preview does not reserve a fixed set of sessions.
+Like `end`, it moves each eligible checkout for a final inspection under the
+index lock. It then creates an archive reference without overwriting an
+existing one, retains the files and unregisters only that checkout. Keep the
+printed archive paths for recovery.
 
-1. Inspect `git worktree list --porcelain` and `git for-each-ref refs/archive`.
-   Save any needed HEADs and existing archive tips under unique refs and verify
-   them. Missing entries skip both the landing and archive checks. Their HEAD
-   may be the only reference to unlanded work. If a directory may be offline
-   or a registration is unclear, stop.
-2. Check for duplicate checkout basenames. Each existing removal overwrites
-   `refs/archive/worktree/<checkout-name>`, even if the old ref came from a
-   different directory. For example, `git branch recovery/example <commit>`
-   can retain an old tip. Use a fresh branch name for each commit.
-3. In every existing candidate run
-   `git status --short --ignored --untracked-files=all`. Back up all needed
-   work outside the checkout, including untracked files, ignored credentials
-   and local settings. Git configuration can hide untracked files from the
-   survey. An archived commit cannot restore unsaved files.
-
-Review the proposal again. Defer pruning if any candidate is unsafe.
-`scripts/session prune --apply` surveys again and acts on all entries it
-classifies as landed or missing. See [Archived sessions](#archived-sessions)
-for commit recovery.
+If cleanup stops, earlier removals and archive references can remain. Check
+`scripts/session list` and [Archived sessions](#archived-sessions) before
+retrying. If a reference already exists, use `scripts/session end` from the
+verified session checkout to close it individually.

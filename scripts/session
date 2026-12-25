@@ -35,6 +35,10 @@ class SessionError(Exception):
     pass
 
 
+class DirtyCheckout(SessionError):
+    pass
+
+
 class RetainedCandidate(SessionError):
     pass
 
@@ -191,10 +195,10 @@ def start(main_checkout, name):
     print(f"Session checkout: {path} (origin/{branch} at {base})")
 
 
-def current_session(main_checkout, cwd=ROOT):
+def current_session(main_checkout, cwd=ROOT, original=ROOT):
     branch = git("branch", "--show-current", cwd=cwd)
     name = branch.removeprefix("fix/")
-    if name == branch or not SESSION_NAME.fullmatch(name) or ROOT != worktree_path(main_checkout, name):
+    if name == branch or not SESSION_NAME.fullmatch(name) or original != worktree_path(main_checkout, name):
         raise SessionError("run from the checkout made by scripts/session start")
     try:
         base = git("rev-parse", "--verify", "--quiet", SESSION_BASE, cwd=cwd)
@@ -209,9 +213,9 @@ def current_session(main_checkout, cwd=ROOT):
             raise SessionError("finish the Git operation in this checkout first")
     inspection = checkout_inspection(cwd)
     if git(*inspection, "status", "--porcelain", "--untracked-files=all", cwd=cwd):
-        raise SessionError("commit the session's changes or set them aside before continuing")
+        raise DirtyCheckout("commit the session's changes or set them aside before continuing")
     if git(*inspection, "ls-files", "--others", "--ignored", "--exclude-standard", cwd=cwd):
-        raise SessionError("move ignored files out of the session checkout before continuing")
+        raise DirtyCheckout("move ignored files out of the session checkout before continuing")
     tracked = git(*inspection, "ls-files", "-v", "-z", cwd=cwd).split("\0")
     if any(entry.startswith("S ") or entry[:1].islower() for entry in tracked):
         raise SessionError("restore normal index tracking before continuing")
@@ -659,22 +663,30 @@ def end(main_checkout):
         raise SessionError("the session changed during cleanup; run end again")
     if default_tip(remote, config) != (branch, base):
         raise SessionError("origin's default branch changed during cleanup; run end again")
+    archive_checkout(main_checkout, ROOT, session, session_base, head)
+    print(f"Ended {session}; the local branch is retained")
+
+
+def archive_checkout(main_checkout, checkout, session, session_base, head, archive_ref=None):
     # Move the checkout away from its working path before the last inspection.
     # A refused cleanup restores the original path or leaves the files at the
     # holding path if something else has occupied the original one.
-    original_gitfile = (ROOT / ".git").read_bytes()
+    original_gitfile = (checkout / ".git").read_bytes()
     known_gitfiles = {original_gitfile}
-    holding = Path(tempfile.mkdtemp(prefix=f".{ROOT.name}-end-", dir=ROOT.parent))
+    holding = Path(tempfile.mkdtemp(prefix=f".{checkout.name}-end-", dir=checkout.parent))
     moved = holding / "checkout"
     archive = holding / "files"
     gitfile = holding / "worktree-gitfile"
     try:
-        git("worktree", "move", ROOT, moved, cwd=main_checkout)
+        git("worktree", "move", checkout, moved, cwd=main_checkout)
         index = Path(git("rev-parse", "--path-format=absolute", "--git-path", "index", cwd=moved))
         with locked_index(index.with_name("index.lock")):
-            if (current_session(main_checkout, cwd=moved) != (session, session_base)
+            if (current_session(main_checkout, cwd=moved, original=checkout) != (session, session_base)
                     or git("rev-parse", "HEAD", cwd=moved) != head):
                 raise SessionError("the session changed before removal")
+            if archive_ref:
+                git("update-ref", "--no-deref", archive_ref, head, "", cwd=main_checkout)
+                print(f"archived {archive_ref}")
             (moved / ".git").rename(gitfile)
             moved.rename(archive)
             # Git only removes the registration of the now-missing worktree.
@@ -686,7 +698,7 @@ def end(main_checkout):
     except (SessionError, OSError, subprocess.CalledProcessError, KeyboardInterrupt) as error:
         if archive.exists() or moved.exists():
             try:
-                if ROOT.exists() or ROOT.is_symlink():
+                if checkout.exists() or checkout.is_symlink():
                     raise SessionError("the original path or worktree registration is unavailable")
                 if registered_worktree(moved, main_checkout):
                     if archive.exists():
@@ -694,25 +706,25 @@ def end(main_checkout):
                     if gitfile.exists():
                         gitfile.rename(moved / ".git")
                     known_gitfiles.add((moved / ".git").read_bytes())
-                    git("worktree", "move", moved, ROOT, cwd=main_checkout)
-                elif (registered_worktree(ROOT, main_checkout) and moved.is_dir()
+                    git("worktree", "move", moved, checkout, cwd=main_checkout)
+                elif (registered_worktree(checkout, main_checkout) and moved.is_dir()
                       and (moved / ".git").read_bytes() == original_gitfile):
-                    moved.rename(ROOT)
+                    moved.rename(checkout)
                 else:
                     raise SessionError("the original worktree registration is unavailable")
-                if not registered_worktree(ROOT, main_checkout):
-                    nested = ROOT / moved.name
+                if not registered_worktree(checkout, main_checkout):
+                    nested = checkout / moved.name
                     if registered_worktree(nested, main_checkout):
                         git("worktree", "move", nested, moved, cwd=main_checkout)
                     raise SessionError("Git did not restore the worktree at its original path")
             except (SessionError, OSError, subprocess.CalledProcessError, KeyboardInterrupt) as restore_error:
                 location = archive if archive.exists() else moved
-                if not location.exists() and (ROOT / moved.name).exists():
-                    location = ROOT / moved.name
+                if not location.exists() and (checkout / moved.name).exists():
+                    location = checkout / moved.name
                 if not location.exists():
                     try:
-                        if (ROOT / ".git").read_bytes() in known_gitfiles:
-                            location = ROOT
+                        if (checkout / ".git").read_bytes() in known_gitfiles:
+                            location = checkout
                     except OSError:
                         pass
                 pointer = gitfile if gitfile.exists() else location / ".git"
@@ -720,13 +732,12 @@ def end(main_checkout):
                     f"could not restore the checkout; files at {location}, Git pointer at {pointer}"
                 ) from restore_error
             if isinstance(error, SessionError):
-                raise SessionError(f"{error}; restored {ROOT}") from error
+                raise SessionError(f"{error}; restored {checkout}") from error
         raise
     finally:
         if not moved.exists() and not archive.exists():
             holding.rmdir()
     print(f"Checkout archive retained at {holding}", flush=True)
-    print(f"Ended {session}; the local branch is retained")
 
 
 def is_ancestor(ancestor, descendant, cwd=ROOT):
@@ -745,13 +756,13 @@ def default_base(main_checkout):
     therefore reads as unlanded, which holds it back rather than removing it.
     """
     try:
-        branch = git("symbolic-ref", "--short", "refs/remotes/origin/HEAD", cwd=main_checkout)
+        branch = git("symbolic-ref", "refs/remotes/origin/HEAD", cwd=main_checkout)
     except subprocess.CalledProcessError:
         # A clone made without a remote HEAD, as the script's own fixtures are.
         # One remote-tracking branch is unambiguous; several are not.
         candidates = [
             line for line in git(
-                "for-each-ref", "--format=%(refname:short)", "refs/remotes/origin",
+                "for-each-ref", "--format=%(refname)", "refs/remotes/origin",
                 cwd=main_checkout,
             ).splitlines() if line and not line.endswith("/HEAD")
         ]
@@ -760,37 +771,65 @@ def default_base(main_checkout):
                 "cannot tell which branch origin defaults to; run: git remote set-head origin --auto"
             ) from None
         branch = candidates[0]
-    return branch, git("rev-parse", branch, cwd=main_checkout)
+    if not branch.startswith("refs/remotes/origin/"):
+        raise SessionError("cannot identify origin's default branch")
+    return branch.removeprefix("refs/remotes/origin/"), git("rev-parse", branch, cwd=main_checkout)
+
+
+def inspect_session(main_checkout, checkout, default, base):
+    if checkout.is_symlink() or (checkout / ".git").is_symlink() or not checkout.is_dir():
+        raise SessionError("missing or redirected checkout")
+    common = git("rev-parse", "--path-format=absolute", "--git-common-dir", cwd=checkout)
+    if Path(common) != main_checkout / ".git" or not (checkout / ".git").is_file():
+        raise SessionError("not a linked checkout of this repository")
+    session, session_base = current_session(main_checkout, cwd=checkout, original=checkout)
+    if session == default:
+        raise SessionError("default branch")
+    if ROOT == checkout or Path.cwd().is_relative_to(checkout):
+        raise SessionError("current checkout")
+    head = git("rev-parse", "HEAD", cwd=checkout)
+    if head == session_base or not is_ancestor(session_base, head, cwd=main_checkout):
+        raise SessionError("no commits built on the recorded session base")
+    if not is_ancestor(head, base, cwd=main_checkout):
+        return {"state": "unlanded", "detail": "HEAD is not on the default branch"}
+    reference = f"refs/archive/worktree/{checkout.name}"
+    if git("for-each-ref", "--format=%(refname)", reference, cwd=main_checkout):
+        raise SessionError(f"archive already exists at {reference}")
+    return {"state": "landed", "detail": "reached the default branch",
+            "session": session, "session_base": session_base, "head": head, "ref": reference}
 
 
 def survey(main_checkout):
-    """One record per session worktree: where it is and whether its work is safe to drop."""
-    records = git("worktree", "list", "--porcelain", "-z", cwd=main_checkout).split("\0")
-    paths = [line[len("worktree "):] for line in records if line.startswith("worktree ")]
-    _, base = default_base(main_checkout)
+    records = git("worktree", "list", "--porcelain", "-z", cwd=main_checkout)
+    default, base = default_base(main_checkout)
     rows = []
-    for path in paths:
-        checkout = Path(path)
+    for record in records.rstrip("\0").split("\0\0"):
+        fields = dict(field.partition(" ")[::2] for field in record.split("\0"))
+        checkout = Path(fields["worktree"])
         if checkout == main_checkout:
             continue
-        if not checkout.is_dir():
-            rows.append({"path": checkout, "state": "missing", "detail": "directory is gone"})
-            continue
-        head = git("rev-parse", "HEAD", cwd=checkout)
-        dirty = len([line for line in git("status", "--porcelain", cwd=checkout).splitlines() if line])
-        activity = git("log", "-1", "--format=%cr", cwd=checkout)
-        landed = is_ancestor(head, base, cwd=checkout)
-        ahead = 0 if landed else len(git("rev-list", f"{base}..HEAD", cwd=checkout).splitlines())
-        if dirty:
-            state, detail = "dirty", f"{dirty} uncommitted path(s)"
-        elif not landed:
-            state, detail = "unlanded", f"{ahead} commit(s) not on the default branch"
+        row = {"path": checkout, "head": fields.get("HEAD", "-"), "state": "protected"}
+        if not checkout.exists():
+            row.update(state="missing", detail="checkout unavailable")
+        elif "locked" in fields:
+            row.update(detail="locked worktree")
+        elif not fields.get("branch", "").startswith("refs/heads/fix/"):
+            row.update(detail="not a session branch")
         else:
-            state, detail = "landed", "reached the default branch"
-        rows.append({
-            "path": checkout, "head": head[:9], "state": state,
-            "detail": detail, "activity": activity,
-        })
+            try:
+                row.update(inspect_session(main_checkout, checkout, default, base))
+            except DirtyCheckout as error:
+                row.update(state="dirty", detail=str(error))
+            except SessionError as error:
+                row.update(detail=str(error))
+            except (OSError, subprocess.CalledProcessError):
+                row.update(detail="could not verify checkout")
+        if "HEAD" in fields and fields["HEAD"].strip("0"):
+            try:
+                row["activity"] = git("log", "-1", "--format=%cr", fields["HEAD"], cwd=main_checkout)
+            except subprocess.CalledProcessError:
+                row.update(state="protected", detail="could not read recorded HEAD")
+        rows.append(row)
     return rows
 
 
@@ -801,33 +840,18 @@ def list_sessions(main_checkout):
         print("No session worktrees.")
         return
     for row in sorted(rows, key=lambda row: row["path"].name):
-        head = row.get("head", "-")
+        head = row["head"][:9]
         activity = row.get("activity", "unknown")
         print(f"{row['path']}  {head}  {row['state']:<8}  "
               f"last commit {activity}  ({row['detail']})")
-    held = [row for row in rows if row["state"] in ("dirty", "unlanded")]
-    if held:
-        print(f"\n{len(held)} worktree(s) hold work that is not on the default branch.")
-        print("Review them before removing: session prune explains what it would and would not take.")
 
 
 def prune(main_checkout, apply_changes):
-    """Remove landed session worktrees, archiving every HEAD it touches first.
-
-    Only a clean worktree whose HEAD reached the default branch is removed. A
-    dirty or unlanded one is reported and kept, because removing it drops the
-    only ref holding its commits. Every removal's HEAD is first recorded under
-    refs/archive/worktree/<name>, so the commits survive garbage collection and
-    `git worktree add` can bring one back.
-    """
     rows = survey(main_checkout)
-    removable = [row for row in rows if row["state"] in ("landed", "missing")]
-    held = [row for row in rows if row["state"] in ("dirty", "unlanded")]
-
-    for row in held:
-        print(f"keep    {row['path'].name}: {row['detail']}")
-    for row in removable:
-        print(f"{'remove ' if apply_changes else 'would  '} {row['path'].name}: {row['detail']}")
+    removable = [row for row in rows if row["state"] == "landed"]
+    for row in rows:
+        action = ("remove" if apply_changes else "would") if row["state"] == "landed" else "keep"
+        print(f"{action:<7} {row['path']}: {row['detail']}")
 
     if not removable:
         print("\nNothing to prune.")
@@ -837,15 +861,19 @@ def prune(main_checkout, apply_changes):
         return
 
     for row in removable:
-        if row["state"] != "missing":
-            reference = f"refs/archive/worktree/{row['path'].name}"
-            git("update-ref", reference, git("rev-parse", "HEAD", cwd=row["path"]),
-                cwd=main_checkout)
-            print(f"archived {reference}")
-        git("worktree", "remove", "--force", row["path"], cwd=main_checkout)
-    git("worktree", "prune", cwd=main_checkout)
+        checkout = row["path"]
+        try:
+            current = inspect_session(main_checkout, checkout, *default_base(main_checkout))
+            if current["state"] != "landed" or any(
+                current[key] != row[key] for key in ("session", "session_base", "head")
+            ):
+                raise SessionError("checkout changed during cleanup")
+            archive_checkout(main_checkout, checkout, row["session"], row["session_base"],
+                             row["head"], archive_ref=row["ref"])
+        except (SessionError, OSError, subprocess.CalledProcessError) as error:
+            raise SessionError(f"prune stopped at {checkout}: {error}") from error
     print(f"\nRemoved {len(removable)} worktree(s). "
-          f"{len(held)} kept. Archived refs: git for-each-ref refs/archive")
+          f"{len(rows) - len(removable)} kept. Archived refs: git for-each-ref refs/archive")
 
 
 def main():
