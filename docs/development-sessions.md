@@ -183,27 +183,25 @@ Preview the proposed removals from the main checkout.
 scripts/session prune
 ```
 
-**Ignored files can be deleted even in a clean checkout.** The survey skips
-ignored files and removal uses `git worktree remove --force`. The archive
-preserves the commit only. It cannot recover ignored credentials, local
-settings or other uncommitted files.
+**Pruning uses forced removal.** The preview does not reserve the candidate
+list. Stop concurrent changes and check all worktrees before applying.
 
-**Check missing registrations too.** Run `git worktree list --porcelain`
-from the main checkout and inspect the HEAD of every missing entry. Pruning
-skips both the landing check and the archive step for missing directories.
-Removing a registration can discard the only reference to unlanded commits,
-especially for a detached checkout. Before pruning, save each needed HEAD
-under a separate ref, for example with `git branch recovery/example <commit>`
-using a new branch name and the exact recorded commit. Verify the branch tip.
-If a directory may be temporarily offline or a HEAD is unclear, defer pruning.
+1. Inspect `git worktree list --porcelain` and `git for-each-ref refs/archive`.
+   Save any needed HEADs and existing archive tips under unique refs and verify
+   them. Missing entries skip both the landing and archive checks. Their HEAD
+   may be the only reference to unlanded work. If a directory may be offline
+   or a registration is unclear, stop.
+2. Check for duplicate checkout basenames. Each existing removal overwrites
+   `refs/archive/worktree/<checkout-name>`, even if the old ref came from a
+   different directory. For example, `git branch recovery/example <commit>`
+   can retain an old tip. Use a fresh branch name for each commit.
+3. In every existing candidate run
+   `git status --short --ignored --untracked-files=all`. Back up all needed
+   work outside the checkout, including untracked files, ignored credentials
+   and local settings. Git configuration can hide untracked files from the
+   survey. An archived commit cannot restore unsaved files.
 
-Before applying, stop processes writing to the candidate worktrees. In every
-existing candidate run `git status --short --ignored --untracked-files=all`.
-Move ignored files you need outside the worktrees, including credentials.
-Keep any checkout you are unsure about. The command applies to all eligible
-worktrees, so defer pruning if any candidate is unsafe.
-
-Review the proposal again. Only then run `scripts/session prune --apply`
-from the main checkout. It surveys the worktrees again, removes clean landed
-checkouts and clears missing registrations. It keeps dirty and unlanded
-checkouts. See [Archived sessions](#archived-sessions) for commit recovery.
+Review the proposal again. Defer pruning if any candidate is unsafe.
+`scripts/session prune --apply` surveys again and acts on all entries it
+classifies as landed or missing. See [Archived sessions](#archived-sessions)
+for commit recovery.

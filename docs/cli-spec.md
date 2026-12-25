@@ -334,7 +334,9 @@ Bridge `tag list` collects user keywords from INBOX. See
   For an uncertain send batch it identifies the processed rows, including
   confirmed draft IDs and the row whose delivery needs reconciliation.
 - `--json` emits one envelope for command results and command-specific help.
-  Top-level `--help` and `--version` print text even with `--json`.
+  Top-level `--help` and `--version` print text even with `--json`. Successful
+  `completion bash`, `completion zsh` and `completion fish` write the shell
+  script directly to stdout in every output mode.
 
 ### stderr
 
