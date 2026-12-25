@@ -119,7 +119,9 @@ against disposable local Git remotes.
 The session commands preserve different forms of recovery data.
 Before closing a worktree, give any detached commits you want to keep a
 permanent branch or tag. Neither command archives the worktree’s HEAD reflog.
-Bulk cleanup keeps worktrees with additional private Git references.
+Bulk cleanup keeps worktrees with additional private Git references, including
+custom root refs. Standard `FETCH_HEAD` and `COMMIT_EDITMSG` files do not
+block cleanup.
 It requires Git’s files backend to inspect dangling private references.
 Use individual `end` after inspecting sessions in reftable repositories.
 

@@ -796,6 +796,10 @@ def require_session_origin(checkout, original):
     storage = git("rev-parse", "--show-ref-format", cwd=checkout)
     if storage not in ("files", "--show-ref-format"):  # Older Git echoes unknown options.
         raise SessionError("cannot inspect private references in this Git storage format")
+    # Root refs such as SAVED_HEAD live beside HEAD, outside refs/.
+    for entry in record.parent.iterdir():
+        if entry.name.isupper() and entry.name not in {"HEAD", "FETCH_HEAD", "COMMIT_EDITMSG"}:
+            raise SessionError("checkout holds additional worktree references")
     pending = [record.parent / "refs"]
     while pending:
         directory = pending.pop()
