@@ -141,3 +141,29 @@ if sys.argv[3:5] == ["worktree", "remove"]:
         self.assertIn("Nothing to prune", self.session(self.repo, "prune", "--apply"))
         self.assertEqual(self.git(self.repo, "symbolic-ref", self.archive_ref), target)
         self.assertTrue(self.worktree.is_dir())
+
+    def test_prune_restores_checkout_if_default_rewinds_during_move(self):
+        head = self.mark_landed()
+        env = self.git_wrapper("""
+if sys.argv[3:6] == ["worktree", "move", os.environ["SESSION_TEST_WORKTREE"]]:
+    subprocess.run([real_git, "-C", sys.argv[2], "update-ref",
+                    "refs/remotes/origin/master", "HEAD"], check=True)
+""")
+        result = self.session(self.repo, "prune", "--apply", status=1, **env)
+        self.assertIn("no longer eligible", result)
+        self.assertEqual(self.git(self.worktree, "rev-parse", "HEAD"), head)
+        self.assertEqual(self.git(self.repo, "for-each-ref", "refs/archive"), "")
+
+    def test_prune_protects_checkout_with_undecodable_index_output(self):
+        self.mark_landed()
+        self.session(self.repo, "start", "another")
+        env = self.git_wrapper("""
+if sys.argv[2] == os.environ["SESSION_TEST_WORKTREE"] and sys.argv[-3:] == ["ls-files", "-v", "-z"]:
+    sys.stdout.buffer.write(b"H " + bytes([255, 0]))
+    sys.exit(0)
+""")
+        listing = self.session(self.repo, "list", **env)
+        self.assertIn("could not verify checkout", listing)
+        self.assertIn("repo-another", listing)
+        self.assertIn("Nothing to prune", self.session(self.repo, "prune", "--apply", **env))
+        self.assertTrue(self.worktree.is_dir())
