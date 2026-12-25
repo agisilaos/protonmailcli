@@ -129,6 +129,8 @@ The native Security framework adapter uses local generic password items in
 the default file-based keychain. The CLI namespace includes the exact username,
 host and both ports. Changing one requires a matching item or a new login.
 Profiles and different config paths with the same identity share an item.
+Setup and migration recheck the verified password before saving settings.
+Removing or rotating the shared item during verification stops publication.
 The CLI does not enumerate other applications' credentials. Only the store
 selection and account settings belong in config or state.
 

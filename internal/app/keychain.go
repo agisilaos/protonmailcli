@@ -172,7 +172,7 @@ func checkSetupAccount(writer *store.Writer, cfg config.Config) error {
 	return nil
 }
 
-func (a App) setupKeychain(cfg config.Config, check func() error) error {
+func (a App) setupKeychain(cfg config.Config, check func() error) (func() error, error) {
 	user := cfg.Bridge.Username
 	checks, _ := checkBridgePorts(cfg.Bridge)
 	for _, check := range checks {
@@ -181,34 +181,57 @@ func (a App) setupKeychain(cfg config.Config, check func() error) error {
 			status = "reachable"
 		}
 		if _, err := fmt.Fprintf(a.Stderr, "%s %q %s\n", strings.ToUpper(check.Name), check.Addr, status); err != nil {
-			return err
+			return nil, err
 		}
 		if check.Name == "imap" && !check.OK {
-			return cliError{exit: 4, code: "bridge_unreachable", msg: "Bridge IMAP port unreachable", hint: "Check Bridge and the IMAP port."}
+			return nil, cliError{exit: 4, code: "bridge_unreachable", msg: "Bridge IMAP port unreachable", hint: "Check Bridge and the IMAP port."}
 		}
 	}
 	if _, err := fmt.Fprintf(a.Stderr, "Using macOS Keychain for %s.\n", credentialTarget(cfg, user)); err != nil {
-		return err
+		return nil, err
 	}
 	item := credentialItem(cfg, user)
 	password, err := vault.Read(item, true)
+	verifySaved := func() error {
+		return verifyPublishedCredential(item, password, check)
+	}
 	existing := err == nil
 	if err == nil {
 		reuse, e := a.confirmCredential("Reuse the saved Bridge password?", true)
 		if e != nil {
-			return e
+			return nil, e
 		}
 		if reuse {
-			return verifyBridge(cfg, user, password)
+			if err := verifyBridge(cfg, user, password); err != nil {
+				return nil, err
+			}
+			return verifySaved, nil
 		}
 	} else if !errors.Is(err, keychain.ErrMissing) {
-		return credentialError(err)
+		return nil, credentialError(err)
 	}
 	password, err = a.promptBridgePassword()
 	if err != nil {
+		return nil, err
+	}
+	if err := persistCredential(cfg, user, password, true, existing, check); err != nil {
+		return nil, err
+	}
+	return verifySaved, nil
+}
+
+func verifyPublishedCredential(item keychain.Item, password string, check func() error) error {
+	if err := check(); err != nil {
 		return err
 	}
-	return persistCredential(cfg, user, password, true, existing, check)
+	saved, err := vault.Read(item, false)
+	if err != nil {
+		return credentialError(err)
+	}
+	if saved != password {
+		return cliError{exit: 6, code: "credential_changed", msg: "saved Bridge password changed during verification", hint: "Review the selected account and retry."}
+	}
+	return check()
 }
 
 type credentialStatus struct {
@@ -451,7 +474,10 @@ func migrateCredentials(args []string, g globalOptions, cfg config.Config, st *m
 	if err = check(); err != nil {
 		return nil, false, err
 	}
-	if err = config.EnableKeychainChecked(lock.Path, cfg.Bridge, check); err != nil {
+	publishCheck := func() error {
+		return verifyPublishedCredential(credentialItem(cfg, user), strings.TrimSpace(raw), check)
+	}
+	if err = config.EnableKeychainChecked(lock.Path, cfg.Bridge, publishCheck); err != nil {
 		if errors.Is(err, config.ErrChanged) {
 			return nil, false, configurationChanged()
 		}

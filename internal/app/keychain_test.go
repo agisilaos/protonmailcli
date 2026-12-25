@@ -842,3 +842,32 @@ func TestMigrationRechecksBothSourceFiles(t *testing.T) {
 		})
 	}
 }
+
+func TestKeychainReuseRechecksSharedItem(t *testing.T) {
+	for _, remove := range []bool{false, true} {
+		v := useMemoryVault(t)
+		args := imapCommandArgs(t, newWorkflowServer(t, &workflowServer{}))
+		cfg, err := config.Load(args[2])
+		if err != nil {
+			t.Fatal(err)
+		}
+		cfg.Bridge.SMTPPort = cfg.Bridge.IMAPPort
+		item := credentialItem(cfg, cfg.Bridge.Username)
+		v.items[item] = "fixture-password"
+		input := &editDuringSetup{strings.NewReader("yes\n"), func() {
+			if remove {
+				delete(v.items, item)
+			} else {
+				v.items[item] = "rotated"
+			}
+		}}
+		a := App{Stdin: input, Stderr: &bytes.Buffer{}}
+		check, err := a.setupKeychain(cfg, func() error { return nil })
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := check(); err == nil || v.writes != 0 {
+			t.Fatal("stale credential accepted")
+		}
+	}
+}

@@ -204,7 +204,8 @@ func (a App) cmdSetup(args []string, g globalOptions, cfgPath string) error {
 			return err
 		}
 		if useKeychain {
-			if err := a.setupKeychain(cfg, check); err != nil {
+			check, err = a.setupKeychain(cfg, check)
+			if err != nil {
 				return err
 			}
 			if err := check(); err != nil {
