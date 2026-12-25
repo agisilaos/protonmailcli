@@ -39,22 +39,32 @@ func (a App) dispatchWithState(route commandRoute, g globalOptions, cfg config.C
 			return nil, err
 		}
 	}
+	var err error
 	if s.writeErr != nil && route.resource == "auth" && (cfg.Bridge.CredentialStore == "keychain" || route.action == "migrate") {
 		return nil, s.writeErr
 	}
 	if route.resource == "auth" {
 		g.authWriter = s.writer
 	}
+	fileAuth := route.resource == "auth" && (route.action == "login" || route.action == "logout") && cfg.Bridge.CredentialStore != "keychain" && !g.dryRun
+	var path string
+	var snapshot configurationSnapshot
+	if fileAuth {
+		path, err = filepath.EvalSymlinks(config.Expand(g.config))
+		if err != nil {
+			return nil, configurationChanged()
+		}
+		snapshot, err = readConfigurationSnapshot(path)
+		if err != nil {
+			return nil, configurationChanged()
+		}
+	}
 	data, changed, err := a.dispatch(route, g, cfg, &s.state)
 	if err != nil || !changed || g.dryRun {
 		return data, err
 	}
 
-	if route.resource == "auth" && cfg.Bridge.CredentialStore != "keychain" && route.action != "migrate" {
-		path, err := filepath.EvalSymlinks(config.Expand(g.config))
-		if err != nil {
-			return nil, configurationChanged()
-		}
+	if fileAuth {
 		lock, err := configurationWriter(path, true)
 		if err != nil {
 			return nil, err
@@ -63,6 +73,9 @@ func (a App) dispatchWithState(route commandRoute, g globalOptions, cfg config.C
 			defer lock.Close()
 		}
 		if err := checkBridgeConfig(path, cfg.Bridge); err != nil {
+			return nil, err
+		}
+		if err := snapshot.checkFileAuth(g.config, path, lock); err != nil {
 			return nil, err
 		}
 	}

@@ -196,3 +196,14 @@ func (s configurationSnapshot) check(path string) error {
 	}
 	return nil
 }
+
+func (s configurationSnapshot) checkFileAuth(source, path string, lock *store.ConfigurationLock) error {
+	if err := s.check(path); err != nil {
+		return err
+	}
+	current, err := filepath.EvalSymlinks(config.Expand(source))
+	if err != nil || current != path || lock != nil && !lock.Valid() {
+		return configurationChanged()
+	}
+	return nil
+}

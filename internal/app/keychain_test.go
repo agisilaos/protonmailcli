@@ -707,3 +707,57 @@ func TestSetupMissingDirectoryWithForwardSlashes(t *testing.T) {
 		t.Fatalf("missing directories %v, error %v", snapshot.missing, err)
 	}
 }
+
+func TestFileAuthRejectsRetargetedAlias(t *testing.T) {
+	dir := t.TempDir()
+	link := filepath.Join(dir, "current")
+	path := filepath.Join(dir, "a")
+	if err := config.Save(path, config.Default()); err != nil {
+		t.Fatal(err)
+	}
+	if err := config.Save(path+"b", config.Default()); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(path, link); err != nil {
+		t.Skip(err)
+	}
+	path, err := filepath.EvalSymlinks(link)
+	if err != nil {
+		t.Fatal(err)
+	}
+	snapshot, err := readConfigurationSnapshot(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	lock, err := lockConfiguration(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer lock.Close()
+	if err := snapshot.checkFileAuth(link, path, lock); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Remove(link); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(path+"b", link); err != nil {
+		t.Fatal(err)
+	}
+	for _, l := range []*store.ConfigurationLock{lock, nil} {
+		if e, ok := snapshot.checkFileAuth(link, path, l).(cliError); !ok || e.exit != 6 {
+			t.Fatal("retargeted path accepted")
+		}
+	}
+}
+
+func TestFileAuthGuardedLogoutRejectsDifferentSession(t *testing.T) {
+	cfg := config.Default()
+	st := &model.State{}
+	st.Bridge.ActiveUsername = "b"
+	st.Auth.Username = "a"
+	st.Auth.LoggedIn = true
+	_, changed, err := cmdAuth("logout", nil, globalOptions{expectAccount: "b"}, cfg, st)
+	if e, ok := err.(cliError); !ok || e.exit != 2 || changed || !st.Auth.LoggedIn {
+		t.Fatal("wrong session logged out")
+	}
+}

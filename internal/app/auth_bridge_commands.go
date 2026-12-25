@@ -68,6 +68,9 @@ func (a App) cmdAuth(action string, args []string, g globalOptions, cfg config.C
 		st.Auth = model.AuthState{LoggedIn: true, Username: user, PasswordFile: passFile, LastLoginAt: &now}
 		return authLoginResponse{LoggedIn: true, Username: user}, true, nil
 	case "logout":
+		if g.expectAccount != "" && st.Auth.Username != "" && g.expectAccount != st.Auth.Username {
+			return nil, false, authUsage("the stored file session does not match --expect-account")
+		}
 		st.Auth.LoggedIn = false
 		now := time.Now().UTC()
 		st.Auth.LastLogoutAt = &now

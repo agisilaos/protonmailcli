@@ -20,7 +20,7 @@ protonmailcli completion <bash|zsh|fish>
 - `--profile <name>`
 - `--config <path>`
 - `--state <path>`
-- `--expect-account <username>` requires an exact match with the effective Bridge username for draft, message, search, mailbox, tag, `auth logout` and `auth migrate` commands. A mismatch exits 2 before Bridge access or receipt replay. Local-state mode rejects this option.
+- `--expect-account <username>` requires an exact match with the effective Bridge username for draft, message, search, mailbox, tag, `auth logout` and `auth migrate` commands. File logout also checks the stored session username when present. A mismatch exits 2 before Bridge access or receipt replay. Local-state mode rejects this option.
 
 Place global flags before the resource. Unknown flags and unexpected positional
 arguments on known leaf commands exit 2 before configuration or state access.
