@@ -150,7 +150,7 @@ for account selection and password precedence.
   the file and switches the configuration to Keychain. It ignores environment
   passwords. Use `--expect-account` to guard the selection.
 - `auth logout [--yes]` prompts before removing a Keychain item. A declined
-  or missing confirmation exits 7. Missing items count as already removed.
+  or missing confirmation, including terminal EOF, exits 7. Missing items count as already removed.
   Use `--no-input --expect-account user@example.invalid auth logout --yes`
   only after reviewing the username. File-mode logout retains its old behavior.
 - Global `--dry-run` previews these credential changes without login or Keychain

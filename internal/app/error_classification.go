@@ -6,6 +6,7 @@ type classifiedError struct {
 }
 
 var errorCodeClasses = map[string]classifiedError{
+	"config_changed":              {Category: "conflict", Retryable: false},
 	"imap_draft_create_uncertain": {Category: "uncertain", Retryable: false},
 	"imap_draft_update_uncertain": {Category: "uncertain", Retryable: false},
 	"imap_send_uncertain":         {Category: "uncertain", Retryable: false},

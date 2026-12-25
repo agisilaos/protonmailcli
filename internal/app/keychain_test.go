@@ -19,6 +19,8 @@ type memoryVault struct {
 	reads, writes, deletes int
 }
 
+func (*memoryVault) Supported() bool { return true }
+
 func (v *memoryVault) Read(i keychain.Item, ui bool) (string, error) {
 	v.ui = v.ui || ui
 	v.reads++
@@ -284,5 +286,66 @@ func TestMigrationRejectsSymlinkBeforeCredentialAccess(t *testing.T) {
 	}
 	if v.reads != 0 || v.writes != 0 {
 		t.Fatal("accessed Keychain")
+	}
+}
+
+type editDuringSetup struct {
+	*strings.Reader
+	edit func()
+}
+
+func (r *editDuringSetup) Read(p []byte) (int, error) {
+	if r.edit != nil {
+		r.edit()
+		r.edit = nil
+	}
+	return r.Reader.Read(p)
+}
+func TestSetupRejectsConcurrentMigration(t *testing.T) {
+	useMemoryVault(t)
+	path := filepath.Join(t.TempDir(), "config.toml")
+	cfg := config.Default()
+	if err := config.Save(path, cfg); err != nil {
+		t.Fatal(err)
+	}
+	input := &editDuringSetup{strings.NewReader("\n\n\n\nuser@example.invalid\n\n"), func() {
+		if err := config.EnableKeychain(path, cfg.Bridge); err != nil {
+			t.Fatal(err)
+		}
+	}}
+	var out, diag bytes.Buffer
+	if code := Run([]string{"--config", path, "setup", "--interactive"}, input, &out, &diag); code != 6 || !strings.Contains(out.String(), "config_changed") {
+		t.Fatalf("exit %d: %s %s", code, &out, &diag)
+	}
+	if got, e := config.Load(path); e != nil || got.Bridge.CredentialStore != "keychain" {
+		t.Fatal("setup overwrote a migration")
+	}
+}
+func TestLogoutEOFIsNotConfirmation(t *testing.T) {
+	v := useMemoryVault(t)
+	cfg := config.Default()
+	cfg.Bridge.Username = "user@example.invalid"
+	cfg.AllowKeychainUI = true
+	for _, answer := range []string{"", "y"} {
+		restore := bindRuntimeIO(App{Stdin: strings.NewReader(answer), Stderr: &bytes.Buffer{}})
+		_, _, err := keychainAuth("logout", nil, globalOptions{}, cfg, &model.State{})
+		restore()
+		if ce, ok := err.(cliError); !ok || ce.exit != 7 || v.deletes != 0 {
+			t.Fatalf("EOF: %v", err)
+		}
+	}
+}
+func TestUnsupportedMigrationDoesNotPreviewOrReadFile(t *testing.T) {
+	if keychain.Supported {
+		t.Skip("requires a build without Keychain support")
+	}
+	cfg := config.Default()
+	cfg.Bridge.Username = "user@example.invalid"
+	cfg.Bridge.PasswordFile = filepath.Join(t.TempDir(), "does-not-exist")
+	for _, preview := range []bool{true, false} {
+		_, _, err := migrateCredentials([]string{"--to", "keychain"}, globalOptions{dryRun: preview}, cfg, &model.State{})
+		if ce, ok := err.(cliError); !ok || ce.exit != 3 || ce.msg != keychain.ErrUnavailable.Error() {
+			t.Fatalf("preview %t: %v", preview, err)
+		}
 	}
 }

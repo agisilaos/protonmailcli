@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"strings"
 	"time"
@@ -82,6 +83,9 @@ func confirmCredential(prompt string, defaultYes bool) (bool, error) {
 		return false, err
 	}
 	line, err := bufio.NewReader(runtimeStdinReader).ReadString('\n')
+	if errors.Is(err, io.EOF) && !defaultYes {
+		return false, nil
+	}
 	if err != nil {
 		return false, fmt.Errorf("read confirmation: %w", err)
 	}
@@ -312,6 +316,9 @@ func migrateCredentials(args []string, g globalOptions, cfg config.Config, st *m
 	if *to != "keychain" || useLocalStateMode() {
 		return nil, false, authUsage("use auth migrate --to keychain in Bridge mode")
 	}
+	if !vault.Supported() {
+		return nil, false, credentialError(keychain.ErrUnavailable)
+	}
 	if cfg.Bridge.CredentialStore == "keychain" {
 		return nil, false, authUsage("Keychain already configured. Use auth login to update a password")
 	}
@@ -326,6 +333,15 @@ func migrateCredentials(args []string, g globalOptions, cfg config.Config, st *m
 	result := map[string]any{"username": user, "credentialStore": "keychain", "dryRun": g.dryRun, "passwordFileRetained": true}
 	if g.dryRun {
 		return result, false, nil
+	}
+	lock, err := lockConfiguration(g.config)
+	if err != nil {
+		return nil, false, err
+	}
+	defer lock.Close()
+	current, err := config.Load(g.config)
+	if err != nil || current.Bridge != cfg.Bridge {
+		return nil, false, configurationChanged()
 	}
 	pass, err := readPasswordFile(path)
 	if err != nil {

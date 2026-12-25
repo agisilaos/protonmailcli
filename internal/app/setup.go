@@ -51,6 +51,10 @@ func (a App) cmdSetup(args []string, g globalOptions, cfgPath string) error {
 	cfg := config.Default()
 	cfg.Profile = opts.profile
 	cfg.Bridge.TLSCertFile = opts.certFile
+	original, err := readConfigurationSnapshot(cfgPath)
+	if err != nil {
+		return err
+	}
 	if err := selectSetupStore(&cfg, cfgPath, opts, useInteractive); err != nil {
 		return err
 	}
@@ -146,12 +150,25 @@ func (a App) cmdSetup(args []string, g globalOptions, cfgPath string) error {
 		g.noInput = true
 		return cliError{exit: 2, code: "validation_error", msg: "--username is required in non-interactive setup", hint: g.setupHint()}
 	}
+	if !g.dryRun {
+		lock, err := lockConfiguration(cfgPath)
+		if err != nil {
+			return err
+		}
+		defer lock.Close()
+		if err := original.check(cfgPath); err != nil {
+			return err
+		}
+	}
 	if cfg.Bridge.CredentialStore == "keychain" {
 		if err := setupKeychain(cfg, g, useInteractive); err != nil {
 			return err
 		}
 	}
 	if !g.dryRun {
+		if err := original.check(cfgPath); err != nil {
+			return err
+		}
 		if err := config.Save(cfgPath, cfg); err != nil {
 			if cfg.Bridge.CredentialStore == "keychain" {
 				return cliError{exit: 3, code: "config_error", msg: "Bridge login verified but configuration could not be saved", hint: "Check the configuration path and permissions. Rerun setup to reuse the saved Keychain item."}
