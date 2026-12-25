@@ -167,7 +167,8 @@ directory, retargeted `--state` parent symlink or account change during
 verification stops the operation with exit 6.
 Use the real state filename for setup. Setup rejects symlinks at the final
 state filename, including dangling links. Use separate configuration, state and lock paths. Setup and authentication reject overlapping paths,
-including aliases through a parent symlink. Setup checks the nearest existing parent and rejects new symlinks along
+including aliases through a parent symlink and files that would need to serve
+as parent directories. Setup checks the nearest existing parent and rejects new symlinks along
 the missing path. Setup and migration report a configuration conflict (exit 6)
 if file identity, permissions or contents change during the final checks.
 Setup and migration stage and rename files through an open directory handle. A retargeted

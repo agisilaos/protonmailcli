@@ -1141,3 +1141,15 @@ func TestSetupRejectsDanglingStateSymlink(t *testing.T) {
 		t.Fatal("setup populated a dangling state alias")
 	}
 }
+
+func TestSetupRejectsAncestorDestinationsBeforeProvisioning(t *testing.T) {
+	for _, pair := range [][2]string{{"profile", "profile/state"}, {"profile/config", "profile"}, {"profile", "profile.credentials.lock/state"}, {"profile.lock/config", "profile"}} {
+		dir := t.TempDir()
+		cfg, state := filepath.Join(dir, pair[0]), filepath.Join(dir, pair[1])
+		runAuthFixture(t, []string{"--json", "--config", cfg, "--state", state}, 2, "setup", "--non-interactive", "--username", "user@example.invalid")
+		entries, err := os.ReadDir(dir)
+		if err != nil || len(entries) != 0 {
+			t.Fatal("created conflicting setup paths")
+		}
+	}
+}

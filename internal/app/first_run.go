@@ -208,10 +208,47 @@ func (s configurationSnapshot) checkFileAuth(source, path string, lock *store.Co
 	return nil
 }
 
+// Resolve the existing prefix without creating directories during a preview.
+func prospectivePath(path string) string {
+	parent, name := filepath.Split(path)
+	if parent == "" {
+		parent = "."
+	}
+	tail := name
+	for {
+		if resolved, err := filepath.EvalSymlinks(parent); err == nil {
+			if absolute, err := filepath.Abs(resolved); err == nil {
+				return filepath.Join(absolute, tail)
+			}
+		}
+		clean := parent
+		for len(clean) > len(filepath.VolumeName(parent)) && os.IsPathSeparator(clean[len(clean)-1]) {
+			clean = clean[:len(clean)-1]
+		}
+		next, part := filepath.Split(clean)
+		if part == "" || parent == next || parent == "." {
+			return filepath.Clean(path)
+		}
+		if next == "" {
+			next = "."
+		}
+		tail = filepath.Join(part, tail)
+		parent = next
+	}
+}
+
 func setupPathsOverlap(configPath, statePath string) bool {
 	configPath = config.Expand(configPath)
 	if configPath == statePath {
 		return true
+	}
+	cfgTarget, stateTarget := prospectivePath(configPath), prospectivePath(statePath)
+	for _, c := range []string{cfgTarget, cfgTarget + ".credentials.lock"} {
+		for _, s := range []string{stateTarget, stateTarget + ".lock"} {
+			if c == s || strings.HasPrefix(c, s+string(os.PathSeparator)) || strings.HasPrefix(s, c+string(os.PathSeparator)) {
+				return true
+			}
+		}
 	}
 	cfg, err := os.Stat(configPath)
 	state, stateErr := os.Stat(statePath)
