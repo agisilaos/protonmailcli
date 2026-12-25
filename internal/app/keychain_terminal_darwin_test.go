@@ -55,6 +55,16 @@ func TestKeychainTerminal(t *testing.T) {
 			{"auth", "logout"},
 		} {
 			prefix := []string{"--config", path, "--state", filepath.Join(dir, "state.json")}
+			loginUnlocked := false
+			if cmd[1] == "login" {
+				app.vault = observeUnlock{v, func() {
+					loginUnlocked = true
+					saved, err := store.New(prefix[3]).Load()
+					if err != nil || !saved.Auth.LoggedIn || saved.Auth.Username != cfg.Bridge.Username {
+						t.Error("credential unlocked before login publication", err)
+					}
+				}}
+			}
 			if cmd[0] == "setup" {
 				for range 2 {
 					if code := app.runCLI(append(prefix, cmd...), os.Stdin, os.Stdout, os.Stderr); code != 1 || v.writes != 0 {
@@ -78,8 +88,14 @@ func TestKeychainTerminal(t *testing.T) {
 					t.Fatal(err)
 				}
 				path += ".link"
-			} else if cmd[1] == "login" && v.items[credentialItem(cfg, cfg.Bridge.Username)] != "next-fixture" {
-				t.Fatal("rotation failed")
+			} else if cmd[1] == "login" {
+				app.vault = v
+				if !loginUnlocked {
+					t.Fatal("login credential lock leaked")
+				}
+				if v.items[credentialItem(cfg, cfg.Bridge.Username)] != "next-fixture" {
+					t.Fatal("rotation failed")
+				}
 			}
 		}
 		state, err := store.New(filepath.Join(dir, "state.json")).Load()

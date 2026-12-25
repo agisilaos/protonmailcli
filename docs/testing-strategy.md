@@ -82,6 +82,15 @@ concurrent commands. [Keychain isolation tests](../internal/app/keychain_isolati
 cover overlapping status reads and loss of credential access after SMTP
 accepts a fallback draft.
 
+[Login](../internal/app/keychain_login.go) and [logout](../internal/app/keychain_logout.go)
+share [account and configuration checks](../internal/app/keychain_auth.go).
+When changing either handler, run the [command tests](../internal/app/keychain_auth_test.go)
+and the existing terminal and recovery tests. Verify that previews avoid credential
+access, both locks survive through the final state check and failed publication
+preserves the reported Keychain outcome. [Status](../internal/app/keychain_status.go)
+must never request authorization. [Migration](../internal/app/keychain_migration.go)
+checks both source files and retains its own lock order.
+
 ## Contract fixtures
 
 Run `go test ./internal/app -run TestContractFixtures -v`. The matcher checks
