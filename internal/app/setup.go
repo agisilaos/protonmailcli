@@ -161,7 +161,7 @@ func (a App) cmdSetup(args []string, g globalOptions, cfgPath string) error {
 		}
 	}
 	if cfg.Bridge.CredentialStore == "keychain" {
-		if err := setupKeychain(cfg, g, useInteractive); err != nil {
+		if err := setupKeychain(cfg, g, useInteractive, func() error { return original.check(cfgPath) }); err != nil {
 			return err
 		}
 	}

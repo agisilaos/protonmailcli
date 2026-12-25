@@ -198,7 +198,7 @@ func TestKeychainFailureAndIsolation(t *testing.T) {
 	}
 	cfg.Bridge.TLSCertFile = filepath.Join(t.TempDir(), "missing")
 	v.denied = false
-	if err := saveCredential(cfg, id.Username, "new", false); err == nil || v.writes != 0 || v.items[id] != "fixture-password" {
+	if err := persistCredential(cfg, id.Username, "new", false, true, func() error { return nil }); err == nil || v.writes != 0 || v.items[id] != "fixture-password" {
 		t.Fatal("unverified replacement")
 	}
 }
@@ -346,6 +346,59 @@ func TestUnsupportedMigrationDoesNotPreviewOrReadFile(t *testing.T) {
 		_, _, err := migrateCredentials([]string{"--to", "keychain"}, globalOptions{dryRun: preview}, cfg, &model.State{})
 		if ce, ok := err.(cliError); !ok || ce.exit != 3 || ce.msg != keychain.ErrUnavailable.Error() {
 			t.Fatalf("preview %t: %v", preview, err)
+		}
+	}
+}
+
+func TestLogoutRechecksConfirmedEndpoint(t *testing.T) {
+	v := useMemoryVault(t)
+	cfg := config.Default()
+	cfg.Bridge.Username = "user@example.invalid"
+	cfg.Bridge.CredentialStore = "keychain"
+	cfg.AllowKeychainUI = true
+	path := filepath.Join(t.TempDir(), "config.toml")
+	if err := config.Save(path, cfg); err != nil {
+		t.Fatal(err)
+	}
+	out := runAuthFixture(t, []string{"--config", path, "--state", path + ".state", "--json"}, 0, "--dry-run", "auth", "logout")
+	for _, field := range []string{`"host":"127.0.0.1"`, `"imapPort":1143`, `"smtpPort":1025`, cfg.Bridge.Username} {
+		if !strings.Contains(out, field) {
+			t.Fatal(out)
+		}
+	}
+	input := &editDuringSetup{strings.NewReader("yes\n"), func() {
+		changed := cfg
+		changed.Bridge.SMTPPort++
+		if err := config.Save(path, changed); err != nil {
+			t.Fatal(err)
+		}
+	}}
+	var prompt bytes.Buffer
+	restore := bindRuntimeIO(App{Stdin: input, Stderr: &prompt})
+	defer restore()
+	_, _, err := keychainAuth("logout", nil, globalOptions{config: path}, cfg, &model.State{})
+	if ce, ok := err.(cliError); !ok || ce.exit != 6 || v.deletes != 0 || !strings.Contains(prompt.String(), "IMAP 1143, SMTP 1025") {
+		t.Fatalf("err %v prompt %s", err, &prompt)
+	}
+}
+func TestKeychainWriteRechecksAfterVerification(t *testing.T) {
+	v := useMemoryVault(t)
+	peer := &workflowServer{}
+	args := imapCommandArgs(t, newWorkflowServer(t, peer))
+	cfg, err := config.Load(args[2])
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, replace := range []bool{false, true} {
+		err := persistCredential(cfg, cfg.Bridge.Username, "fixture-password", false, replace, func() error {
+			cmds, _ := peer.snapshot()
+			if !strings.Contains(strings.Join(cmds, " "), "LOGIN") {
+				t.Fatal("expected verification before check")
+			}
+			return configurationChanged()
+		})
+		if ce, ok := err.(cliError); !ok || ce.exit != 6 || v.writes != 0 {
+			t.Fatalf("unexpected result: %v", err)
 		}
 	}
 }

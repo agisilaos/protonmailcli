@@ -5,13 +5,13 @@ import (
 	"errors"
 	"fmt"
 	"os"
-	"protonmailcli/internal/store"
 	"strings"
 	"time"
 
 	"protonmailcli/internal/bridge"
 	"protonmailcli/internal/config"
 	"protonmailcli/internal/output"
+	"protonmailcli/internal/store"
 )
 
 // Keep follow-up commands on the same configuration and state files.

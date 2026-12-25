@@ -128,15 +128,25 @@ func verifyBridge(cfg config.Config, user, password string) error {
 	return c.Close()
 }
 
-func saveCredential(cfg config.Config, user, password string, interactive bool) error {
-	if err := verifyBridge(cfg, user, password); err != nil {
-		return err
+// The caller holds the configuration lock. Verify the destination again
+// after any terminal prompts and network round trips, before Keychain I/O.
+func checkBridgeConfig(path string, expected config.Bridge) error {
+	info, err := os.Lstat(config.Expand(path))
+	if err != nil || !info.Mode().IsRegular() {
+		return configurationChanged()
 	}
-	item := credentialItem(cfg, user)
-	if err := vault.Save(item, password, interactive); err != nil {
-		return credentialError(err)
+	current, err := config.Load(path)
+	if err != nil || current.Bridge != expected {
+		return configurationChanged()
 	}
-	return checkSavedPassword(item, password, interactive)
+	return nil
+}
+
+func credentialTarget(cfg config.Config, user string) string {
+	return fmt.Sprintf("%q on %q (IMAP %d, SMTP %d)", user, cfg.Bridge.Host, cfg.Bridge.IMAPPort, cfg.Bridge.SMTPPort)
+}
+func credentialPreview(cfg config.Config, user, action string) map[string]any {
+	return map[string]any{"action": action, "username": user, "host": cfg.Bridge.Host, "imapPort": cfg.Bridge.IMAPPort, "smtpPort": cfg.Bridge.SMTPPort, "credentialStore": "keychain", "dryRun": true}
 }
 
 func checkSavedPassword(item keychain.Item, password string, interactive bool) error {
@@ -150,7 +160,7 @@ func checkSavedPassword(item keychain.Item, password string, interactive bool) e
 	return nil
 }
 
-func setupKeychain(cfg config.Config, g globalOptions, interactive bool) error {
+func setupKeychain(cfg config.Config, g globalOptions, interactive bool, check func() error) error {
 	user := cfg.Bridge.Username
 	if strings.TrimSpace(user) == "" {
 		return authUsage("Keychain setup requires a Bridge username")
@@ -181,7 +191,7 @@ func setupKeychain(cfg config.Config, g globalOptions, interactive bool) error {
 			return cliError{exit: 4, code: "bridge_unreachable", msg: "Bridge IMAP port unreachable", hint: "Check Bridge and the IMAP port."}
 		}
 	}
-	if _, err := fmt.Fprintf(runtimeStderr, "Using macOS Keychain for %q.\n", user); err != nil {
+	if _, err := fmt.Fprintf(runtimeStderr, "Using macOS Keychain for %s.\n", credentialTarget(cfg, user)); err != nil {
 		return err
 	}
 	item := credentialItem(cfg, user)
@@ -202,10 +212,7 @@ func setupKeychain(cfg config.Config, g globalOptions, interactive bool) error {
 	if err != nil {
 		return err
 	}
-	if existing {
-		return saveCredential(cfg, user, password, true)
-	}
-	return addCredential(cfg, user, password, true)
+	return persistCredential(cfg, user, password, true, existing, check)
 }
 
 type credentialStatus struct {
@@ -261,7 +268,7 @@ func keychainAuth(action string, args []string, g globalOptions, cfg config.Conf
 		return nil, false, authUsage("Bridge username required")
 	}
 	if g.dryRun {
-		return map[string]any{"action": action, "username": user, "credentialStore": "keychain", "dryRun": true}, false, nil
+		return credentialPreview(cfg, user, action), false, nil
 	}
 	now := time.Now().UTC()
 	if action == "logout" {
@@ -273,7 +280,7 @@ func keychainAuth(action string, args []string, g globalOptions, cfg config.Conf
 			confirmed := false
 			if cfg.AllowKeychainUI {
 				var err error
-				confirmed, err = confirmCredential(fmt.Sprintf("Remove the saved Keychain password for %q on %q?", user, cfg.Bridge.Host), false)
+				confirmed, err = confirmCredential(fmt.Sprintf("Remove the saved Keychain password for %s?", credentialTarget(cfg, user)), false)
 				if err != nil {
 					return nil, false, err
 				}
@@ -282,7 +289,15 @@ func keychainAuth(action string, args []string, g globalOptions, cfg config.Conf
 				return nil, false, cliError{exit: 7, code: "confirmation_required", msg: fmt.Sprintf("Keychain logout for %q was not confirmed", user), hint: "Review --dry-run auth logout before using auth logout --yes."}
 			}
 		}
-		err := vault.Delete(credentialItem(cfg, user), cfg.AllowKeychainUI)
+		lock, err := lockConfiguration(g.config)
+		if err != nil {
+			return nil, false, err
+		}
+		defer lock.Close()
+		if err := checkBridgeConfig(g.config, cfg.Bridge); err != nil {
+			return nil, false, err
+		}
+		err = vault.Delete(credentialItem(cfg, user), cfg.AllowKeychainUI)
 		if err != nil && !errors.Is(err, keychain.ErrMissing) {
 			return nil, false, credentialError(err)
 		}
@@ -293,14 +308,23 @@ func keychainAuth(action string, args []string, g globalOptions, cfg config.Conf
 	if !cfg.AllowKeychainUI {
 		return nil, false, authUsage("run auth login in an interactive terminal")
 	}
-	if _, err := fmt.Fprintf(runtimeStderr, "Update macOS Keychain for %q on %q.\n", user, cfg.Bridge.Host); err != nil {
+	if _, err := fmt.Fprintf(runtimeStderr, "Update macOS Keychain for %s.\n", credentialTarget(cfg, user)); err != nil {
 		return nil, false, err
 	}
 	pass, err := promptBridgePassword()
 	if err != nil {
 		return nil, false, err
 	}
-	if err = saveCredential(cfg, user, pass, true); err != nil {
+	lock, err := lockConfiguration(g.config)
+	if err != nil {
+		return nil, false, err
+	}
+	defer lock.Close()
+	check := func() error { return checkBridgeConfig(g.config, cfg.Bridge) }
+	if err = check(); err != nil {
+		return nil, false, err
+	}
+	if err = persistCredential(cfg, user, pass, true, true, check); err != nil {
 		return nil, false, err
 	}
 	st.Bridge.ActiveUsername = user
@@ -330,7 +354,9 @@ func migrateCredentials(args []string, g globalOptions, cfg config.Config, st *m
 	if path == "" || user == "" || owner != user {
 		return nil, false, authUsage("migration requires a password file belonging to the selected Bridge username")
 	}
-	result := map[string]any{"username": user, "credentialStore": "keychain", "dryRun": g.dryRun, "passwordFileRetained": true}
+	result := credentialPreview(cfg, user, "migrate")
+	result["dryRun"] = g.dryRun
+	result["passwordFileRetained"] = true
 	if g.dryRun {
 		return result, false, nil
 	}
@@ -339,15 +365,15 @@ func migrateCredentials(args []string, g globalOptions, cfg config.Config, st *m
 		return nil, false, err
 	}
 	defer lock.Close()
-	current, err := config.Load(g.config)
-	if err != nil || current.Bridge != cfg.Bridge {
-		return nil, false, configurationChanged()
+	check := func() error { return checkBridgeConfig(g.config, cfg.Bridge) }
+	if err = check(); err != nil {
+		return nil, false, err
 	}
 	pass, err := readPasswordFile(path)
 	if err != nil {
 		return nil, false, authUsage("cannot read the Bridge password file")
 	}
-	if err := addCredential(cfg, user, pass, cfg.AllowKeychainUI); err != nil {
+	if err := persistCredential(cfg, user, pass, cfg.AllowKeychainUI, false, check); err != nil {
 		return nil, false, err
 	}
 	if err = config.EnableKeychain(g.config, cfg.Bridge); err != nil {
@@ -358,13 +384,22 @@ func migrateCredentials(args []string, g globalOptions, cfg config.Config, st *m
 	return result, true, nil
 }
 
-func addCredential(cfg config.Config, user, pass string, interactive bool) error {
+func persistCredential(cfg config.Config, user, pass string, interactive, replace bool, check func() error) error {
 	if err := verifyBridge(cfg, user, pass); err != nil {
 		return err
 	}
+	if err := check(); err != nil {
+		return err
+	}
+	item := credentialItem(cfg, user)
+	if replace {
+		if err := vault.Save(item, pass, interactive); err != nil {
+			return credentialError(err)
+		}
+		return checkSavedPassword(item, pass, interactive)
+	}
 	// The same account can be used from two independent state files. Let
 	// Keychain arbitrate creation rather than replacing an intervening write.
-	item := credentialItem(cfg, user)
 	err := vault.Add(item, pass, interactive)
 	if errors.Is(err, keychain.ErrExists) {
 		existing, readErr := vault.Read(item, interactive)
