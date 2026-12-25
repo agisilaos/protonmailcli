@@ -2,32 +2,10 @@ package app
 
 import (
 	"fmt"
-	"sort"
 	"time"
 
 	"protonmailcli/internal/model"
 )
-
-func (a App) cmdMailbox(action string, args []string, g globalOptions, st *model.State) (any, bool, error) {
-	boxes := []mailboxInfo{
-		{ID: "inbox", Name: "INBOX", Kind: "system", Count: len(st.Messages)},
-		{ID: "drafts", Name: "Drafts", Kind: "system", Count: len(st.Drafts)},
-		{ID: "sent", Name: "Sent", Kind: "system", Count: countSent(st.Messages)},
-	}
-	if action == "resolve" {
-		fs, _ := newMailboxResolveFlags()
-		if helpData, handled, err := parseFlagSetWithHelp(fs, args, g, "mailbox resolve", a.Stdout); err != nil {
-			return nil, false, err
-		} else if handled {
-			return helpData, false, nil
-		}
-	}
-	return mailboxAction(action, args, boxes, "local")
-}
-
-func countSent(msgs map[string]model.Message) int {
-	return len(msgs)
-}
 
 func (a App) cmdSearch(action string, args []string, g globalOptions, st *model.State) (any, bool, error) {
 	if action != "messages" && action != "drafts" {
@@ -56,81 +34,6 @@ func (a App) cmdSearch(action string, args []string, g globalOptions, st *model.
 		}
 	}
 	return localSearchMessagesResponse{Messages: out, Count: len(out)}, false, nil
-}
-
-func (a App) cmdTag(action string, args []string, g globalOptions, st *model.State) (any, bool, error) {
-	switch action {
-	case "list":
-		list := make([]string, 0, len(st.Tags))
-		for name := range st.Tags {
-			list = append(list, name)
-		}
-		sort.Strings(list)
-		return tagListResponse{Tags: list, Count: len(list)}, false, nil
-	case "create":
-		fs, opts := newIMAPTagCreateFlags()
-		if helpData, handled, err := parseFlagSetWithHelp(fs, args, g, "tag create", a.Stdout); err != nil {
-			return nil, false, err
-		} else if handled {
-			return helpData, false, nil
-		}
-		if opts.name == "" {
-			return nil, false, cliError{exit: 2, code: "validation_error", msg: "--name required"}
-		}
-		id := st.Tags[opts.name]
-		changed := false
-		if id == "" {
-			if g.dryRun {
-				return map[string]any{
-					"action": "tag.create", "wouldCreate": true, "source": "local",
-					"tag": tagInfo{Name: opts.name}, "changed": true,
-				}, false, nil
-			}
-			id = fmt.Sprintf("t_%d", time.Now().UnixNano())
-			st.Tags[opts.name] = id
-			changed = true
-		}
-		return tagCreateResponse{Tag: tagInfo{ID: id, Name: opts.name}, Changed: changed}, changed, nil
-	case "add", "remove":
-		fs, opts := newIMAPTagAddRemoveFlags()
-		if helpData, handled, err := parseFlagSetWithHelp(fs, args, g, "tag "+action, a.Stdout); err != nil {
-			return nil, false, err
-		} else if handled {
-			return helpData, false, nil
-		}
-		uid, err := parseRequiredUID(opts.msgID, "--message-id")
-		if err != nil {
-			return nil, false, cliError{exit: 2, code: "validation_error", msg: err.Error()}
-		}
-		m, ok := st.Messages[uid]
-		if !ok {
-			return nil, false, cliError{exit: 5, code: "not_found", msg: "message not found"}
-		}
-		if opts.tag == "" {
-			return nil, false, cliError{exit: 2, code: "validation_error", msg: "--tag required"}
-		}
-		changed := false
-		if action == "add" {
-			if !contains(m.Tags, opts.tag) {
-				m.Tags = append(m.Tags, opts.tag)
-				changed = true
-			}
-		} else {
-			next := make([]string, 0, len(m.Tags))
-			for _, t := range m.Tags {
-				if t != opts.tag {
-					next = append(next, t)
-				} else {
-					changed = true
-				}
-			}
-			m.Tags = next
-		}
-		st.Messages[uid] = m
-		return tagUpdateResponse{MessageID: uid, Tag: opts.tag, Changed: changed}, changed, nil
-	default:
-		return nil, false, cliError{exit: 2, code: "usage_error", msg: "unknown tag action: " + action}
-	}
 }
 
 func (a App) cmdFilter(action string, args []string, g globalOptions, st *model.State) (any, bool, error) {

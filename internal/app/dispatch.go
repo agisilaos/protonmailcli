@@ -1,6 +1,8 @@
 package app
 
 import (
+	"flag"
+
 	"protonmailcli/internal/config"
 	"protonmailcli/internal/model"
 )
@@ -9,7 +11,18 @@ import (
 type commandRoute struct {
 	resource, action string
 	args             []string
+	flags            *flag.FlagSet
 	local            bool
+}
+
+// Two-token commands skip flag parsing. Their string defaults are empty.
+func (r commandRoute) stringFlag(name string) string {
+	if r.flags != nil {
+		if f := r.flags.Lookup(name); f != nil {
+			return f.Value.String()
+		}
+	}
+	return ""
 }
 
 func (a App) dispatch(route commandRoute, g globalOptions, cfg config.Config, state *model.State) (any, bool, error) {
@@ -31,10 +44,7 @@ func (a App) dispatch(route commandRoute, g globalOptions, cfg config.Config, st
 	case "bridge":
 		return cmdBridge(action, args, cfg, state)
 	case "mailbox":
-		if route.local {
-			return a.cmdMailbox(action, args, g, state)
-		}
-		return a.cmdMailboxIMAP(action, args, g, cfg, state)
+		return route.mailbox(cfg, state)
 	case "draft":
 		if route.local {
 			return a.cmdDraft(action, args, g, state)
@@ -52,9 +62,9 @@ func (a App) dispatch(route commandRoute, g globalOptions, cfg config.Config, st
 		return a.cmdSearchIMAP(action, args, g, cfg, state)
 	case "tag":
 		if route.local {
-			return a.cmdTag(action, args, g, state)
+			return route.localTag(g, state)
 		}
-		return a.cmdTagIMAP(action, args, g, cfg, state)
+		return route.imapTag(g, cfg, state)
 	case "filter":
 		return a.cmdFilter(action, args, g, state)
 	default:

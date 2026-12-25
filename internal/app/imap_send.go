@@ -11,6 +11,8 @@ import (
 	"protonmailcli/internal/store"
 )
 
+var smtpSendFn = bridge.Send
+
 func (a App) cmdSendIMAP(args []string, g globalOptions, cfg config.Config, st *model.State) (any, bool, error) {
 	fs, opts := newIMAPMessageSendFlags()
 	if helpData, handled, err := parseFlagSetWithHelp(fs, args, g, "message send", a.Stdout); err != nil {

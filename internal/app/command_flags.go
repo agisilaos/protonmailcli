@@ -287,32 +287,6 @@ func newLocalDraftCreateFlags() (*flag.FlagSet, *localDraftCreateFlags) {
 	return fs, opts
 }
 
-type imapTagAddRemoveFlags struct {
-	msgID string
-	tag   string
-}
-
-func newIMAPTagAddRemoveFlags() (*flag.FlagSet, *imapTagAddRemoveFlags) {
-	opts := &imapTagAddRemoveFlags{}
-	fs := flag.NewFlagSet("tag add/remove", flag.ContinueOnError)
-	fs.SetOutput(io.Discard)
-	fs.StringVar(&opts.msgID, "message-id", "", "message id")
-	fs.StringVar(&opts.tag, "tag", "", "tag name")
-	return fs, opts
-}
-
-type imapTagCreateFlags struct {
-	name string
-}
-
-func newIMAPTagCreateFlags() (*flag.FlagSet, *imapTagCreateFlags) {
-	opts := &imapTagCreateFlags{}
-	fs := flag.NewFlagSet("tag create", flag.ContinueOnError)
-	fs.SetOutput(io.Discard)
-	fs.StringVar(&opts.name, "name", "", "tag name")
-	return fs, opts
-}
-
 type imapSearchFlags struct {
 	query   string
 	mailbox string
@@ -399,18 +373,6 @@ func newLocalSearchFlags() (*flag.FlagSet, *localSearchFlags) {
 	return fs, opts
 }
 
-type mailboxResolveFlags struct {
-	name string
-}
-
-func newMailboxResolveFlags() (*flag.FlagSet, *mailboxResolveFlags) {
-	opts := &mailboxResolveFlags{}
-	fs := flag.NewFlagSet("mailbox resolve", flag.ContinueOnError)
-	fs.SetOutput(io.Discard)
-	fs.StringVar(&opts.name, "name", "", "mailbox id or name")
-	return fs, opts
-}
-
 type bridgeAccountUseFlags struct {
 	username string
 }
@@ -438,11 +400,11 @@ func newAuthLoginFlags() (*flag.FlagSet, *authLoginFlags) {
 }
 
 func logoutFlags() (*flag.FlagSet, *bool) {
-	fs := emptyHelpFlags("auth logout")
+	fs := newLeafFlagSet("auth logout")
 	return fs, fs.Bool("yes", false, "remove the current account's Keychain item without confirmation")
 }
 func migrateFlags() (*flag.FlagSet, *string) {
-	fs := emptyHelpFlags("auth migrate")
+	fs := newLeafFlagSet("auth migrate")
 	return fs, fs.String("to", "", "credential destination (keychain)")
 }
 

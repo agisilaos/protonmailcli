@@ -7,7 +7,7 @@ import (
 
 func TestMailboxActionListTypedResponse(t *testing.T) {
 	boxes := []mailboxInfo{{ID: "inbox", Name: "INBOX", Kind: "system"}}
-	data, changed, err := mailboxAction("list", nil, boxes, "local")
+	data, changed, err := mailboxAction("list", "", boxes, "local")
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -25,7 +25,7 @@ func TestMailboxActionListTypedResponse(t *testing.T) {
 
 func TestMailboxActionResolveTypedResponse(t *testing.T) {
 	boxes := []mailboxInfo{{ID: "all_mail", Name: "All Mail", Kind: "system"}}
-	data, changed, err := mailboxAction("resolve", []string{"--name", "all_mail"}, boxes, "imap")
+	data, changed, err := mailboxAction("resolve", "all_mail", boxes, "imap")
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -43,7 +43,7 @@ func TestMailboxActionResolveTypedResponse(t *testing.T) {
 
 func TestMailboxAmbiguityHintQuotesExactShellArguments(t *testing.T) {
 	boxes := []mailboxInfo{{ID: "cost_usd", Name: "Cost $USD's"}, {ID: "cost_usd", Name: "Cost-USD"}}
-	_, _, err := mailboxAction("resolve", []string{"--name", "cost_usd"}, boxes, "imap")
+	_, _, err := mailboxAction("resolve", "cost_usd", boxes, "imap")
 	failure, ok := err.(cliError)
 	if !ok || !strings.Contains(failure.hint, `'Cost $USD'\''s'`) || !strings.Contains(failure.hint, "'Cost-USD'") {
 		t.Fatalf("hint must preserve each name when pasted into a shell: %v (%v)", failure.hint, err)

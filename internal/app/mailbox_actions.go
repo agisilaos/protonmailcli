@@ -10,16 +10,36 @@ import (
 	"protonmailcli/internal/model"
 )
 
-func mailboxAction(action string, args []string, boxes []mailboxInfo, source string) (any, bool, error) {
+func (r commandRoute) mailbox(cfg config.Config, st *model.State) (any, bool, error) {
+	var name string
+	switch r.action {
+	case "resolve":
+		name = r.stringFlag("name")
+	case "list":
+	default:
+		return nil, false, cliError{exit: 2, code: "usage_error", msg: "unknown mailbox action: " + r.action}
+	}
+	if r.local {
+		boxes := []mailboxInfo{
+			{ID: "inbox", Name: "INBOX", Kind: "system", Count: len(st.Messages)},
+			{ID: "drafts", Name: "Drafts", Kind: "system", Count: len(st.Drafts)},
+			{ID: "sent", Name: "Sent", Kind: "system", Count: len(st.Messages)},
+		}
+		return mailboxAction(r.action, name, boxes, "local")
+	}
+	boxes, err := listIMAPMailboxes(cfg, st)
+	if err != nil {
+		return nil, false, err
+	}
+	return mailboxAction(r.action, name, boxes, "imap")
+}
+
+func mailboxAction(action, name string, boxes []mailboxInfo, source string) (any, bool, error) {
 	switch action {
 	case "list":
 		return mailboxListResponse{Mailboxes: boxes, Count: len(boxes)}, false, nil
 	case "resolve":
-		fs, opts := newMailboxResolveFlags()
-		if err := fs.Parse(args); err != nil {
-			return nil, false, cliError{exit: 2, code: "usage_error", msg: err.Error()}
-		}
-		mailbox, matchedBy, ambiguous, err := resolveMailboxQuery(boxes, opts.name)
+		mailbox, matchedBy, ambiguous, err := resolveMailboxQuery(boxes, name)
 		if err != nil {
 			return nil, false, mailboxResolutionError(err, ambiguous, "--name")
 		}

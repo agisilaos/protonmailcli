@@ -77,10 +77,11 @@ func (a App) runCommand(args []string) int {
 		return 0
 	}
 
-	return a.runConfigured(rest, g, local, requestID, start)
+	return a.runConfigured(&leaf, g, local, requestID, start)
 }
 
-func (a App) runConfigured(rest []string, g globalOptions, local bool, requestID string, start time.Time) int {
+func (a App) runConfigured(leaf *leafCommand, g globalOptions, local bool, requestID string, start time.Time) int {
+	rest := leaf.args
 	if g.config == "" {
 		g.config = config.DefaultConfigPath()
 	}
@@ -111,7 +112,7 @@ func (a App) runConfigured(rest []string, g globalOptions, local bool, requestID
 		return a.exitWithError(err, fallbackMode(g.mode), g.profile, requestID, start)
 	}
 	cfg.AllowKeychainUI = !g.noInput && !g.dryRun && a.stdinIsTTY()
-	route := commandRoute{resource: rest[0], local: local}
+	route := commandRoute{resource: rest[0], local: local, flags: leaf.flags}
 	if len(rest) > 1 {
 		route.action, route.args = rest[1], rest[2:]
 	}

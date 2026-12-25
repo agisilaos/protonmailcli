@@ -128,18 +128,21 @@ func leafFlags(path string, local bool) *flag.FlagSet {
 		return fs
 	case "draft list":
 		if local {
-			return emptyHelpFlags(path)
+			return newLeafFlagSet(path)
 		}
 		fs, _ := newIMAPDraftListFlags()
 		return fs
 	case "tag add", "tag remove":
-		fs, _ := newIMAPTagAddRemoveFlags()
+		fs := newLeafFlagSet("tag add/remove")
+		fs.String("message-id", "", "message id")
+		fs.String("tag", "", "tag name")
 		return fs
 	case "tag create":
-		fs, _ := newIMAPTagCreateFlags()
+		fs := newLeafFlagSet(path)
+		fs.String("name", "", "tag name")
 		return fs
 	case "tag list":
-		return emptyHelpFlags(path)
+		return newLeafFlagSet(path)
 	case "search messages", "search drafts":
 		if local {
 			fs, _ := newLocalSearchFlags()
@@ -148,7 +151,8 @@ func leafFlags(path string, local bool) *flag.FlagSet {
 		fs, _ := newIMAPSearchFlags()
 		return fs
 	case "mailbox resolve":
-		fs, _ := newMailboxResolveFlags()
+		fs := newLeafFlagSet(path)
+		fs.String("name", "", "mailbox id or name")
 		return fs
 	case "filter test", "filter apply":
 		fs, _ := newLocalFilterTestApplyFlags()
@@ -172,13 +176,13 @@ func leafFlags(path string, local bool) *flag.FlagSet {
 		fs, _ := newAuthLoginFlags()
 		return fs
 	case "mailbox list", "filter list", "auth status", "bridge account list", "doctor", "completion":
-		return emptyHelpFlags(path)
+		return newLeafFlagSet(path)
 	default:
 		return nil
 	}
 }
 
-func emptyHelpFlags(name string) *flag.FlagSet {
+func newLeafFlagSet(name string) *flag.FlagSet {
 	fs := flag.NewFlagSet(name, flag.ContinueOnError)
 	fs.SetOutput(io.Discard)
 	return fs

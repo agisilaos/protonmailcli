@@ -1,6 +1,7 @@
 package app
 
 import (
+	"bytes"
 	"errors"
 	"flag"
 	"fmt"
@@ -113,4 +114,13 @@ Global flags:
   --json --plain --no-input --dry-run --profile <name> --config <path> --state <path>
   --expect-account <username>  Require this Bridge account for mail, logout or migration
   -h, --help  --version`)
+}
+
+func usageForFlagSet(fs *flag.FlagSet) string {
+	var b bytes.Buffer
+	prev := fs.Output()
+	fs.SetOutput(&b)
+	fs.PrintDefaults()
+	fs.SetOutput(prev)
+	return strings.TrimRight("Usage of "+fs.Name()+":\n"+b.String(), "\n") + "\n\n" + commandHelpNotes(fs.Name())
 }

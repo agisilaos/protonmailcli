@@ -1,8 +1,6 @@
 package app
 
 import (
-	"bytes"
-	"flag"
 	"sort"
 	"strings"
 
@@ -11,115 +9,69 @@ import (
 	"protonmailcli/internal/model"
 )
 
-var smtpSendFn = bridge.Send
-
-func (a App) cmdMailboxIMAP(action string, args []string, g globalOptions, cfg config.Config, st *model.State) (any, bool, error) {
-	if action != "list" && action != "resolve" {
-		return nil, false, cliError{exit: 2, code: "usage_error", msg: "unknown mailbox action: " + action}
-	}
-	if action == "resolve" {
-		fs, _ := newMailboxResolveFlags()
-		if helpData, handled, err := parseFlagSetWithHelp(fs, args, g, "mailbox resolve", a.Stdout); err != nil {
-			return nil, false, err
-		} else if handled {
-			return helpData, false, nil
-		}
-	}
+func listIMAPMailboxes(cfg config.Config, st *model.State) ([]mailboxInfo, error) {
 	c, _, _, err := bridgeClient(cfg, st, "")
 	if err != nil {
-		return nil, false, err
+		return nil, err
 	}
 	defer c.Close()
 	boxes, err := c.ListMailboxes()
 	if err != nil {
-		return nil, false, cliError{exit: 4, code: "imap_list_failed", msg: err.Error()}
+		return nil, cliError{exit: 4, code: "imap_list_failed", msg: err.Error()}
 	}
 	res := make([]mailboxInfo, 0, len(boxes))
 	for _, b := range boxes {
 		id, kind := classifyMailbox(b.Name, b.Flags...)
 		res = append(res, mailboxInfo{ID: id, Name: b.Name, Kind: kind})
 	}
-	return mailboxAction(action, args, res, "imap")
+	return res, nil
 }
 
-func (a App) cmdTagIMAP(action string, args []string, g globalOptions, cfg config.Config, st *model.State) (any, bool, error) {
-	var c *bridge.IMAPClient
-	ensureClient := func() error {
-		if c != nil {
-			return nil
+func (r commandRoute) imapTag(g globalOptions, cfg config.Config, st *model.State) (any, bool, error) {
+	switch r.action {
+	case "create":
+		name := r.stringFlag("name")
+		if strings.TrimSpace(name) == "" {
+			return nil, false, cliError{exit: 2, code: "validation_error", msg: "--name required"}
 		}
-		client, _, _, err := bridgeClient(cfg, st, "")
-		if err != nil {
-			return err
-		}
-		c = client
-		return nil
+		return tagCreateResponse{Tag: tagInfo{Name: name}, Changed: false, Source: "imap"}, false, nil
+	case "list", "add", "remove":
+	default:
+		return nil, false, cliError{exit: 2, code: "usage_error", msg: "unknown tag action: " + r.action}
 	}
-	defer func() {
-		if c != nil {
-			_ = c.Close()
-		}
-	}()
-	switch action {
-	case "list":
-		if len(args) > 0 {
-			fs := emptyHelpFlags("tag list")
-			if helpData, handled, err := parseFlagSetWithHelp(fs, args, g, "tag list", a.Stdout); err != nil {
-				return nil, false, err
-			} else if handled {
-				return helpData, false, nil
-			}
-		}
-		if err := ensureClient(); err != nil {
-			return nil, false, err
-		}
+	c, _, _, err := bridgeClient(cfg, st, "")
+	if err != nil {
+		return nil, false, err
+	}
+	defer c.Close()
+	if r.action == "list" {
 		msgs, err := c.ListMessages("INBOX", "ALL")
 		if err != nil {
 			return nil, false, cliError{exit: 4, code: "imap_tag_list_failed", msg: err.Error()}
 		}
 		out := sortedUserKeywords(msgs)
 		return tagListResponse{Tags: out, Count: len(out), Source: "imap"}, false, nil
-	case "create":
-		fs, opts := newIMAPTagCreateFlags()
-		if helpData, handled, err := parseFlagSetWithHelp(fs, args, g, "tag create", a.Stdout); err != nil {
-			return nil, false, err
-		} else if handled {
-			return helpData, false, nil
-		}
-		if strings.TrimSpace(opts.name) == "" {
-			return nil, false, cliError{exit: 2, code: "validation_error", msg: "--name required"}
-		}
-		return tagCreateResponse{Tag: tagInfo{Name: opts.name}, Changed: false, Source: "imap"}, false, nil
-	case "add", "remove":
-		fs, opts := newIMAPTagAddRemoveFlags()
-		if helpData, handled, err := parseFlagSetWithHelp(fs, args, g, "tag "+action, a.Stdout); err != nil {
-			return nil, false, err
-		} else if handled {
-			return helpData, false, nil
-		}
-		if err := ensureClient(); err != nil {
-			return nil, false, err
-		}
-		mailbox, uid, err := parseMailboxUID(opts.msgID, "INBOX")
-		if err != nil {
-			return nil, false, cliError{exit: 2, code: "validation_error", msg: err.Error()}
-		}
-		if strings.TrimSpace(opts.tag) == "" {
-			return nil, false, cliError{exit: 2, code: "validation_error", msg: "--tag required"}
-		}
-		if err := bridge.ValidateKeyword(opts.tag); err != nil {
-			return nil, false, cliError{exit: 2, code: "validation_error", msg: err.Error()}
-		}
-		if g.dryRun {
-			return tagUpdateResponse{MessageID: imapMessageIDForMailbox(mailbox, uid), Tag: opts.tag, Changed: false, Source: "imap"}, false, nil
-		}
-		if err := c.SetKeyword(mailbox, uid, opts.tag, action == "add"); err != nil {
+	}
+	return updateIMAPTag(c, r.stringFlag("message-id"), r.stringFlag("tag"), r.action == "add", g.dryRun)
+}
+
+func updateIMAPTag(c *bridge.IMAPClient, messageID, tag string, add, dryRun bool) (any, bool, error) {
+	mailbox, uid, err := parseMailboxUID(messageID, "INBOX")
+	if err != nil {
+		return nil, false, cliError{exit: 2, code: "validation_error", msg: err.Error()}
+	}
+	if strings.TrimSpace(tag) == "" {
+		return nil, false, cliError{exit: 2, code: "validation_error", msg: "--tag required"}
+	}
+	if err := bridge.ValidateKeyword(tag); err != nil {
+		return nil, false, cliError{exit: 2, code: "validation_error", msg: err.Error()}
+	}
+	if !dryRun {
+		if err := c.SetKeyword(mailbox, uid, tag, add); err != nil {
 			return nil, false, cliError{exit: 4, code: "imap_tag_update_failed", msg: err.Error()}
 		}
-		return tagUpdateResponse{MessageID: imapMessageIDForMailbox(mailbox, uid), Tag: opts.tag, Changed: true, Source: "imap"}, false, nil
-	default:
-		return nil, false, cliError{exit: 2, code: "usage_error", msg: "unknown tag action: " + action}
 	}
+	return tagUpdateResponse{MessageID: imapMessageIDForMailbox(mailbox, uid), Tag: tag, Changed: !dryRun, Source: "imap"}, false, nil
 }
 
 func sortedUserKeywords(msgs []bridge.DraftMessage) []string {
@@ -138,13 +90,4 @@ func sortedUserKeywords(msgs []bridge.DraftMessage) []string {
 	}
 	sort.Strings(out)
 	return out
-}
-
-func usageForFlagSet(fs *flag.FlagSet) string {
-	var b bytes.Buffer
-	prev := fs.Output()
-	fs.SetOutput(&b)
-	fs.PrintDefaults()
-	fs.SetOutput(prev)
-	return strings.TrimRight("Usage of "+fs.Name()+":\n"+b.String(), "\n") + "\n\n" + commandHelpNotes(fs.Name())
 }
