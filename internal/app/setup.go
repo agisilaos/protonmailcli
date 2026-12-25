@@ -212,7 +212,13 @@ func (a App) cmdSetup(args []string, g globalOptions, cfgPath string) error {
 				return err
 			}
 			defer itemLock.Close()
-			check, err = a.setupKeychain(cfg, check)
+			checkConfig := check
+			check, err = a.setupKeychain(cfg, func() error {
+				if !validCredentialLock(itemLock) {
+					return configurationChanged()
+				}
+				return checkConfig()
+			})
 			if err != nil {
 				return err
 			}

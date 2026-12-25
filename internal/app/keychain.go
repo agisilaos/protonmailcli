@@ -7,6 +7,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"strings"
 	"time"
@@ -138,6 +139,11 @@ func checkBridgeConfig(path string, expected config.Bridge) error {
 		return configurationChanged()
 	}
 	return nil
+}
+
+func validCredentialLock(lock io.Closer) bool {
+	held, ok := lock.(interface{ Valid() bool })
+	return !ok || held.Valid()
 }
 
 func lockCredential(cfg config.Config, user string) (io.Closer, error) {
@@ -297,7 +303,7 @@ func (g globalOptions) checkAuthSelection(cfg config.Config, selected *model.Sta
 		return authStateChanged()
 	}
 	current, err := g.authWriter.Load()
-	if err != nil || effectiveBridgeUsername(cfg, &current) != effectiveBridgeUsername(cfg, selected) || current.Auth.Username != selected.Auth.Username || current.Auth.PasswordFile != selected.Auth.PasswordFile {
+	if err != nil || !reflect.DeepEqual(current, *selected) {
 		return authStateChanged()
 	}
 	return nil
@@ -349,7 +355,7 @@ func (a App) keychainAuth(action string, args []string, g globalOptions, cfg con
 	}
 	var lock *store.ConfigurationLock
 	check := func() error {
-		if !lock.Valid() {
+		if !lock.Valid() || !validCredentialLock(itemLock) {
 			return configurationChanged()
 		}
 		current, err := filepath.EvalSymlinks(config.Expand(g.config))
@@ -505,7 +511,7 @@ func migrateCredentials(args []string, g globalOptions, cfg config.Config, st *m
 		if err := original.check(lock.Path); err != nil {
 			return err
 		}
-		if !lock.Valid() {
+		if !lock.Valid() || !validCredentialLock(itemLock) {
 			return configurationChanged()
 		}
 		if err := g.checkAuthSelection(cfg, st); err != nil {

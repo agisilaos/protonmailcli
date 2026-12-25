@@ -90,3 +90,5 @@ func (lock windowsWriterLock) Close() error {
 	err := windows.UnlockFileEx(windows.Handle(lock.file.Fd()), 0, 1, 0, &windows.Overlapped{})
 	return errors.Join(err, lock.file.Close())
 }
+
+func (lock windowsWriterLock) Stat() (os.FileInfo, error) { return lock.file.Stat() }

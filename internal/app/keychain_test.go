@@ -645,7 +645,11 @@ func TestMigrationDetectsReplacedStateDirectory(t *testing.T) {
 	defer w.Close()
 	g := globalOptions{authWriter: w}
 	cfg := config.Default()
-	st := &model.State{}
+	original, err := w.Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	st := &original
 	if err := g.checkAuthSelection(cfg, st); err != nil {
 		t.Fatal(err)
 	}
@@ -1099,5 +1103,28 @@ func TestStateWriterRejectsLockAlias(t *testing.T) {
 	runAuthFixture(t, []string{"--json", "--config", path, "--state", state}, 6, "bridge", "account", "use", "--username", "a")
 	if _, err := os.Stat(state); !os.IsNotExist(err) {
 		t.Fatal("wrote state at credential lock")
+	}
+}
+
+func TestKeychainLogoutPreservesConcurrentHistory(t *testing.T) {
+	v := useMemoryVault(t)
+	dir := t.TempDir()
+	path := filepath.Join(dir, "config.toml")
+	state := filepath.Join(dir, "state.json")
+	cfg := config.Default()
+	cfg.Bridge.CredentialStore = "keychain"
+	cfg.Bridge.Username = "a"
+	if err := config.Save(path, cfg); err != nil {
+		t.Fatal(err)
+	}
+	vault = stateChangeOnDelete{v, func() {
+		if err := os.WriteFile(state, []byte(`{"bridge":{"keychainUsernames":["new"]}}`), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}}
+	runAuthFixture(t, []string{"--json", "--config", path, "--state", state}, 6, "auth", "logout", "--yes")
+	saved, err := store.New(state).Load()
+	if err != nil || len(saved.Bridge.KeychainUsernames) != 1 || saved.Bridge.KeychainUsernames[0] != "new" {
+		t.Fatal("lost account history")
 	}
 }

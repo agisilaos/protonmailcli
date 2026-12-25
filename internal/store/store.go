@@ -41,8 +41,24 @@ type Writer struct {
 	directory    *os.File
 }
 
+func validSidecar(lock io.Closer, path string) bool {
+	file, ok := lock.(interface{ Stat() (os.FileInfo, error) })
+	if !ok {
+		return false
+	}
+	held, err := file.Stat()
+	if err != nil {
+		return false
+	}
+	current, err := os.Lstat(path)
+	return err == nil && current.Mode().IsRegular() && current.Size() == 0 && os.SameFile(held, current)
+}
+
 // Valid checks both the caller's alias and the pinned state directory.
 func (w *Writer) Valid() bool {
+	if !validSidecar(w.Closer, w.path+".lock") {
+		return false
+	}
 	if w.directory == nil {
 		return true
 	}
@@ -199,6 +215,9 @@ type ConfigurationLock struct {
 
 // Valid rejects both retargeted aliases and replacement directories.
 func (l *ConfigurationLock) Valid() bool {
+	if !validSidecar(l.Closer, l.Path+".credentials.lock") {
+		return false
+	}
 	for _, dir := range []string{l.sourceParent, filepath.Dir(l.Path)} {
 		info, err := os.Stat(dir)
 		if err != nil || !os.SameFile(info, l.parent) {

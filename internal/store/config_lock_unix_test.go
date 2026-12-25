@@ -115,3 +115,33 @@ func TestConfigurationLockCreationRequiresOwner(t *testing.T) {
 		t.Fatal("unexpected lock creation policy")
 	}
 }
+
+func TestConfigurationAndStateLockReplacement(t *testing.T) {
+	dir := t.TempDir()
+	cfg := filepath.Join(dir, "config")
+	state := filepath.Join(dir, "state")
+	c, err := LockConfiguration(cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer c.Close()
+	s, err := New(state).LockWriter()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	for path, valid := range map[string]func() bool{cfg + ".credentials.lock": c.Valid, state + ".lock": s.Valid} {
+		if !valid() {
+			t.Fatal("valid lock rejected")
+		}
+		if err := os.Remove(path); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, nil, 0600); err != nil {
+			t.Fatal(err)
+		}
+		if valid() {
+			t.Fatal("lost lock accepted")
+		}
+	}
+}

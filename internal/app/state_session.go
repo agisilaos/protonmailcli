@@ -65,6 +65,7 @@ func (a App) dispatchWithState(route commandRoute, g globalOptions, cfg config.C
 			return nil, configurationChanged()
 		}
 	}
+	before := s.state
 	data, changed, err := a.dispatch(route, g, cfg, &s.state)
 	if err != nil || !changed || g.dryRun {
 		return data, err
@@ -88,8 +89,8 @@ func (a App) dispatchWithState(route commandRoute, g globalOptions, cfg config.C
 			return nil, err
 		}
 	}
-	if g.authWriter != nil && !g.authWriter.Valid() {
-		return nil, authStateChanged()
+	if err := g.checkAuthSelection(cfg, &before); err != nil {
+		return nil, err
 	}
 	if err := s.save(); err != nil {
 		return nil, err

@@ -37,14 +37,7 @@ func lockRecordTarget(statePath string, configuration bool) (io.Closer, error) {
 		}
 		return nil, err
 	}
-	if configuration {
-		return &recordConfigurationLock{file, owner}, nil
-	}
-	if err := file.Close(); err != nil {
-		_ = owner.Close()
-		return nil, err
-	}
-	return owner, nil
+	return &heldRecordLock{file, owner}, nil
 }
 
 type recordWriterLock struct {
@@ -156,9 +149,9 @@ func tryRecordFileLock(file *os.File) error {
 	}
 }
 
-type recordConfigurationLock struct {
+type heldRecordLock struct {
 	*os.File
 	owner *recordWriterLock
 }
 
-func (l *recordConfigurationLock) Close() error { return errors.Join(l.File.Close(), l.owner.Close()) }
+func (l *heldRecordLock) Close() error { return errors.Join(l.File.Close(), l.owner.Close()) }

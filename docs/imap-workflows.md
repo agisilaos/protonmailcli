@@ -453,7 +453,8 @@ initialize the state store or reserve keys.
 ### Batch exit status
 
 A completed batch with both successful and failed rows exits 10. When every
-row fails, an IMAP draft batch exits 4 and a send batch exits 1. Replaying a
+row fails, an IMAP draft batch exits 3 if every row reports `auth_missing`
+and 4 otherwise. A send batch with no successful rows exits 1. Replaying a
 completed command receipt preserves the batch status. A command that stops
 early can report a different error and only the rows processed so far. Pending
 send recovery uses exit 4 and is checked before backend access. Failed command-level
