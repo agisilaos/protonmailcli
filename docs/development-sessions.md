@@ -205,8 +205,9 @@ scripts/session prune
 Stop concurrent edits before running `scripts/session prune --apply`. It
 surveys again, so the preview does not reserve a fixed set of sessions.
 Like `end`, it moves each eligible checkout for a final inspection under the
-index lock. Inspection warnings, unreadable output or a default branch change that
-invalidates eligibility stop removal of that checkout. For eligible
+index lock. Warnings from status, index scans or ancestry checks, unreadable
+checkout inspection output and default branch changes that invalidate
+eligibility stop removal of that checkout. For eligible
 checkouts it creates an archive reference without overwriting an
 existing one, retains the files and unregisters only that checkout. Keep the
 printed archive paths for recovery.

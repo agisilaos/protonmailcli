@@ -760,7 +760,7 @@ def archive_checkout(main_checkout, checkout, session, session_base, head, archi
 
 def is_ancestor(ancestor, descendant, cwd=ROOT):
     try:
-        git("merge-base", "--is-ancestor", ancestor, descendant, cwd=cwd)
+        git("merge-base", "--is-ancestor", ancestor, descendant, cwd=cwd, reject_warnings=True)
         return True
     except subprocess.CalledProcessError:
         return False

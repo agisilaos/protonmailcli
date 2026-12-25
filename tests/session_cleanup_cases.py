@@ -267,3 +267,14 @@ if "symbolic-ref" in sys.argv and sys.argv[-1] == "refs/remotes/origin/HEAD":
         self.git(self.worktree, "update-ref", "SAVED_HEAD", saved)
         self.assertIn("additional worktree references", self.session(self.repo, "prune", "--apply"))
         self.assertEqual(self.git(self.worktree, "rev-parse", "SAVED_HEAD"), saved)
+
+    def test_prune_restores_checkout_on_final_ancestry_warning(self):
+        self.mark_landed()
+        env = self.git_wrapper("""
+if "merge-base" in sys.argv and not Path(os.environ["SESSION_TEST_WORKTREE"]).exists():
+    print("warning: incomplete ancestry check", file=sys.stderr)
+""")
+        result = self.session(self.repo, "prune", "--apply", status=1, **env)
+        self.assertIn("Git reported a warning", result)
+        self.assertTrue((self.worktree / "session-change").is_file())
+        self.assertEqual(self.git(self.repo, "for-each-ref", "refs/archive"), "")
