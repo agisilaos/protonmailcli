@@ -94,10 +94,6 @@ func parseUID(id string) (string, error) {
 	return v, nil
 }
 
-func imapMessageID(uid string) string {
-	return imapMessageIDForMailbox("INBOX", uid)
-}
-
 func imapMessageIDForMailbox(mailbox, uid string) string {
 	// The literal Drafts name must be distinguishable from older receipts that
 	// used imap:Drafts as an alias for whichever mailbox currently has the role.

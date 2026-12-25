@@ -174,18 +174,14 @@ func (f *fakeIMAPDraftClient) DraftMailboxName() (string, error) {
 	return f.draftMailbox, nil
 }
 
-func (f *fakeIMAPDraftClient) SearchUIDs(mailbox, criteria string) ([]string, error) {
-	_ = criteria
+func (f *fakeIMAPDraftClient) SearchUIDs(mailbox, _ string) ([]string, error) {
 	if f.searchUIDs == nil {
 		return []string{}, nil
 	}
 	return f.searchUIDs[mailbox], nil
 }
 
-func (f *fakeIMAPDraftClient) MoveUID(srcMailbox, uid, dstMailbox string) error {
-	_ = srcMailbox
-	_ = uid
-	_ = dstMailbox
+func (f *fakeIMAPDraftClient) MoveUID(string, string, string) error {
 	f.moved = true
 	return nil
 }

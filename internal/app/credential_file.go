@@ -11,8 +11,7 @@ import (
 )
 
 func readPasswordFile(path string) (string, error) {
-	// Nonblocking open also prevents a FIFO replacement between path inspection
-	// and open from stalling the command. Only regular files are read below.
+	// Open nonblocking so a FIFO cannot stall the command before f.Stat().
 	f, err := os.OpenFile(config.Expand(path), os.O_RDONLY|syscall.O_NONBLOCK, 0)
 	if err != nil {
 		return "", err

@@ -39,9 +39,8 @@ func (cmd *leafCommand) parse() {
 // positional data except completion's one shell name.
 func (cmd *leafCommand) validateArguments() error {
 	rest := cmd.args
-	// Parsing an empty argument list always succeeds. These resources have
-	// no standalone flags, so their second token can only name an action.
-	// Dispatch still checks the action and any required options.
+	// The resources below have no flags before the action.
+	// Dispatch still checks the action and required options.
 	if len(rest) == 1 {
 		return nil
 	}

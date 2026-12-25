@@ -136,7 +136,6 @@ func TestRecoveryCommandsPreserveAccountContext(t *testing.T) {
 				if !strings.Contains(line, "protonmailcli --json ") {
 					continue
 				}
-				// Execute the suggested command exactly as pasted in the new shell.
 				out, err := exec.Command(shell, "-c", line).CombinedOutput()
 				if err != nil {
 					t.Fatalf("suggested command %q: %v: %s", line, err, out)

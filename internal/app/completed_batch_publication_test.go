@@ -74,12 +74,8 @@ func TestDraftBatchReportsPublishedCheckpointFailure(t *testing.T) {
 			}
 			code, conflict := runWorkflow(t, args, strings.Replace(input, `"one"`, `"changed"`, 1))
 			commands, appended = peer.snapshot()
-			// A conflicting payload must be refused from saved state without
-			// opening another IMAP session, so the session count is what this
-			// asserts. Comparing the peer's total command count cannot: the
-			// client sends LOGOUT and closes without waiting for the peer to
-			// record it, so an earlier run's LOGOUT can land between two
-			// snapshots and move the total on its own.
+			// A conflict must open no new session. Count logins because the peer
+			// can record an earlier LOGOUT between snapshots.
 			wantSessions := 0
 			if fresh {
 				wantSessions = 1
