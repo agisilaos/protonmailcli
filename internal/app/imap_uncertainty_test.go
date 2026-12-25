@@ -1,147 +1,14 @@
 package app
 
 import (
-	"bufio"
 	"bytes"
-	"crypto/tls"
-	"encoding/pem"
 	"fmt"
 	"io"
-	"net"
-	"net/http/httptest"
-	"os"
-	"path/filepath"
-	"protonmailcli/internal/bridge"
-	"protonmailcli/internal/config"
-	"strconv"
 	"strings"
-	"sync/atomic"
 	"testing"
-	"time"
+
+	"protonmailcli/internal/bridge"
 )
-
-type imapTestEndpoint struct {
-	port        int
-	certificate []byte
-}
-
-func draftIMAPServer(t *testing.T, behavior string) (imapTestEndpoint, *atomic.Int32) {
-	t.Helper()
-	cert := httptest.NewTLSServer(nil)
-	tc := cert.TLS.Clone()
-	cert.Close()
-	l, err := net.Listen("tcp", "127.0.0.1:0")
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { l.Close() })
-	count := new(atomic.Int32)
-	go func() {
-		for {
-			c, e := l.Accept()
-			if e != nil {
-				return
-			}
-			go func(c net.Conn) {
-				defer c.Close()
-				c.SetDeadline(time.Now().Add(3 * time.Second))
-				fmt.Fprint(c, "* OK synthetic\r\n")
-				r := bufio.NewReader(c)
-				for {
-					line, e := r.ReadString('\n')
-					if e != nil {
-						return
-					}
-					fields := strings.Fields(line)
-					if len(fields) < 2 {
-						return
-					}
-					tag, cmd := fields[0], fields[1]
-					switch cmd {
-					case "STARTTLS":
-						fmt.Fprintf(c, "%s OK tls\r\n", tag)
-						c = tls.Server(c, tc)
-						if c.(*tls.Conn).Handshake() != nil {
-							return
-						}
-						r = bufio.NewReader(c)
-					case "LIST":
-						fmt.Fprintf(c, "* LIST () NIL Drafts\r\n%s OK listed\r\n", tag)
-					case "UID":
-						if len(fields) > 2 && fields[2] == "SEARCH" {
-							if behavior == "fetch-failure" {
-								fmt.Fprint(c, "* SEARCH 41\r\n")
-							} else {
-								fmt.Fprint(c, "* SEARCH\r\n")
-							}
-							fmt.Fprintf(c, "%s OK searched\r\n", tag)
-						} else if len(fields) > 2 && fields[2] == "FETCH" && behavior == "fetch-failure" {
-							fmt.Fprintf(c, "%s NO synthetic fetch failure\r\n", tag)
-						} else {
-							fmt.Fprintf(c, "%s OK done\r\n", tag)
-						}
-					case "APPEND":
-						if behavior == "reject" {
-							fmt.Fprintf(c, "%s NO rejected before literal\r\n", tag)
-							continue
-						}
-						n, e := strconv.Atoi(strings.Trim(fields[len(fields)-1], "{}"))
-						if e != nil {
-							return
-						}
-						fmt.Fprint(c, "+ ready\r\n")
-						if _, e = io.CopyN(io.Discard, r, int64(n+2)); e != nil {
-							return
-						}
-						number := count.Add(1)
-						if behavior == "hold" {
-							time.Sleep(3 * time.Second)
-							return
-						}
-						if behavior == "confirmed" || (behavior == "mixed" && number == 1) {
-							fmt.Fprintf(c, "%s OK [APPENDUID 123 %d] appended\r\n", tag, number)
-							continue
-						}
-						if behavior == "lost-completion" {
-							return
-						}
-						fmt.Fprintf(c, "%s OK appended\r\n", tag)
-					case "LOGOUT":
-						fmt.Fprintf(c, "%s OK bye\r\n", tag)
-						return
-					default:
-						fmt.Fprintf(c, "%s OK done\r\n", tag)
-					}
-				}
-			}(c)
-		}
-	}()
-	return imapTestEndpoint{port: l.Addr().(*net.TCPAddr).Port, certificate: tc.Certificates[0].Certificate[0]}, count
-}
-func imapCommandArgs(t *testing.T, endpoint imapTestEndpoint) []string {
-	t.Setenv("PMAIL_USE_LOCAL_STATE", "0")
-	t.Setenv("PMAIL_SMTP_PASSWORD", "synthetic-only")
-	root := t.TempDir()
-	cfg := config.Default()
-	cfg.Timeout = "2s"
-	cfg.Bridge.Host = "127.0.0.1"
-	cfg.Bridge.Username = "synthetic@example.invalid"
-	cfg.Bridge.TLSCertFile = filepath.Join(root, "trusted-fixture.pem")
-	configureIMAPTestEndpoint(t, &cfg, endpoint)
-	p := filepath.Join(root, "config.toml")
-	if err := config.Save(p, cfg); err != nil {
-		t.Fatal(err)
-	}
-	return []string{"--json", "--config", p, "--state", filepath.Join(root, "state.json")}
-}
-
-func configureIMAPTestEndpoint(t *testing.T, cfg *config.Config, endpoint imapTestEndpoint) {
-	t.Helper()
-	cfg.Bridge.IMAPPort = endpoint.port
-	if err := os.WriteFile(cfg.Bridge.TLSCertFile, pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: endpoint.certificate}), 0600); err != nil {
-		t.Fatal(err)
-	}
-}
 
 func TestUncertainDraftDoesNotAdvertiseRetry(t *testing.T) {
 	for _, behavior := range []string{"missing-uid", "lost-completion", "reject"} {

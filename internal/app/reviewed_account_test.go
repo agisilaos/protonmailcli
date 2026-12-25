@@ -3,23 +3,12 @@ package app
 import (
 	"os"
 	"os/exec"
-	"path/filepath"
 	"regexp"
 	"strings"
 	"testing"
 
 	"protonmailcli/internal/config"
 )
-
-func buildWorkflowCLI(t *testing.T) string {
-	t.Helper()
-	work := t.TempDir()
-	build := exec.Command("go", "build", "-o", filepath.Join(work, "protonmailcli"), "../../cmd/protonmailcli")
-	if out, err := build.CombinedOutput(); err != nil {
-		t.Fatalf("build: %v: %s", err, out)
-	}
-	return work
-}
 
 func TestFindAndSendRecipePreservesReviewedAccount(t *testing.T) {
 	bash, err := exec.LookPath("bash")

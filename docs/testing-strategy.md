@@ -43,6 +43,29 @@ When changing delivery code, verify that a missing acknowledgement cannot
 cause a keyed retry to dispatch again. Only an explicit IMAP APPEND rejection
 permits SMTP fallback. See [recovery rules](imap-workflows.md).
 
+## Shared fixtures
+
+Choose the fixture closest to the behavior under test.
+
+| Behavior | Fixture |
+| --- | --- |
+| Local CLI configuration, state and JSON output | [CLI helpers](../internal/app/cli_fixture_test.go) |
+| Bridge connection settings for loopback tests | [IMAP endpoint](../internal/app/imap_endpoint_fixture_test.go) |
+| Mailbox selection, message reads and draft writes | [IMAP workflow server](../internal/app/imap_workflow_fixture_test.go) |
+| Failed or uncertain draft creation | [APPEND fixtures](../internal/app/imap_append_fixture_test.go) |
+| SMTP delivery and recovery through the CLI | [SMTP capture](../internal/app/smtp_workflow_fixture_test.go) |
+| Individual IMAP commands and synthetic messages | [IMAP exchanges](../internal/bridge/imap_fixture_test.go) |
+| SMTP replies, certificates and TLS modes | [SMTP server](../internal/bridge/smtp_fixture_test.go) |
+
+The [session test runner](../tests/session-script-test.py) sets up the local
+repositories for the [end](../tests/session_end_cases.py),
+[rebase](../tests/session_rebase_cases.py) and [push](../tests/session_push_cases.py)
+cases. Run an individual case by its original name.
+
+```bash
+python3 tests/session-script-test.py SessionTests.test_end_refuses_a_matching_worktree_created_manually
+```
+
 ## Contract fixtures
 
 Run `go test ./internal/app -run TestContractFixtures -v`. The matcher checks

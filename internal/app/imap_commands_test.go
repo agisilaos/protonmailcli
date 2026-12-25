@@ -1,47 +1,13 @@
 package app
 
 import (
-	"bytes"
 	"errors"
-	"flag"
-	"io"
-	"strings"
 	"testing"
 
 	"protonmailcli/internal/bridge"
 	"protonmailcli/internal/config"
 	"protonmailcli/internal/model"
 )
-
-func TestLoadBodyFromStdinFlag(t *testing.T) {
-	body, err := loadBody(strings.NewReader("stdin body"), "", "", true)
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-	if body != "stdin body" {
-		t.Fatalf("unexpected body: %q", body)
-	}
-}
-
-func TestLoadBodyRejectsMultipleBodyInputs(t *testing.T) {
-	_, err := loadBody(nil, "inline", "", true)
-	if err == nil {
-		t.Fatalf("expected error")
-	}
-}
-
-func TestUsageForFlagSet(t *testing.T) {
-	fs := flag.NewFlagSet("draft create-many", flag.ContinueOnError)
-	fs.String("file", "", "manifest json path or -")
-	fs.Bool("stdin", false, "read manifest json from stdin")
-	usage := usageForFlagSet(fs)
-	if !strings.Contains(usage, "Usage of draft create-many:") {
-		t.Fatalf("missing usage heading: %s", usage)
-	}
-	if !strings.Contains(usage, "-file") || !strings.Contains(usage, "-stdin") {
-		t.Fatalf("missing expected flags: %s", usage)
-	}
-}
 
 func TestSaveDraftWithFallbackWhenAppendFails(t *testing.T) {
 	prevSend := smtpSendFn
@@ -95,34 +61,6 @@ func TestSaveDraftWithFallbackReturnsAppendPathOnSuccess(t *testing.T) {
 	}
 }
 
-func TestJSONErrorEnvelopeHasCodeAndRetryable(t *testing.T) {
-	t.Setenv("PMAIL_USE_LOCAL_STATE", "1")
-	tmp := t.TempDir()
-	cfg := config.Default()
-	cfg.Bridge.Username = "me@example.com"
-	cfgPath := tmp + "/config.toml"
-	statePath := tmp + "/state.json"
-	if err := config.Save(cfgPath, cfg); err != nil {
-		t.Fatalf("save config: %v", err)
-	}
-
-	var stdout bytes.Buffer
-	exit := Run([]string{"--json", "--config", cfgPath, "--state", statePath, "message", "send", "--draft-id", "missing"}, bytes.NewBuffer(nil), &stdout, io.Discard)
-	if exit == 0 {
-		t.Fatalf("expected non-zero exit")
-	}
-	out := stdout.String()
-	if !strings.Contains(out, `"code":"not_found"`) {
-		t.Fatalf("expected error code in json: %s", out)
-	}
-	if !strings.Contains(out, `"retryable":false`) {
-		t.Fatalf("expected retryable marker in json: %s", out)
-	}
-	if !strings.Contains(out, `"category":"not_found"`) {
-		t.Fatalf("expected category marker in json: %s", out)
-	}
-}
-
 func TestSortedUserKeywords(t *testing.T) {
 	msgs := []bridge.DraftMessage{
 		{Flags: []string{"zeta", "\\Seen", "alpha"}},
@@ -140,49 +78,6 @@ func TestSortedUserKeywords(t *testing.T) {
 		}
 	}
 }
-
-type fakeIMAPDraftClient struct {
-	appendErr    error
-	appendUID    string
-	draftMailbox string
-	searchUIDs   map[string][]string
-	moved        bool
-}
-
-func (f *fakeIMAPDraftClient) TLSPolicy() *bridge.TLSPolicy { return nil }
-
-func (f *fakeIMAPDraftClient) AppendDraft(raw string) (string, error) {
-	if f.appendErr != nil {
-		return "", f.appendErr
-	}
-	if f.appendUID == "" {
-		return "1", nil
-	}
-	return f.appendUID, nil
-}
-
-func (f *fakeIMAPDraftClient) ExamineDraftDestination() error { return nil }
-
-func (f *fakeIMAPDraftClient) DraftMailboxName() (string, error) {
-	if f.draftMailbox == "" {
-		return "Drafts", nil
-	}
-	return f.draftMailbox, nil
-}
-
-func (f *fakeIMAPDraftClient) SearchUIDs(mailbox, _ string) ([]string, error) {
-	if f.searchUIDs == nil {
-		return []string{}, nil
-	}
-	return f.searchUIDs[mailbox], nil
-}
-
-func (f *fakeIMAPDraftClient) MoveUID(string, string, string) error {
-	f.moved = true
-	return nil
-}
-
-func (f *fakeIMAPDraftClient) Close() error { return nil }
 
 func TestUncertainAppendDoesNotAttemptSMTPFallback(t *testing.T) {
 	primary := &fakeIMAPDraftClient{appendErr: bridge.ErrAppendUncertain}
