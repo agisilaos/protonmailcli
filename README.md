@@ -25,20 +25,20 @@ Start Bridge and find the host, ports, username and Bridge password for your
 account. Save the Bridge password in a private file outside the repository and enter
 its path during setup. Keep your Proton account password out of the CLI.
 
+Setup writes a new configuration. For an existing installation, review
+[configuration and credentials](docs/config-and-security.md) before rerunning it.
+
+**SMTP security.** If Bridge uses SSL/TLS, look for `smtp-implicit-tls` in
+`protonmailcli setup --help`. On a supported build, enter `1025 implicit` at the
+SMTP port prompt, substituting your port. For non-interactive setup, add
+`--smtp-implicit-tls`. For an existing config set `smtp_implicit_tls = true`
+under `[bridge]`. The default remains STARTTLS.
+
 ```bash
 protonmailcli setup --interactive
 protonmailcli --json doctor
 protonmailcli --json mailbox list
 ```
-
-Setup writes a new configuration. For an existing installation, review
-[configuration and credentials](docs/config-and-security.md) before rerunning it.
-
-**SMTP security.** If Bridge uses SSL/TLS, check for `--smtp-implicit-tls` in
-`protonmailcli setup --help`. On a supported build, enter `1025 implicit` at the
-SMTP port prompt, substituting your port. For non-interactive setup, add
-`--smtp-implicit-tls`. For an existing config set `smtp_implicit_tls = true`
-under `[bridge]`. The default remains STARTTLS.
 
 `doctor` checks local prerequisites. Builds with implicit TLS support also
 verify IMAP and SMTP TLS without logging in. Use `mailbox list` to check authenticated access.
