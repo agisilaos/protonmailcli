@@ -29,7 +29,7 @@ func TestLogoutReleasesItemWhenConfigurationBusy(t *testing.T) {
 	released := 0
 	app.vault = observeUnlock{v, func() { released++ }}
 	st := model.State{Auth: model.AuthState{Username: cfg.Bridge.Username, LoggedIn: true}}
-	_, changed, err := app.cmdAuth("logout", []string{"--yes"}, globalOptions{config: path}, cfg, &st)
+	_, changed, err := app.cmdAuth(accountTestRoute(t, "auth", "logout", "--yes"), globalOptions{config: path}, cfg, &st)
 	if ce, ok := err.(cliError); !ok || ce.exit != 6 || ce.code != "state_busy" || changed {
 		t.Fatalf("configuration contention: changed=%v err=%v", changed, err)
 	}

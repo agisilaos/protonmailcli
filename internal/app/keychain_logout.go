@@ -10,12 +10,8 @@ import (
 	"protonmailcli/internal/model"
 )
 
-func (a App) confirmKeychainLogout(args []string, cfg config.Config, user string) error {
-	fs, yes := logoutFlags()
-	if err := fs.Parse(args); err != nil {
-		return err
-	}
-	if *yes {
+func (a App) confirmKeychainLogout(yes bool, cfg config.Config, user string) error {
+	if yes {
 		_, err := fmt.Fprintf(a.Stderr, "Removing the saved Keychain password for %s.\n", credentialTarget(cfg, user))
 		return err
 	}
@@ -31,10 +27,10 @@ func (a App) confirmKeychainLogout(args []string, cfg config.Config, user string
 	return cliError{exit: 7, code: "confirmation_required", msg: fmt.Sprintf("Keychain logout for %q was not confirmed", user), hint: "Review --dry-run auth logout before using auth logout --yes."}
 }
 
-func (a App) keychainLogout(args []string, change *keychainChange, st *model.State) (any, bool, error) {
+func (a App) keychainLogout(yes bool, change *keychainChange, st *model.State) (any, bool, error) {
 	cfg, user := change.cfg, change.user
 	now := time.Now().UTC()
-	if err := a.confirmKeychainLogout(args, cfg, user); err != nil {
+	if err := a.confirmKeychainLogout(yes, cfg, user); err != nil {
 		return nil, false, err
 	}
 	if err := change.lockAndCheck(); err != nil {

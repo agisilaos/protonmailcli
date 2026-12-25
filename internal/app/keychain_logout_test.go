@@ -21,7 +21,7 @@ func TestLogoutEOFIsNotConfirmation(t *testing.T) {
 	cfg.AllowKeychainUI = true
 	for _, answer := range []string{"", "y"} {
 		app.Stdin, app.Stderr = strings.NewReader(answer), &bytes.Buffer{}
-		_, _, err := app.keychainAuth("logout", nil, globalOptions{}, cfg, &model.State{})
+		_, _, err := app.keychainAuth(accountTestRoute(t, "auth", "logout"), globalOptions{}, cfg, &model.State{})
 		if ce, ok := err.(cliError); !ok || ce.exit != 7 || v.deletes != 0 {
 			t.Fatalf("EOF: %v", err)
 		}
@@ -53,7 +53,7 @@ func TestLogoutRechecksConfirmedEndpoint(t *testing.T) {
 	}}
 	var prompt bytes.Buffer
 	app.Stdin, app.Stderr = input, &prompt
-	_, _, err := app.keychainAuth("logout", nil, globalOptions{config: path}, cfg, &model.State{})
+	_, _, err := app.keychainAuth(accountTestRoute(t, "auth", "logout"), globalOptions{config: path}, cfg, &model.State{})
 	if ce, ok := err.(cliError); !ok || ce.exit != 6 || v.deletes != 0 || !strings.Contains(prompt.String(), "IMAP 1143, SMTP 1025") {
 		t.Fatalf("err %v prompt %s", err, &prompt)
 	}
@@ -113,7 +113,7 @@ func TestKeychainLogoutPreservesOtherSession(t *testing.T) {
 	st.Auth.LoggedIn = true
 	st.Bridge.ActiveUsername = "b"
 	app.Stderr = &bytes.Buffer{}
-	_, _, err := app.keychainAuth("logout", []string{"--yes"}, globalOptions{config: path}, cfg, st)
+	_, _, err := app.keychainAuth(accountTestRoute(t, "auth", "logout", "--yes"), globalOptions{config: path}, cfg, st)
 	if err != nil || !st.Auth.LoggedIn || st.Auth.LastLogoutAt != nil {
 		t.Fatalf("unrelated session changed: %v", err)
 	}

@@ -10,11 +10,7 @@ import (
 	"protonmailcli/internal/store"
 )
 
-func (a App) cmdSetup(args []string, g globalOptions, cfgPath string) error {
-	fs, opts := newSetupFlags()
-	if err := fs.Parse(args); err != nil {
-		return cliError{exit: 2, code: "usage_error", msg: err.Error()}
-	}
+func (a App) cmdSetup(opts *setupFlags, g globalOptions, cfgPath string) error {
 	if err := opts.validate(g.noInput); err != nil {
 		return err
 	}

@@ -10,14 +10,14 @@ import (
 	"protonmailcli/internal/model"
 )
 
-func (a App) cmdAuth(action string, args []string, g globalOptions, cfg config.Config, st *model.State) (any, bool, error) {
-	if action == "migrate" {
-		return a.migrateCredentials(args, g, cfg, st)
+func (a App) cmdAuth(route commandRoute, g globalOptions, cfg config.Config, st *model.State) (any, bool, error) {
+	if route.action == "migrate" {
+		return a.migrateCredentials(route.stringFlag("to"), g, cfg, st)
 	}
 	if cfg.Bridge.CredentialStore == "keychain" {
-		return a.keychainAuth(action, args, g, cfg, st)
+		return a.keychainAuth(route, g, cfg, st)
 	}
-	switch action {
+	switch route.action {
 	case "status":
 		return authStatusResponse{
 			LoggedIn:     st.Auth.LoggedIn,
@@ -25,12 +25,8 @@ func (a App) cmdAuth(action string, args []string, g globalOptions, cfg config.C
 			PasswordFile: coalesce(st.Auth.PasswordFile, cfg.Bridge.PasswordFile),
 		}, false, nil
 	case "login":
-		fs, opts := newAuthLoginFlags()
-		if err := fs.Parse(args); err != nil {
-			return nil, false, cliError{exit: 2, code: "usage_error", msg: err.Error()}
-		}
-		user := opts.username
-		passFile := opts.passwordFile
+		user := route.stringFlag("username")
+		passFile := route.stringFlag("password-file")
 		if user == "" {
 			user = cfg.Bridge.Username
 		}
@@ -76,18 +72,18 @@ func (a App) cmdAuth(action string, args []string, g globalOptions, cfg config.C
 		st.Auth.LastLogoutAt = &now
 		return authLoginResponse{LoggedIn: false}, true, nil
 	default:
-		return nil, false, cliError{exit: 2, code: "usage_error", msg: "unknown auth action: " + action}
+		return nil, false, cliError{exit: 2, code: "usage_error", msg: "unknown auth action: " + route.action}
 	}
 }
 
-func cmdBridge(action string, args []string, cfg config.Config, st *model.State) (any, bool, error) {
-	if action != "account" {
+func cmdBridge(route commandRoute, cfg config.Config, st *model.State) (any, bool, error) {
+	if route.action != "account" {
 		return nil, false, cliError{exit: 2, code: "usage_error", msg: "bridge supports account"}
 	}
-	if len(args) == 0 {
+	if len(route.args) == 0 {
 		return nil, false, cliError{exit: 2, code: "usage_error", msg: "bridge account action required (list|use)"}
 	}
-	switch args[0] {
+	switch route.args[0] {
 	case "list":
 		active := effectiveBridgeUsername(cfg, st)
 		seen := map[string]struct{}{}
@@ -115,11 +111,7 @@ func cmdBridge(action string, args []string, cfg config.Config, st *model.State)
 			Active:   active,
 		}, false, nil
 	case "use":
-		fs, opts := newBridgeAccountUseFlags()
-		if err := fs.Parse(args[1:]); err != nil {
-			return nil, false, cliError{exit: 2, code: "usage_error", msg: err.Error()}
-		}
-		u := opts.username
+		u := route.stringFlag("username")
 		if strings.TrimSpace(u) == "" {
 			return nil, false, cliError{exit: 2, code: "validation_error", msg: "--username is required"}
 		}

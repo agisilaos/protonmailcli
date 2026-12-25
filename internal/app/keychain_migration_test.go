@@ -155,7 +155,7 @@ func TestUnsupportedMigrationDoesNotPreviewOrReadFile(t *testing.T) {
 	cfg.Bridge.Username = "user@example.invalid"
 	cfg.Bridge.PasswordFile = filepath.Join(t.TempDir(), "does-not-exist")
 	for _, preview := range []bool{true, false} {
-		_, _, err := (App{}).migrateCredentials([]string{"--to", "keychain"}, globalOptions{dryRun: preview}, cfg, &model.State{})
+		_, _, err := (App{}).cmdAuth(accountTestRoute(t, "auth", "migrate", "--to", "keychain"), globalOptions{dryRun: preview}, cfg, &model.State{})
 		if ce, ok := err.(cliError); !ok || ce.exit != 3 || ce.msg != keychain.ErrUnavailable.Error() {
 			t.Fatalf("preview %t: %v", preview, err)
 		}

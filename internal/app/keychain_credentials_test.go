@@ -67,7 +67,7 @@ func TestUnsupportedKeychainLogin(t *testing.T) {
 	cfg.AllowKeychainUI = true
 	var diag bytes.Buffer
 	a := App{Stdin: strings.NewReader(""), Stderr: &diag}
-	_, _, err := a.keychainAuth("login", nil, globalOptions{}, cfg, &model.State{})
+	_, _, err := a.keychainAuth(accountTestRoute(t, "auth", "login"), globalOptions{}, cfg, &model.State{})
 	if e, ok := err.(cliError); !ok || e.exit != 3 || e.msg != keychain.ErrUnavailable.Error() || diag.Len() != 0 {
 		t.Fatalf("%v %s", err, diag.String())
 	}
@@ -83,7 +83,7 @@ func TestKeychainAccountHistory(t *testing.T) {
 		st.Auth.Username = name
 		st.Bridge.ActiveUsername = name
 	}
-	result, _, err := cmdBridge("account", []string{"list"}, cfg, &st)
+	result, _, err := cmdBridge(accountTestRoute(t, "bridge", "account", "list"), cfg, &st)
 	if err != nil {
 		t.Fatal(err)
 	}

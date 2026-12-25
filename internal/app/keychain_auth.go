@@ -12,19 +12,20 @@ import (
 	"protonmailcli/internal/store"
 )
 
-func (a App) keychainAuth(action string, args []string, g globalOptions, cfg config.Config, st *model.State) (any, bool, error) {
+func (a App) keychainAuth(route commandRoute, g globalOptions, cfg config.Config, st *model.State) (any, bool, error) {
 	user := effectiveBridgeUsername(cfg, st)
 	if useLocalStateMode() {
 		return nil, false, authUsage("Keychain authentication requires Bridge mode")
 	}
-	switch action {
+	switch route.action {
 	case "status":
 		return a.keychainAuthStatus(cfg, user, g.dryRun)
 	case "login":
-		var err error
-		user, err = keychainLoginUser(args, user)
-		if err != nil {
-			return nil, false, err
+		if name := route.stringFlag("username"); name != "" {
+			user = name
+		}
+		if route.stringFlag("password-file") != "" {
+			return nil, false, authUsage("Keychain login requires a hidden password prompt. Use auth migrate for a legacy file configuration")
 		}
 	case "logout":
 	default:
@@ -34,7 +35,7 @@ func (a App) keychainAuth(action string, args []string, g globalOptions, cfg con
 		return nil, false, authUsage("Bridge username required")
 	}
 	if g.dryRun {
-		return credentialPreview(cfg, user, action), false, nil
+		return credentialPreview(cfg, user, route.action), false, nil
 	}
 	if !a.credentialStore().Supported() {
 		return nil, false, credentialError(keychain.ErrUnavailable)
@@ -52,8 +53,9 @@ func (a App) keychainAuth(action string, args []string, g globalOptions, cfg con
 	if err != nil {
 		return nil, false, configurationChanged()
 	}
-	if action == "logout" {
-		return a.keychainLogout(args, change, st)
+	if route.action == "logout" {
+		yes := route.logoutYes != nil && *route.logoutYes
+		return a.keychainLogout(yes, change, st)
 	}
 	return a.keychainLogin(change, st)
 }

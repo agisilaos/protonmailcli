@@ -10,12 +10,8 @@ import (
 	"protonmailcli/internal/model"
 )
 
-func (a App) migrateCredentials(args []string, g globalOptions, cfg config.Config, st *model.State) (any, bool, error) {
-	fs, to := migrateFlags()
-	if err := fs.Parse(args); err != nil {
-		return nil, false, err
-	}
-	if *to != "keychain" || useLocalStateMode() {
+func (a App) migrateCredentials(to string, g globalOptions, cfg config.Config, st *model.State) (any, bool, error) {
+	if to != "keychain" || useLocalStateMode() {
 		return nil, false, authUsage("use auth migrate --to keychain in Bridge mode")
 	}
 	if !a.credentialStore().Supported() {

@@ -44,7 +44,7 @@ func (r commandRoute) stringFlag(name string) string {
 }
 
 func (a App) dispatch(route commandRoute, g globalOptions, cfg config.Config, state *model.State) (any, bool, error) {
-	resource, action, args := route.resource, route.action, route.args
+	resource, action := route.resource, route.action
 	if action == "" {
 		switch resource {
 		case "auth", "bridge", "mailbox", "draft", "message", "search", "tag", "filter":
@@ -58,9 +58,9 @@ func (a App) dispatch(route commandRoute, g globalOptions, cfg config.Config, st
 		}
 		return a.cmdDoctor(cfg, state)
 	case "auth":
-		return a.cmdAuth(action, args, g, cfg, state)
+		return a.cmdAuth(route, g, cfg, state)
 	case "bridge":
-		return cmdBridge(action, args, cfg, state)
+		return cmdBridge(route, cfg, state)
 	case "mailbox":
 		return a.mailbox(route, cfg, state)
 	case "draft":

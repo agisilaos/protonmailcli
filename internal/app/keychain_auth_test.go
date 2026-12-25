@@ -19,10 +19,10 @@ func TestKeychainLoginPreviewUsesRequestedAccountWithoutAccess(t *testing.T) {
 	cfg.Bridge.CredentialStore = "keychain"
 	st := &model.State{}
 	st.Bridge.ActiveUsername = "active@example.invalid"
-	args := []string{"--username", "other@example.invalid"}
-	data, changed, err := app.cmdAuth("login", args, globalOptions{dryRun: true}, cfg, st)
+	const requested = "other@example.invalid"
+	data, changed, err := app.cmdAuth(accountTestRoute(t, "auth", "login", "--username", requested), globalOptions{dryRun: true}, cfg, st)
 	preview, ok := data.(map[string]any)
-	if err != nil || changed || !ok || preview["username"] != args[1] || preview["action"] != "login" {
+	if err != nil || changed || !ok || preview["username"] != requested || preview["action"] != "login" {
 		t.Fatalf("login preview: %v, changed=%v, err=%v", data, changed, err)
 	}
 	if st.Bridge.ActiveUsername != "active@example.invalid" || v.reads+v.writes+v.deletes != 0 {
@@ -46,7 +46,7 @@ func TestKeychainLogoutHoldsLocksUntilPublication(t *testing.T) {
 	publication := &authPublication{}
 	g := globalOptions{config: path, publication: publication}
 	st := &model.State{Auth: model.AuthState{Username: cfg.Bridge.Username, LoggedIn: true}}
-	_, changed, err := app.cmdAuth("logout", []string{"--yes"}, g, cfg, st)
+	_, changed, err := app.cmdAuth(accountTestRoute(t, "auth", "logout", "--yes"), g, cfg, st)
 	if err != nil || !changed || st.Auth.LoggedIn || st.Auth.LastLogoutAt == nil || v.deletes != 1 {
 		publication.close()
 		t.Fatalf("logout: changed=%v deletes=%d err=%v", changed, v.deletes, err)

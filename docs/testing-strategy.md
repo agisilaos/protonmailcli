@@ -217,3 +217,13 @@ Local cases use synthetic messages, drafts and a one-row stdin manifest.
 Bridge cases stop at UID validation or recovery of a pending receipt.
 The CLI benchmark previews a confirmed local send with temporary config
 and state files and includes JSON output. No case submits mail.
+
+## Authentication and setup benchmarks
+
+Run `go test ./internal/app -run '^$' -bench '^Benchmark(AccountRoute|Setup(Preview|InvalidPort)CLI)$' -benchmem`.
+The account cases include help detection, validation and dispatch. File login
+reads a temporary password file. Keychain login and migration use previews.
+Logout resolves the configuration path and checks confirmation against an
+in-memory store. It stops before deleting a credential. File status
+provides a flagless comparison. Setup measures the full in-process CLI with
+JSON output for a valid preview and a port error before configuration access.

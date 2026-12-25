@@ -26,7 +26,7 @@ func TestFileAuthRejectsConcurrentMigration(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, action := range []string{"login", "logout"} {
-		_, err := fileAuthApp(t).dispatchWithState(commandRoute{resource: "auth", action: action}, g, cfg)
+		_, err := fileAuthApp(t).dispatchWithState(accountTestRoute(t, "auth", action), g, cfg)
 		if e, ok := err.(cliError); !ok || e.code != "config_changed" {
 			t.Fatalf("%s: %v", action, err)
 		}
@@ -157,7 +157,7 @@ func TestFileAuthGuardedLogoutRejectsDifferentSession(t *testing.T) {
 	st.Bridge.ActiveUsername = "b"
 	st.Auth.Username = "a"
 	st.Auth.LoggedIn = true
-	_, changed, err := fileAuthApp(t).cmdAuth("logout", nil, globalOptions{expectAccount: "b"}, cfg, st)
+	_, changed, err := fileAuthApp(t).cmdAuth(accountTestRoute(t, "auth", "logout"), globalOptions{expectAccount: "b"}, cfg, st)
 	if e, ok := err.(cliError); !ok || e.exit != 2 || changed || !st.Auth.LoggedIn {
 		t.Fatal("wrong session logged out")
 	}

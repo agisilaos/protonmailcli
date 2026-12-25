@@ -14,13 +14,15 @@ type leafCommand struct {
 	parsed   bool
 	path     string
 	parseErr error
+	setup    *setupFlags
 	commandFlags
 }
 
-// Build draft and message routes through leafCommand.route so each handler receives
-// its bound options, including defaults for commands without arguments.
+// Build routes through leafCommand.route after validation. Handlers rely on
+// these bindings and never reconstruct account options from raw arguments.
 type commandFlags struct {
 	flags       *flag.FlagSet
+	logoutYes   *bool
 	search      *imapSearchFlags
 	draftList   *imapDraftListFlags
 	draftCreate *draftCreateFlags
@@ -98,7 +100,8 @@ func (cmd *leafCommand) validateArguments() error {
 func (cmd *leafCommand) bindFlags(path string) *flag.FlagSet {
 	switch path {
 	case "setup":
-		fs, _ := newSetupFlags()
+		fs, opts := newSetupFlags()
+		cmd.setup = opts
 		return fs
 	case "message follow-up":
 		fs, opts := newMessageFollowUpFlags()
@@ -158,17 +161,15 @@ func (cmd *leafCommand) bindFlags(path string) *flag.FlagSet {
 	case "filter create":
 		return filterCreateFlags()
 	case "bridge account use":
-		fs, _ := newBridgeAccountUseFlags()
-		return fs
+		return bridgeAccountUseFlags()
 	case "auth logout":
-		fs, _ := logoutFlags()
+		fs, yes := logoutFlags()
+		cmd.logoutYes = yes
 		return fs
 	case "auth migrate":
-		fs, _ := migrateFlags()
-		return fs
+		return migrateFlags()
 	case "auth login":
-		fs, _ := newAuthLoginFlags()
-		return fs
+		return authLoginFlags()
 	case "mailbox list", "filter list", "auth status", "bridge account list", "doctor", "completion":
 		return newLeafFlagSet(path)
 	default:

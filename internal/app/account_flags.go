@@ -32,28 +32,17 @@ func newSetupFlags() (*flag.FlagSet, *setupFlags) {
 	return fs, opts
 }
 
-type bridgeAccountUseFlags struct {
-	username string
-}
-
-func newBridgeAccountUseFlags() (*flag.FlagSet, *bridgeAccountUseFlags) {
-	opts := &bridgeAccountUseFlags{}
+func bridgeAccountUseFlags() *flag.FlagSet {
 	fs := newLeafFlagSet("bridge account use")
-	fs.StringVar(&opts.username, "username", "", "bridge account username/email")
-	return fs, opts
+	fs.String("username", "", "bridge account username/email")
+	return fs
 }
 
-type authLoginFlags struct {
-	username     string
-	passwordFile string
-}
-
-func newAuthLoginFlags() (*flag.FlagSet, *authLoginFlags) {
-	opts := &authLoginFlags{}
+func authLoginFlags() *flag.FlagSet {
 	fs := newLeafFlagSet("auth login")
-	fs.StringVar(&opts.username, "username", "", "Bridge username/email")
-	fs.StringVar(&opts.passwordFile, "password-file", "", "path to Bridge password file")
-	return fs, opts
+	fs.String("username", "", "Bridge username/email")
+	fs.String("password-file", "", "path to Bridge password file")
+	return fs
 }
 
 func logoutFlags() (*flag.FlagSet, *bool) {
@@ -61,7 +50,8 @@ func logoutFlags() (*flag.FlagSet, *bool) {
 	return fs, fs.Bool("yes", false, "remove the current account's Keychain item without confirmation")
 }
 
-func migrateFlags() (*flag.FlagSet, *string) {
+func migrateFlags() *flag.FlagSet {
 	fs := newLeafFlagSet("auth migrate")
-	return fs, fs.String("to", "", "credential destination (keychain)")
+	fs.String("to", "", "credential destination (keychain)")
+	return fs
 }

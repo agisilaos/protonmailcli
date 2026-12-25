@@ -7,20 +7,6 @@ import (
 	"protonmailcli/internal/model"
 )
 
-func keychainLoginUser(args []string, user string) (string, error) {
-	fs, opts := newAuthLoginFlags()
-	if err := fs.Parse(args); err != nil {
-		return "", err
-	}
-	if opts.username != "" {
-		user = opts.username
-	}
-	if opts.passwordFile != "" {
-		return "", authUsage("Keychain login requires a hidden password prompt. Use auth migrate for a legacy file configuration")
-	}
-	return user, nil
-}
-
 func (a App) keychainLogin(change *keychainChange, st *model.State) (any, bool, error) {
 	cfg, user := change.cfg, change.user
 	now := time.Now().UTC()

@@ -91,7 +91,8 @@ func (a App) runConfigured(leaf *leafCommand, g globalOptions, requestID string,
 		g.statePath = config.DefaultStatePath()
 	}
 	if rest[0] == "setup" {
-		if err := a.cmdSetup(rest[1:], g, g.config); err != nil {
+		leaf.parse() // Bare setup skips argument validation and needs its defaults.
+		if err := a.cmdSetup(leaf.setup, g, g.config); err != nil {
 			return a.exitWithError(err, fallbackMode(g.mode), g.profile, requestID, start)
 		}
 		if mode := fallbackMode(g.mode); mode != output.ModeHuman {
