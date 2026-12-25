@@ -893,3 +893,18 @@ func TestKeychainReplacementRechecksOriginal(t *testing.T) {
 		}
 	}
 }
+
+func TestSetupRejectsCoincidentPaths(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "shared")
+	link := filepath.Join(t.TempDir(), "alias")
+	if err := os.Symlink(dir, link); err != nil {
+		t.Skip(err)
+	}
+	for _, state := range []string{path, filepath.Join(link, "shared"), path + ".credentials.lock"} {
+		runAuthFixture(t, []string{"--config", path, "--state", state, "--json"}, 2, "setup", "--non-interactive", "--username", "user@example.invalid")
+		if _, err := os.Stat(path); !os.IsNotExist(err) {
+			t.Fatal("published conflicting setup")
+		}
+	}
+}

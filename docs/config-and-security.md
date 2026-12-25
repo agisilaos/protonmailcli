@@ -162,12 +162,14 @@ returns `auth_missing` (exit 3) with a recovery hint.
 Keychain changes recheck the locked account selection. A changed state
 directory, retargeted `--state` parent symlink or account change during
 verification stops the operation with exit 6.
-Setup checks the nearest existing parent and rejects new symlinks along
+Use separate configuration and state paths. Setup rejects coincident paths,
+including aliases through a parent symlink. Setup checks the nearest existing parent and rejects new symlinks along
 the missing path. Setup and migration report a configuration conflict (exit 6)
 if file identity, permissions or contents change during the final checks.
 Setup and migration stage and rename files through an open directory handle. A retargeted
 parent symlink detected before a write stops the operation with exit 6.
-Migration snapshots the configuration before IMAP verification and rechecks
+Migration keeps the staged file private during authorization and verifies its
+contents before restoring shared permissions. Migration snapshots the configuration before IMAP verification and rechecks
 both the configuration and the raw password file, including whitespace, before saving credentials
 and switching stores. If the source changes, review both stores before retrying.
 Migration removes the password-file setting regardless of TOML key casing and

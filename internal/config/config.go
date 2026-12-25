@@ -5,6 +5,7 @@ import (
 	"crypto/rand"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
@@ -155,7 +156,7 @@ func SaveChecked(path string, cfg Config, check func() error) error {
 
 func saveContent(root *os.Root, name string, content []byte, original os.FileInfo, check func() error) error {
 	tmp := ".config-" + rand.Text()
-	f, err := root.OpenFile(tmp, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0600)
+	f, err := root.OpenFile(tmp, os.O_CREATE|os.O_EXCL|os.O_RDWR, 0600)
 	if err != nil {
 		return err
 	}
@@ -164,21 +165,38 @@ func saveContent(root *os.Root, name string, content []byte, original os.FileInf
 	if _, err := f.Write(content); err != nil {
 		return err
 	}
-	if original != nil {
-		if err := preserveAccess(f, original); err != nil {
-			return err
-		}
-	}
 	if err := f.Sync(); err != nil {
-		return err
-	}
-	if err := f.Close(); err != nil {
 		return err
 	}
 	if check != nil {
 		if err := check(); err != nil {
 			return err
 		}
+	}
+	// Authorization may have blocked. Check the descriptor and its name
+	// while the staged file is still private.
+	info, err := f.Stat()
+	if err != nil {
+		return err
+	}
+	named, err := root.Lstat(tmp)
+	if err != nil || !os.SameFile(info, named) || info.Size() != int64(len(content)) {
+		return ErrChanged
+	}
+	staged, err := io.ReadAll(io.NewSectionReader(f, 0, info.Size()))
+	if err != nil || !bytes.Equal(staged, content) {
+		return ErrChanged
+	}
+	if original != nil {
+		if err := preserveAccess(f, original); err != nil {
+			return err
+		}
+		if err := f.Sync(); err != nil {
+			return err
+		}
+	}
+	if err := f.Close(); err != nil {
+		return err
 	}
 	return root.Rename(tmp, name)
 }

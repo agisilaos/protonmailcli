@@ -207,3 +207,30 @@ func (s configurationSnapshot) checkFileAuth(source, path string, lock *store.Co
 	}
 	return nil
 }
+
+func setupPathsOverlap(configPath, statePath string) bool {
+	configPath = config.Expand(configPath)
+	if configPath == statePath {
+		return true
+	}
+	cfg, err := os.Stat(configPath)
+	state, stateErr := os.Stat(statePath)
+	if err == nil && stateErr == nil && os.SameFile(cfg, state) {
+		return true
+	}
+	cfgDir, cfgName := filepath.Split(configPath)
+	stateDir, stateName := filepath.Split(statePath)
+	if cfgDir == "" {
+		cfgDir = "."
+	}
+	if stateDir == "" {
+		stateDir = "."
+	}
+	left, lerr := os.Stat(cfgDir)
+	right, rerr := os.Stat(stateDir)
+	if lerr != nil || rerr != nil || !os.SameFile(left, right) {
+		return false
+	}
+	return strings.EqualFold(cfgName, stateName) || strings.EqualFold(cfgName, stateName+".lock") ||
+		strings.EqualFold(cfgName+".credentials.lock", stateName) || strings.EqualFold(cfgName+".credentials.lock", stateName+".lock")
+}

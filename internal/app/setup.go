@@ -152,6 +152,9 @@ func (a App) cmdSetup(args []string, g globalOptions, cfgPath string) error {
 		g.noInput = true
 		return cliError{exit: 2, code: "validation_error", msg: "--username is required in non-interactive setup", hint: g.setupHint()}
 	}
+	if setupPathsOverlap(cfgPath, g.statePath) {
+		return authUsage("use separate paths for configuration and state")
+	}
 	useKeychain := cfg.Bridge.CredentialStore == "keychain"
 	if useKeychain && strings.TrimSpace(cfg.Bridge.Username) == "" {
 		return authUsage("Keychain setup requires a Bridge username")
@@ -195,7 +198,7 @@ func (a App) cmdSetup(args []string, g globalOptions, cfgPath string) error {
 		defer lock.Close()
 		checkSelection := check
 		check = func() error {
-			if !lock.Valid() {
+			if !lock.Valid() || setupPathsOverlap(lock.Path, g.statePath) {
 				return configurationChanged()
 			}
 			return checkSelection()
@@ -213,6 +216,9 @@ func (a App) cmdSetup(args []string, g globalOptions, cfgPath string) error {
 			}
 		}
 		if err := lock.PublishPrivate(func() error { return config.SaveChecked(lock.Path, cfg, check) }); err != nil {
+			if errors.Is(err, config.ErrChanged) {
+				return configurationChanged()
+			}
 			var ce cliError
 			if errors.As(err, &ce) {
 				return ce

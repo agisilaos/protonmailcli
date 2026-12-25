@@ -111,3 +111,28 @@ func TestMigrationRejectsConcurrentEdits(t *testing.T) {
 		}
 	}
 }
+
+func TestMigrationRejectsChangedStagingFile(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "config.toml")
+	if err := Save(path, Default()); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(path, 0660); err != nil {
+		t.Fatal(err)
+	}
+	err := EnableKeychainChecked(path, Default().Bridge, func() error {
+		files, err := filepath.Glob(filepath.Join(dir, ".config-*"))
+		if err != nil || len(files) == 0 {
+			return err
+		}
+		info, err := os.Stat(files[0])
+		if err != nil || info.Mode().Perm() != 0600 {
+			t.Fatal("staged file was shared")
+		}
+		return os.WriteFile(files[0], []byte("altered"), 0600)
+	})
+	if err != ErrChanged {
+		t.Fatalf("expected conflict: %v", err)
+	}
+}
