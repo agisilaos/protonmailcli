@@ -2,6 +2,22 @@
 
 All notable changes to this project will be documented in this file.
 
+## [v0.3.1] - 2026-12-25
+
+This patch reduces memory use and repeated work when searching, reading and
+sending mail. Commands, flags and exit codes are unchanged. Existing retry
+receipts remain compatible.
+
+### Changed
+
+- Local searches and filters can stop at the first match in each message without creating a lowercase copy of the entire message. Matches can still span fields ([1a2eab6](https://github.com/agisilaos/protonmailcli/commit/1a2eab6155ab2a0c7b6631bd9b83c9a412a88a02), [cece1c8](https://github.com/agisilaos/protonmailcli/commit/cece1c832f8cf4d9d3ca563cccf29c7fcd4b9857)).
+- Reading multipart messages uses less memory when they contain large attachments. The CLI skips attachments when decoding the body and stops decoding alternatives once it finds usable plain text ([d729b49](https://github.com/agisilaos/protonmailcli/commit/d729b49ae3e8ee17740da0c56e908e9ed34d6b80)).
+- Repeated operations on the same mailbox reuse the formatted `EXAMINE` and `SELECT` commands. Each operation still checks the server’s response ([3c320c4](https://github.com/agisilaos/protonmailcli/commit/3c320c4198e3c2cc0e5cdfed33ff015751aec159)).
+- Bridge searches validate criteria once. Search results and draft listings usually avoid a second sort when building a page. The CLI still fetches every match before pagination and counts duplicate UIDs separately ([abaea37](https://github.com/agisilaos/protonmailcli/commit/abaea37d1d2d4de62a94a60460dc2f7d32f79546), [d536a11](https://github.com/agisilaos/protonmailcli/commit/d536a11494bb6a8f6ee0cb751f96f6451aa7d43c)).
+- Drafts, sends, follow-ups and batches skip unnecessary hashing when checking a new idempotency key. Retries still verify the payload before replaying a completed result ([546fd40](https://github.com/agisilaos/protonmailcli/commit/546fd40a404239567f1bc5e1cc0b09cd5ea18e77), [0558a27](https://github.com/agisilaos/protonmailcli/commit/0558a278667168994f1f590939ff7a3e9941753a), [5a472bd](https://github.com/agisilaos/protonmailcli/commit/5a472bda465e0678c33034628e43ee1793231b18), [56e3451](https://github.com/agisilaos/protonmailcli/commit/56e3451bae53a502adeb5695944081f2c9013127), [f0d19e7](https://github.com/agisilaos/protonmailcli/commit/f0d19e7d87284ae7694524415f8e1a6ee71e88fc)).
+- Follow-ups on long threads spend less time checking for duplicate message IDs. Draft creation and sending also use fewer temporary allocations when building outgoing messages ([006f49b](https://github.com/agisilaos/protonmailcli/commit/006f49bded480f3422389cdbc9a993a503315dae), [4ae2432](https://github.com/agisilaos/protonmailcli/commit/4ae2432772d78366fcc8ab834390abf250d4e2cc)).
+- Commands do less work checking for help and validating arguments. For example, `--body --help` still sets the body to the literal text `--help` ([8f21171](https://github.com/agisilaos/protonmailcli/commit/8f211713e45bb69db1472866bbb20c6eadaa2f46), [12dd56d](https://github.com/agisilaos/protonmailcli/commit/12dd56d39a22d26066038379ae526dd127d40738), [92ceedf](https://github.com/agisilaos/protonmailcli/commit/92ceedf31fed708b311a60110202f1595e83a066)).
+
 ## [v0.3.0] - 2026-11-27
 
 No command was added or removed and no exit code changed meaning. Apart from one
