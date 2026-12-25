@@ -424,3 +424,43 @@ func TestKeychainStatusPreviewAndLogoutNotice(t *testing.T) {
 		t.Fatalf("exit %d, diagnostics %s", code, &diag)
 	}
 }
+
+func TestFileAuthRejectsConcurrentMigration(t *testing.T) {
+	dir := t.TempDir()
+	g := globalOptions{config: filepath.Join(dir, "config.toml"), statePath: filepath.Join(dir, "state.json")}
+	cfg := config.Default()
+	cfg.Bridge.Username = "user@example.invalid"
+	cfg.Bridge.PasswordFile = filepath.Join(dir, "password")
+	if err := os.WriteFile(cfg.Bridge.PasswordFile, []byte("fixture"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	updated := cfg
+	updated.Bridge.CredentialStore = "keychain"
+	updated.Bridge.PasswordFile = ""
+	if err := config.Save(g.config, updated); err != nil {
+		t.Fatal(err)
+	}
+	for _, action := range []string{"login", "logout"} {
+		_, err := (App{}).dispatchWithState([]string{"auth", action}, g, cfg)
+		if e, ok := err.(cliError); !ok || e.code != "config_changed" {
+			t.Fatalf("%s: %v", action, err)
+		}
+		if _, err := os.Stat(g.statePath); !os.IsNotExist(err) {
+			t.Fatal("unexpected state write")
+		}
+	}
+}
+
+func TestKeychainDraftFallbackAuthError(t *testing.T) {
+	useMemoryVault(t).denied = true
+	cfg := config.Default()
+	cfg.Bridge.CredentialStore = "keychain"
+	cfg.Bridge.Username = "user@example.invalid"
+	_, err := createDraftViaMoveFallback(cfg, &model.State{}, nil, "Drafts", cfg.Bridge.Username, nil, "", "", "", nil)
+	if err == nil {
+		t.Fatal("expected credential failure")
+	}
+	if e := draftCreationError(err); e.exit != 3 || e.code != "auth_missing" || e.hint == "" {
+		t.Fatalf("%+v", e)
+	}
+}

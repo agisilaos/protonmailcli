@@ -136,6 +136,10 @@ func saveTOML(path string, value any) error {
 	if err != nil {
 		return err
 	}
+	return saveContent(path, content)
+}
+
+func saveContent(path string, content []byte) error {
 	f, err := os.CreateTemp(filepath.Dir(path), ".config-*")
 	if err != nil {
 		return err
@@ -177,12 +181,36 @@ func EnableKeychain(path string, expected Bridge) error {
 	if err := toml.Unmarshal(raw, &doc); err != nil {
 		return err
 	}
-	b, ok := doc["bridge"].(map[string]any)
-	if !ok {
+	var b map[string]any
+	for name, section := range doc {
+		if !strings.EqualFold(name, "bridge") {
+			continue
+		}
+		table, ok := section.(map[string]any)
+		if !ok || b != nil {
+			return fmt.Errorf("ambiguous Bridge configuration")
+		}
+		b = table
+	}
+	if b == nil {
 		b = map[string]any{}
 		doc["bridge"] = b
 	}
+	for name := range b {
+		if strings.EqualFold(name, "password_file") || strings.EqualFold(name, "credential_store") {
+			delete(b, name)
+		}
+	}
 	b["credential_store"] = "keychain"
-	delete(b, "password_file")
-	return saveTOML(path, doc)
+	content, err := toml.Marshal(doc)
+	if err != nil {
+		return err
+	}
+	expected.CredentialStore = "keychain"
+	expected.PasswordFile = ""
+	verified := asFile(Default())
+	if err := toml.Unmarshal(content, &verified); err != nil || verified.Bridge != expected {
+		return fmt.Errorf("cannot verify migrated Bridge configuration")
+	}
+	return saveContent(path, content)
 }

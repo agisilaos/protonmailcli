@@ -184,3 +184,29 @@ func TestLoadRejectsInvalidEnvironmentOverrides(t *testing.T) {
 		})
 	}
 }
+
+func TestEnableKeychainMixedCase(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "config.toml")
+	if err := os.WriteFile(path, []byte("[Bridge]\nHost='localhost'\nPassword_File='old'\nCredential_Store='file'\nCustom=42\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	cfg, err := Load(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := EnableKeychain(path, cfg.Bridge); err != nil {
+		t.Fatal(err)
+	}
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := strings.ToLower(string(raw))
+	if strings.Contains(s, "password_file") || strings.Count(s, "credential_store") != 1 || !strings.Contains(s, "custom") {
+		t.Fatal(s)
+	}
+	got, err := Load(path)
+	if err != nil || got.Bridge.CredentialStore != "keychain" || got.Bridge.Host != "localhost" {
+		t.Fatal(got, err)
+	}
+}

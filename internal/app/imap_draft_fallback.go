@@ -37,6 +37,10 @@ func (e *draftDestinationUncertainError) Error() string { return e.cause.Error()
 func (e *draftDestinationUncertainError) Unwrap() error { return e.cause }
 
 func draftCreationError(err error) cliError {
+	var auth cliError
+	if errors.As(err, &auth) && auth.code == "auth_missing" {
+		return auth
+	}
 	code := "imap_draft_create_failed"
 	hint := ""
 	if errors.Is(err, bridge.ErrAppendUncertain) || errors.Is(err, bridge.ErrSMTPDataUncertain) {

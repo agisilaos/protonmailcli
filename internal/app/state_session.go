@@ -2,6 +2,7 @@ package app
 
 import (
 	"errors"
+	"path/filepath"
 
 	"protonmailcli/internal/config"
 	"protonmailcli/internal/model"
@@ -46,6 +47,20 @@ func (a App) dispatchWithState(route commandRoute, g globalOptions, cfg config.C
 		return data, err
 	}
 
+	if route.resource == "auth" && cfg.Bridge.CredentialStore != "keychain" && route.action != "migrate" {
+		path, err := filepath.EvalSymlinks(config.Expand(g.config))
+		if err != nil {
+			return nil, configurationChanged()
+		}
+		lock, err := lockConfiguration(path)
+		if err != nil {
+			return nil, err
+		}
+		defer lock.Close()
+		if err := checkBridgeConfig(path, cfg.Bridge); err != nil {
+			return nil, err
+		}
+	}
 	if err := s.save(); err != nil {
 		return nil, err
 	}
