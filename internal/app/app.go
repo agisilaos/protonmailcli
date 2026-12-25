@@ -514,9 +514,9 @@ func (a App) cmdSetup(args []string, g globalOptions, cfgPath string) error {
 			}
 			answer := ask(prompt+": ", false)
 			if fields := strings.Fields(answer); protocol == "SMTP" && len(fields) == 2 {
-				switch strings.ToLower(fields[1]) {
+				switch mode := strings.ToLower(fields[1]); mode {
 				case "implicit", "starttls":
-					cfg.Bridge.SMTPImplicitTLS = strings.EqualFold(fields[1], "implicit")
+					cfg.Bridge.SMTPImplicitTLS = mode == "implicit"
 					answer = fields[0]
 				default:
 					askErr = cliError{exit: 2, code: "validation_error", msg: "SMTP mode must be starttls or implicit"}

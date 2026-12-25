@@ -109,7 +109,7 @@ both formats; reuse the returned ID unchanged.
 - `--non-interactive`
 - `--bridge-host <host>`
 - `--bridge-smtp-port <port>`
-- `--smtp-implicit-tls` starts TLS before the SMTP greeting. The interactive SMTP port answer accepts an optional `implicit` or `starttls` after the number.
+- `--smtp-implicit-tls` starts TLS before the SMTP greeting. The interactive SMTP port answer accepts an optional `implicit` or `starttls` after the number. Setup lowercases the mode before matching it.
 - `--bridge-imap-port <port>`
 - `--username <email>`
 - `--smtp-password-file <path>`

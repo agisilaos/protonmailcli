@@ -264,6 +264,7 @@ func TestSetupSMTPMode(t *testing.T) {
 	}{
 		{"flag", "", true, true, 0},
 		{"interactive", "1025 implicit", false, true, 0},
+		{"dotted uppercase I", "465 İMPLİCİT", false, true, 0},
 		{"accept flag", "1025", true, true, 0},
 		{"override flag", "1025 starttls", true, false, 0},
 		{"invalid", "1025 automatic", false, false, 2},
