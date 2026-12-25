@@ -9,13 +9,7 @@ import (
 	"protonmailcli/internal/model"
 )
 
-func (a App) cmdLocalSend(args []string, g globalOptions, cfg config.Config, st *model.State) (any, bool, error) {
-	fs, opts := newLocalMessageSendFlags()
-	if helpData, handled, err := parseFlagSetWithHelp(fs, args, g, "message send", a.Stdout); err != nil {
-		return nil, false, err
-	} else if handled {
-		return helpData, false, nil
-	}
+func (a App) cmdLocalSend(opts *messageSendFlags, g globalOptions, cfg config.Config, st *model.State) (any, bool, error) {
 	uid, err := parseRequiredUID(opts.draftID, "--draft-id")
 	if err != nil {
 		return nil, false, cliError{exit: 2, code: "validation_error", msg: err.Error()}
@@ -43,13 +37,7 @@ func (a App) cmdLocalSend(args []string, g globalOptions, cfg config.Config, st 
 	return messageSendResponse{Sent: true, Message: m, SendPath: "local_state", Source: "local"}, true, nil
 }
 
-func (a App) cmdLocalSendMany(args []string, g globalOptions, cfg config.Config, st *model.State) (any, bool, error) {
-	fs, opts := newLocalMessageSendManyFlags()
-	if helpData, handled, err := parseFlagSetWithHelp(fs, args, g, "message send-many", a.Stdout); err != nil {
-		return nil, false, err
-	} else if handled {
-		return helpData, false, nil
-	}
+func (a App) cmdLocalSendMany(opts *messageBatchFlags, g globalOptions, cfg config.Config, st *model.State) (any, bool, error) {
 	items, err := loadBatchManifest[sendManyItem](a.Stdin, opts.file, opts.fromStdin)
 	if err != nil {
 		return nil, false, cliError{exit: 2, code: "validation_error", msg: err.Error()}

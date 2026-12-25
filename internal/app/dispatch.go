@@ -16,11 +16,11 @@ type commandRoute struct {
 func (leaf *leafCommand) route() commandRoute {
 	rest := leaf.args
 	// These handlers need typed defaults even when there are no flags to parse.
-	if len(rest) == 2 && rest[0] == "draft" && !leaf.parsed {
-		switch rest[1] {
-		case "create", "create-many":
+	if len(rest) == 2 && !leaf.parsed {
+		switch rest[0] + " " + rest[1] {
+		case "draft create", "draft create-many", "message send", "message send-many", "message follow-up":
 			leaf.parse()
-		case "list":
+		case "draft list":
 			if !leaf.local {
 				leaf.parse()
 			}
@@ -70,9 +70,9 @@ func (a App) dispatch(route commandRoute, g globalOptions, cfg config.Config, st
 		return a.cmdDraftIMAP(route, g, cfg, state)
 	case "message":
 		if route.local {
-			return a.cmdMessage(action, args, g, cfg, state)
+			return a.cmdMessage(route, g, cfg, state)
 		}
-		return a.cmdMessageIMAP(action, args, g, cfg, state)
+		return a.cmdMessageIMAP(route, g, cfg, state)
 	case "search":
 		if route.local {
 			return localSearch(action, route.stringFlag("query"), state)

@@ -8,13 +8,7 @@ import (
 	"protonmailcli/internal/model"
 )
 
-func (a App) cmdLocalFollowUp(args []string, g globalOptions, cfg config.Config, st *model.State) (any, bool, error) {
-	fs, opts := newIMAPMessageFollowUpFlags()
-	if helpData, handled, err := parseFlagSetWithHelp(fs, args, g, "message follow-up", a.Stdout); err != nil {
-		return nil, false, err
-	} else if handled {
-		return helpData, false, nil
-	}
+func (a App) cmdLocalFollowUp(opts *messageFollowUpFlags, g globalOptions, cfg config.Config, st *model.State) (any, bool, error) {
 	uid, err := parseRequiredUID(opts.msgID, "--message-id")
 	if err != nil {
 		return nil, false, cliError{exit: 2, code: "validation_error", msg: err.Error()}

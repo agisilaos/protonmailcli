@@ -10,13 +10,7 @@ import (
 	"protonmailcli/internal/model"
 )
 
-func (a App) cmdFollowUpIMAP(args []string, g globalOptions, cfg config.Config, st *model.State) (any, bool, error) {
-	fs, opts := newIMAPMessageFollowUpFlags()
-	if helpData, handled, err := parseFlagSetWithHelp(fs, args, g, "message follow-up", a.Stdout); err != nil {
-		return nil, false, err
-	} else if handled {
-		return helpData, false, nil
-	}
+func (a App) cmdFollowUpIMAP(opts *messageFollowUpFlags, g globalOptions, cfg config.Config, st *model.State) (any, bool, error) {
 	mailbox, uid, err := parseMailboxUID(opts.msgID, "INBOX")
 	if err != nil {
 		return nil, false, cliError{exit: 2, code: "validation_error", msg: "--message-id required"}
@@ -92,7 +86,7 @@ type threadedDraft struct {
 	references []string
 }
 
-func prepareFollowUp(stdin io.Reader, orig bridge.DraftMessage, username string, opts *imapMessageFollowUpFlags) (threadedDraft, error) {
+func prepareFollowUp(stdin io.Reader, orig bridge.DraftMessage, username string, opts *messageFollowUpFlags) (threadedDraft, error) {
 	recipients := []string(opts.to)
 	if len(recipients) == 0 {
 		recipients = imapFollowUpRecipients(orig.From, orig.To, username)

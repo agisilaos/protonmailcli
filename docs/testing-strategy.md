@@ -208,3 +208,12 @@ The route benchmark includes help detection, validation and dispatch. Local
 operations use in-memory drafts. Bridge cases stop at missing credentials,
 a completed receipt or a pending batch key. The CLI benchmark previews a
 local draft from stdin with temporary configuration and JSON output.
+
+## Message command benchmarks
+
+Run `go test ./internal/app -run '^$' -bench '^BenchmarkMessage(Route|PreviewCLI)$' -benchmem -cpu 1`.
+The route benchmark measures help detection, validation and dispatch.
+Local cases use synthetic messages, drafts and a one-row stdin manifest.
+Bridge cases stop at UID validation or recovery of a pending receipt.
+The CLI benchmark previews a confirmed local send with temporary config
+and state files and includes JSON output. No case submits mail.

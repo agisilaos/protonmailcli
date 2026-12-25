@@ -53,7 +53,7 @@ func TestMailFlagModeBoundaries(t *testing.T) {
 
 func TestBatchFlagInputsStayIndependent(t *testing.T) {
 	create, drafts := newDraftBatchFlags(true)
-	send, messages := newLocalMessageSendManyFlags()
+	send, messages := newMessageBatchFlags(true)
 	if err := create.Parse([]string{"--file", "drafts.json"}); err != nil {
 		t.Fatal(err)
 	}

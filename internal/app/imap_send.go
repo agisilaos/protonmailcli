@@ -11,13 +11,7 @@ import (
 	"protonmailcli/internal/store"
 )
 
-func (a App) cmdSendIMAP(args []string, g globalOptions, cfg config.Config, st *model.State) (any, bool, error) {
-	fs, opts := newIMAPMessageSendFlags()
-	if helpData, handled, err := parseFlagSetWithHelp(fs, args, g, "message send", a.Stdout); err != nil {
-		return nil, false, err
-	} else if handled {
-		return helpData, false, nil
-	}
+func (a App) cmdSendIMAP(opts *messageSendFlags, g globalOptions, cfg config.Config, st *model.State) (any, bool, error) {
 	uid, err := parseRequiredUID(opts.draftID, "--draft-id")
 	if err != nil {
 		return nil, false, cliError{exit: 2, code: "validation_error", msg: err.Error()}

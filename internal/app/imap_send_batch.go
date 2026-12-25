@@ -12,13 +12,7 @@ import (
 	"protonmailcli/internal/store"
 )
 
-func (a App) cmdSendManyIMAP(args []string, g globalOptions, cfg config.Config, st *model.State) (any, bool, error) {
-	fs, opts := newIMAPMessageSendManyFlags()
-	if helpData, handled, err := parseFlagSetWithHelp(fs, args, g, "message send-many", a.Stdout); err != nil {
-		return nil, false, err
-	} else if handled {
-		return helpData, false, nil
-	}
+func (a App) cmdSendManyIMAP(opts *messageBatchFlags, g globalOptions, cfg config.Config, st *model.State) (any, bool, error) {
 	if err := a.checkBatchKey(st, opts.idempotencyKey, "message.send-many"); err != nil {
 		return nil, false, err
 	}

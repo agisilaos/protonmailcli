@@ -17,7 +17,7 @@ type leafCommand struct {
 	commandFlags
 }
 
-// Build draft routes through leafCommand.route so each handler receives
+// Build draft and message routes through leafCommand.route so each handler receives
 // its bound options, including defaults for commands without arguments.
 type commandFlags struct {
 	flags       *flag.FlagSet
@@ -26,6 +26,9 @@ type commandFlags struct {
 	draftCreate *draftCreateFlags
 	draftBatch  *draftBatchFlags
 	draftUpdate *draftUpdateFlags
+	send        *messageSendFlags
+	sendMany    *messageBatchFlags
+	followUp    *messageFollowUpFlags
 }
 
 func newLeafCommand(args []string) leafCommand {
@@ -98,25 +101,19 @@ func (cmd *leafCommand) bindFlags(path string) *flag.FlagSet {
 		fs, _ := newSetupFlags()
 		return fs
 	case "message follow-up":
-		fs, _ := newIMAPMessageFollowUpFlags()
+		fs, opts := newMessageFollowUpFlags()
+		cmd.followUp = opts
 		return fs
 	case "message send-many":
-		if cmd.local {
-			fs, _ := newLocalMessageSendManyFlags()
-			return fs
-		}
-		fs, _ := newIMAPMessageSendManyFlags()
+		fs, opts := newMessageBatchFlags(cmd.local)
+		cmd.sendMany = opts
 		return fs
 	case "message send":
-		if cmd.local {
-			fs, _ := newLocalMessageSendFlags()
-			return fs
-		}
-		fs, _ := newIMAPMessageSendFlags()
+		fs, opts := newMessageSendFlags(cmd.local)
+		cmd.send = opts
 		return fs
 	case "message get":
-		fs, _ := newIMAPMessageGetFlags()
-		return fs
+		return messageGetFlags()
 	case "draft get", "draft delete":
 		return draftIDFlags(path)
 	case "draft update":

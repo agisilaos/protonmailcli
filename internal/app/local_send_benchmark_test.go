@@ -69,9 +69,9 @@ func BenchmarkLocalSend(b *testing.B) {
 				benchmarkLocalPreview(b, st, []string{"message", "send-many", "--file", path}, `"success":10`)
 				return
 			}
-			args := []string{"--file", path}
+			args := []string{"message", "send-many", "--file", path}
 			for b.Loop() {
-				r, changed, err := App{}.cmdMessage("send-many", args, globalOptions{dryRun: true, noInput: true}, cfg, st)
+				r, changed, err := App{}.cmdMessage(messageTestRoute(b, true, args), globalOptions{dryRun: true, noInput: true}, cfg, st)
 				if err != nil || changed {
 					b.Fatal(r, err)
 				}

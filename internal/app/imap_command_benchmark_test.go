@@ -21,11 +21,12 @@ func BenchmarkIMAPCommand(b *testing.B) {
 		{"follow-up", []string{"--message-id", "42", "--idempotency-key", "saved"}, "imap_draft_create_uncertain"},
 	} {
 		b.Run(tc.action, func(b *testing.B) {
+			args := append([]string{"message", tc.action}, tc.args...)
 			st := newReceiptBenchmarkState()
 			st.Idempotency["saved"] = model.IdempotencyRecord{Operation: "message." + tc.action, Status: "pending"}
 			b.ReportAllocs()
 			for b.Loop() {
-				data, changed, err := a.cmdMessageIMAP(tc.action, tc.args, globalOptions{dryRun: true}, config.Config{}, st)
+				data, changed, err := a.cmdMessageIMAP(messageTestRoute(b, false, args), globalOptions{dryRun: true}, config.Config{}, st)
 				if data != nil || changed || errorCodeFromErr(err, "") != tc.wantCode {
 					b.Fatal(data, changed, err)
 				}

@@ -68,7 +68,7 @@ func BenchmarkFollowReceipt(b *testing.B) {
 					body += "!"
 				}
 			}
-			args := []string{"--message-id", "42", "--idempotency-key", key}
+			args := []string{"message", "follow-up", "--message-id", "42", "--idempotency-key", key}
 			if tc.kind == "file" || tc.kind == "full" {
 				args = append(args, "--body-file", writeBenchmarkFile(b, b.TempDir(), "body", []byte(body)))
 			} else {
@@ -76,11 +76,11 @@ func BenchmarkFollowReceipt(b *testing.B) {
 			}
 			b.ReportAllocs()
 			if tc.kind == "full" {
-				benchmarkLocalPreview(b, st, append([]string{"message", "follow-up"}, args...), "wouldCreate")
+				benchmarkLocalPreview(b, st, args, "wouldCreate")
 				return
 			}
 			for b.Loop() {
-				v, _, err := App{}.cmdMessage("follow-up", args, globalOptions{dryRun: true}, config.Config{}, st)
+				v, _, err := App{}.cmdMessage(messageTestRoute(b, true, args), globalOptions{dryRun: true}, config.Config{}, st)
 				if tc.kind == "conflict" {
 					if errorCodeFromErr(err, "") != "idempotency_conflict" {
 						b.Fatal(err)

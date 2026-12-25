@@ -8,34 +8,30 @@ import (
 	"protonmailcli/internal/model"
 )
 
-func (a App) cmdMessageIMAP(action string, args []string, g globalOptions, cfg config.Config, st *model.State) (any, bool, error) {
-	switch action {
+func (a App) cmdMessageIMAP(route commandRoute, g globalOptions, cfg config.Config, st *model.State) (any, bool, error) {
+	switch route.action {
 	case "get":
-		return a.cmdMessageGetIMAP(args, cfg, st)
+		return a.cmdMessageGetIMAP(route, cfg, st)
 	case "send":
-		return a.cmdSendIMAP(args, g, cfg, st)
+		return a.cmdSendIMAP(route.send, g, cfg, st)
 	case "send-many":
-		return a.cmdSendManyIMAP(args, g, cfg, st)
+		return a.cmdSendManyIMAP(route.sendMany, g, cfg, st)
 	case "follow-up":
-		return a.cmdFollowUpIMAP(args, g, cfg, st)
+		return a.cmdFollowUpIMAP(route.followUp, g, cfg, st)
 	default:
-		return nil, false, cliError{exit: 2, code: "usage_error", msg: "unknown message action: " + action}
+		return nil, false, cliError{exit: 2, code: "usage_error", msg: "unknown message action: " + route.action}
 	}
 }
 
-func (a App) cmdMessageGetIMAP(args []string, cfg config.Config, st *model.State) (any, bool, error) {
-	fs, opts := newIMAPMessageGetFlags()
-	if err := fs.Parse(args); err != nil {
-		return nil, false, cliError{exit: 2, code: "usage_error", msg: err.Error()}
-	}
-	mailbox, uid, err := parseMailboxUID(opts.id, "INBOX")
+func (a App) cmdMessageGetIMAP(route commandRoute, cfg config.Config, st *model.State) (any, bool, error) {
+	mailbox, uid, err := parseMailboxUID(route.stringFlag("message-id"), "INBOX")
 	if err != nil {
 		return nil, false, cliError{exit: 2, code: "validation_error", msg: err.Error()}
 	}
 	if err := a.loadState(false, ""); err != nil {
 		return nil, false, err
 	}
-	c, _, _, err := a.bridgeClient(cfg, st, opts.passwordFile)
+	c, _, _, err := a.bridgeClient(cfg, st, route.stringFlag("password-file"))
 	if err != nil {
 		return nil, false, err
 	}
