@@ -3,27 +3,9 @@ package bridge
 import (
 	"errors"
 	"fmt"
-	"sort"
 	"strings"
 	"time"
 )
-
-func (c *IMAPClient) ListMessages(mailbox, criteria string) ([]DraftMessage, error) {
-	uids, err := c.SearchUIDs(mailbox, criteria)
-	if err != nil {
-		return nil, err
-	}
-	msgs := make([]DraftMessage, 0, len(uids))
-	for _, uid := range uids {
-		m, err := c.fetchUID(mailbox, uid)
-		if err != nil {
-			return nil, fmt.Errorf("fetch message UID %s from mailbox %q: %w", uid, mailbox, err)
-		}
-		msgs = append(msgs, m)
-	}
-	sort.Slice(msgs, func(i, j int) bool { return uidInt(msgs[i].UID) < uidInt(msgs[j].UID) })
-	return msgs, nil
-}
 
 func (c *IMAPClient) SearchUIDs(mailbox, criteria string) ([]string, error) {
 	if err := validateSearchCriteria(criteria); err != nil {

@@ -1,6 +1,7 @@
 package bridge
 
 import (
+	"slices"
 	"strings"
 	"testing"
 )
@@ -129,5 +130,32 @@ func TestDiscoverAtomMailboxNames(t *testing.T) {
 	})
 	if err != nil || len(boxes) != 2 || boxes[0].Name != "Entwuerfe" || boxes[1].Name != "INBOX" || drafts != "Entwuerfe" {
 		t.Fatalf("mailboxes %+v, Drafts %q, error %v", boxes, drafts, err)
+	}
+}
+
+func TestIMAPReadAfterKeywordUpdateReexaminesMailbox(t *testing.T) {
+	err, sent := runIMAPExchange(t, func(c *IMAPClient) error {
+		if _, err := c.GetMessage("INBOX", "41"); err != nil {
+			return err
+		}
+		if err := c.SetKeyword("INBOX", "41", "reviewed", true); err != nil {
+			return err
+		}
+		_, err := c.GetMessage("INBOX", "41")
+		return err
+	}, syntheticMessageReply("Subject: synthetic\r\n\r\nbody"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []string{
+		`A0001 EXAMINE "INBOX"`,
+		"A0002 UID FETCH 41 (UID FLAGS BODY.PEEK[])",
+		`A0003 SELECT "INBOX"`,
+		"A0004 UID STORE 41 +FLAGS.SILENT (reviewed)",
+		`A0005 EXAMINE "INBOX"`,
+		"A0006 UID FETCH 41 (UID FLAGS BODY.PEEK[])",
+	}
+	if !slices.Equal(sent, want) {
+		t.Fatalf("commands = %q, want %q", sent, want)
 	}
 }
