@@ -11,6 +11,8 @@ Usage of setup:
     	disable prompts
   -profile string
     	Profile name (default "default")
+  -smtp-implicit-tls
+    	start TLS before the SMTP greeting (default STARTTLS)
   -smtp-password-file string
     	path to Bridge SMTP password file
   -username string

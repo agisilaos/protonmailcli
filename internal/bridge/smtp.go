@@ -1,6 +1,7 @@
 package bridge
 
 import (
+	"crypto/tls"
 	"errors"
 	"fmt"
 	"net"
@@ -13,6 +14,7 @@ import (
 var ErrSMTPDataUncertain = errors.New("SMTP DATA completion is unconfirmed")
 
 type SMTPConfig struct {
+	ImplicitTLS bool
 	Host        string
 	Port        int
 	Username    string
@@ -66,18 +68,11 @@ func Send(cfg SMTPConfig, in SendInput) error {
 	if err := conn.SetDeadline(deadline); err != nil {
 		return err
 	}
-	c, err := smtp.NewClient(conn, cfg.Host)
+	c, err := openSMTP(conn, cfg, tlsConfig)
 	if err != nil {
 		return err
 	}
 	defer c.Close()
-	if ok, _ := c.Extension("STARTTLS"); ok {
-		if err := c.StartTLS(tlsConfig); err != nil {
-			return err
-		}
-	} else if cfg.TLSCertFile != "" {
-		return fmt.Errorf("SMTP server does not advertise STARTTLS, required with tls_cert_file")
-	}
 	if auth != nil {
 		if ok, _ := c.Extension("AUTH"); !ok {
 			return fmt.Errorf("SMTP server does not support authentication")
@@ -170,4 +165,29 @@ func readSMTPDataReply(reader *textproto.Reader, expectedCode int) error {
 			return &textproto.Error{Code: code, Msg: message.String()}
 		}
 	}
+}
+
+// openSMTP negotiates transport only. Authentication and DATA belong to Send.
+func openSMTP(conn net.Conn, cfg SMTPConfig, policy *tls.Config) (*smtp.Client, error) {
+	if cfg.ImplicitTLS {
+		secure := tls.Client(conn, policy)
+		if err := secure.Handshake(); err != nil {
+			return nil, err
+		}
+		return smtp.NewClient(secure, cfg.Host)
+	}
+	c, err := smtp.NewClient(conn, cfg.Host)
+	if err != nil {
+		return nil, err
+	}
+	if ok, _ := c.Extension("STARTTLS"); ok {
+		err = c.StartTLS(policy)
+	} else if cfg.TLSCertFile != "" {
+		err = fmt.Errorf("SMTP server does not advertise STARTTLS, required with tls_cert_file")
+	}
+	if err != nil {
+		c.Close()
+		return nil, err
+	}
+	return c, nil
 }

@@ -9,7 +9,7 @@ Bridge-first CLI for Proton Mail workflows with a strong automation contract.
 - Interactive and non-interactive setup (`setup`)
 - Auth session commands (`auth login|status|logout`)
 - Bridge account selection (`bridge account list|use`)
-- Bridge diagnostics (`doctor`: config/auth prerequisites + Bridge TCP checks)
+- Bridge diagnostics (`doctor`: config/auth prerequisites + Bridge TCP and TLS checks)
 - Draft lifecycle: create, update, get, list, delete
 - Bulk draft creation: `draft create-many --file|--stdin`
 - Send message from draft with non-interactive safety gate
@@ -29,7 +29,7 @@ Bridge-first CLI for Proton Mail workflows with a strong automation contract.
 
 - `auth`: local session state + Bridge credentials
 - `bridge account`: active Bridge username selection state
-- `doctor`: config + auth prerequisites + Bridge TCP checks (IMAP/SMTP)
+- `doctor`: config + auth prerequisites + Bridge TCP and TLS checks (IMAP/SMTP)
 - `draft`: Bridge IMAP (`Drafts`)
 - `message get`: Bridge IMAP (`INBOX`)
 - `message send`: draft fetch via IMAP + send via SMTP
@@ -81,6 +81,9 @@ flag exits with status 2 before any prompts or configuration writes. In
 interactive setup, `--profile`, `--bridge-smtp-port`, and `--bridge-imap-port`
 set the defaults displayed at their prompts. Press Enter to keep a default or
 type a replacement. Port answers must be decimal integers in the same range.
+For Bridge SMTP set to SSL/TLS, enter `1025 implicit` (using your SMTP port)
+or pass `--smtp-implicit-tls` to setup. For an existing config, set
+`smtp_implicit_tls = true` under `[bridge]`. The default remains STARTTLS.
 An invalid answer exits with status 2 and preserves the existing configuration.
 
 Interactive `auth login` also writes prompts to stderr. If a prompt cannot be
@@ -138,6 +141,9 @@ Bridge health checks:
 - `summary.authPrereqs`
 - `summary.config`
 - `doctor.bridge.checks` (IMAP/SMTP TCP checks)
+- `doctor.bridge.tls` (security mode and verified TLS version or failure details)
+
+The connection checks stop before authentication and send no mail.
 
 These details remain in `data` when a diagnostic fails, alongside the error and
 nonzero exit code. Login requires a readable password file with nonempty content.

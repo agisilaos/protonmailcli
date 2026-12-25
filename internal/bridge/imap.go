@@ -90,22 +90,20 @@ func DialIMAP(cfg IMAPConfig, timeout time.Duration) (*IMAPClient, error) {
 		_ = c.Close()
 		return nil, err
 	}
-	greet, err := c.readLine()
-	if err != nil {
+	if err := c.readGreeting(); err != nil {
 		_ = c.Close()
 		return nil, err
 	}
-	if !strings.HasPrefix(greet, "*") {
-		_ = c.Close()
-		return nil, fmt.Errorf("invalid IMAP greeting")
-	}
-
-	if err := c.startTLS(tlsConfig); err != nil {
+	secure, err := c.startTLS(tlsConfig)
+	if err != nil {
 		// The TLS upgrade may have failed after the plaintext protocol ended.
-		// Close the socket without writing through the pre-TLS buffered writer.
+		// Never write through the pre-TLS buffered writer here.
 		_ = conn.Close()
 		return nil, err
 	}
+	c.conn = secure
+	c.r = bufio.NewReader(secure)
+	c.w = bufio.NewWriter(secure)
 	if err := c.login(cfg.Username, cfg.Password); err != nil {
 		_ = c.Close()
 		return nil, err
@@ -289,21 +287,32 @@ func (c *IMAPClient) SetKeyword(mailbox, uid, keyword string, add bool) error {
 	return c.simple(fmt.Sprintf("UID STORE %s %s (%s)", uid, op, keyword))
 }
 
-func (c *IMAPClient) startTLS(config *tls.Config) error {
-	if err := c.simple("STARTTLS"); err != nil {
+func (c *IMAPClient) readGreeting() error {
+	greet, err := c.readLine()
+	if err != nil {
 		return err
 	}
-	tlsConn := tls.Client(c.conn, config)
-	if err := tlsConn.SetDeadline(time.Now().Add(c.timeout)); err != nil {
-		return err
+	if !strings.HasPrefix(greet, "*") {
+		return fmt.Errorf("invalid IMAP greeting")
 	}
-	if err := tlsConn.Handshake(); err != nil {
-		return err
-	}
-	c.conn = tlsConn
-	c.r = bufio.NewReader(tlsConn)
-	c.w = bufio.NewWriter(tlsConn)
 	return nil
+}
+
+func (c *IMAPClient) startTLS(config *tls.Config) (*tls.Conn, error) {
+	if err := c.simple("STARTTLS"); err != nil {
+		return nil, err
+	}
+	secure := tls.Client(c.conn, config)
+	// Doctor keeps one socket deadline across greeting, upgrade and handshake.
+	if c.timeout != 0 {
+		if err := secure.SetDeadline(time.Now().Add(c.timeout)); err != nil {
+			return nil, err
+		}
+	}
+	if err := secure.Handshake(); err != nil {
+		return nil, err
+	}
+	return secure, nil
 }
 
 func (c *IMAPClient) login(user, pass string) error {

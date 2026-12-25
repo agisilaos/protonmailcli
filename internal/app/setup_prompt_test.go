@@ -255,3 +255,45 @@ func TestSetupRejectsConflictingInputModesBeforePrompting(t *testing.T) {
 		})
 	}
 }
+
+func TestSetupSMTPMode(t *testing.T) {
+	for _, tc := range []struct {
+		name, answer string
+		flag, want   bool
+		exit         int
+	}{
+		{"flag", "", true, true, 0},
+		{"interactive", "1025 implicit", false, true, 0},
+		{"accept flag", "1025", true, true, 0},
+		{"override flag", "1025 starttls", true, false, 0},
+		{"invalid", "1025 automatic", false, false, 2},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			path := filepath.Join(t.TempDir(), "config.toml")
+			args := []string{"--config", path, "setup"}
+			if tc.flag {
+				args = append(args, "--smtp-implicit-tls")
+			}
+			if tc.answer == "" {
+				args = append(args, "--non-interactive", "--username", "fixture@example.invalid")
+			} else {
+				args = append(args, "--interactive")
+			}
+			var prompts, out bytes.Buffer
+			code := Run(args, strings.NewReader("\n\n"+tc.answer+"\n\nfixture@example.invalid\n\n"), &out, &prompts)
+			if code != tc.exit {
+				t.Fatalf("exit %d: %s", code, out.String())
+			}
+			if code != 0 {
+				if _, err := os.Stat(path); !os.IsNotExist(err) {
+					t.Fatal("invalid mode wrote configuration")
+				}
+				return
+			}
+			cfg, err := config.Load(path)
+			if err != nil || cfg.Bridge.SMTPImplicitTLS != tc.want || cfg.Bridge.Username != "fixture@example.invalid" {
+				t.Fatalf("mode %t, error %v", cfg.Bridge.SMTPImplicitTLS, err)
+			}
+		})
+	}
+}

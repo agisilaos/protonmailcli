@@ -172,7 +172,7 @@ func bridgeSMTPConfig(cfg config.Config, username, password string, policy *brid
 		timeout = parsed
 	}
 	return bridge.SMTPConfig{
-		Host: cfg.Bridge.Host, Port: cfg.Bridge.SMTPPort, Timeout: timeout,
+		Host: cfg.Bridge.Host, Port: cfg.Bridge.SMTPPort, ImplicitTLS: cfg.Bridge.SMTPImplicitTLS, Timeout: timeout,
 		Username: username, Password: password,
 		TLSCertFile: config.Expand(cfg.Bridge.TLSCertFile), TLSPolicy: policy,
 	}

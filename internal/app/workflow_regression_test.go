@@ -381,9 +381,12 @@ func captureWorkflowSMTPWithReplies(t *testing.T, args []string, firstReply stri
 			go func(c net.Conn) {
 				defer c.Close()
 				c.SetDeadline(time.Now().Add(3 * time.Second))
+				if cfg.Bridge.SMTPImplicitTLS {
+					c = tls.Server(c, serverTLS)
+				}
 				fmt.Fprint(c, "220 synthetic\r\n")
 				r := bufio.NewReader(c)
-				tlsStarted := false
+				tlsStarted := cfg.Bridge.SMTPImplicitTLS
 				for {
 					line, e := r.ReadString('\n')
 					if e != nil {

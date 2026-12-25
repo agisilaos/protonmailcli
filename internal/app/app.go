@@ -471,6 +471,7 @@ func (a App) cmdSetup(args []string, g globalOptions, cfgPath string) error {
 	cfg := config.Default()
 	cfg.Profile = opts.profile
 	cfg.Bridge.SMTPPort = opts.smtpPort
+	cfg.Bridge.SMTPImplicitTLS = opts.smtpImplicitTLS
 	cfg.Bridge.IMAPPort = opts.imapPort
 	if useInteractive {
 		input := &setupInputReader{reader: a.Stdin}
@@ -503,7 +504,25 @@ func (a App) cmdSetup(args []string, g globalOptions, cfgPath string) error {
 			cfg.Bridge.Host = v
 		}
 		askPort := func(protocol string, port *int) {
-			answer := ask(fmt.Sprintf("Bridge %s port [%d]: ", protocol, *port), false)
+			prompt := fmt.Sprintf("Bridge %s port [%d]", protocol, *port)
+			if protocol == "SMTP" {
+				mode := "starttls"
+				if cfg.Bridge.SMTPImplicitTLS {
+					mode = "implicit"
+				}
+				prompt += fmt.Sprintf(" (optional mode after port: starttls or implicit, default %s)", mode)
+			}
+			answer := ask(prompt+": ", false)
+			if fields := strings.Fields(answer); protocol == "SMTP" && len(fields) == 2 {
+				switch strings.ToLower(fields[1]) {
+				case "implicit", "starttls":
+					cfg.Bridge.SMTPImplicitTLS = strings.EqualFold(fields[1], "implicit")
+					answer = fields[0]
+				default:
+					askErr = cliError{exit: 2, code: "validation_error", msg: "SMTP mode must be starttls or implicit"}
+					return
+				}
+			}
 			if answer == "" {
 				return
 			}
@@ -645,22 +664,24 @@ func (s *sliceFlag) Set(v string) error {
 
 func cmdDoctor(cfg config.Config, st *model.State) (any, bool, error) {
 	timeout := 3 * time.Second
-	smtp := bridge.CheckTCP(cfg.Bridge.Host, cfg.Bridge.SMTPPort, timeout, "smtp")
-	imap := bridge.CheckTCP(cfg.Bridge.Host, cfg.Bridge.IMAPPort, timeout, "imap")
-	bridgeOK := smtp.OK && imap.OK
+	certFile := config.Expand(cfg.Bridge.TLSCertFile)
+	smtp, smtpTLS := bridge.CheckTransport(cfg.Bridge.Host, cfg.Bridge.SMTPPort, timeout, "smtp", certFile, cfg.Bridge.SMTPImplicitTLS)
+	imap, imapTLS := bridge.CheckTransport(cfg.Bridge.Host, cfg.Bridge.IMAPPort, timeout, "imap", certFile, false)
+	checks := []bridge.HealthStatus{smtp, imap}
+	bridgeOK := smtpTLS.OK && imapTLS.OK
 	authDetails, authOK := doctorAuthPrereqs(cfg, st)
 	configDetails, configOK := doctorConfigPrereqs(cfg)
 	ok := bridgeOK && authOK && configOK
 	data := map[string]any{
 		"ok":     ok,
-		"checks": []bridge.HealthStatus{smtp, imap}, // backwards-compatible top-level key
+		"checks": checks, // backwards-compatible top-level key
 		"summary": map[string]any{
 			"bridge":      bridgeOK,
 			"authPrereqs": authOK,
 			"config":      configOK,
 		},
 		"doctor": map[string]any{
-			"bridge": map[string]any{"ok": bridgeOK, "checks": []bridge.HealthStatus{smtp, imap}},
+			"bridge": map[string]any{"ok": bridgeOK, "checks": checks, "tls": []bridge.TLSStatus{smtpTLS, imapTLS}},
 			"auth":   authDetails,
 			"config": configDetails,
 		},
@@ -672,6 +693,9 @@ func cmdDoctor(cfg config.Config, st *model.State) (any, bool, error) {
 			msg:  "one or more doctor prerequisites are not satisfied",
 			hint: "Run setup and auth login, then retry doctor",
 		}
+	}
+	if !bridgeOK && smtp.OK && imap.OK {
+		return data, false, cliError{exit: 4, code: "bridge_unreachable", msg: "Bridge TLS negotiation failed", hint: "Inspect doctor.bridge.tls for certificate and transport settings"}
 	}
 	if !bridgeOK {
 		return data, false, cliError{exit: 4, code: "bridge_unreachable", msg: "one or more bridge endpoints are unreachable", hint: "Check Proton Mail Bridge is running and ports match setup"}

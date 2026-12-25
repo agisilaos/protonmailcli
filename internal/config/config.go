@@ -19,13 +19,14 @@ type Config struct {
 }
 
 type Bridge struct {
-	Host         string `toml:"host"`
-	IMAPPort     int    `toml:"imap_port"`
-	SMTPPort     int    `toml:"smtp_port"`
-	TLS          bool   `toml:"tls"`
-	Username     string `toml:"username"`
-	PasswordFile string `toml:"password_file"`
-	TLSCertFile  string `toml:"tls_cert_file"`
+	Host            string `toml:"host"`
+	IMAPPort        int    `toml:"imap_port"`
+	SMTPPort        int    `toml:"smtp_port"`
+	SMTPImplicitTLS bool   `toml:"smtp_implicit_tls,omitempty"`
+	TLS             bool   `toml:"tls"`
+	Username        string `toml:"username"`
+	PasswordFile    string `toml:"password_file"`
+	TLSCertFile     string `toml:"tls_cert_file"`
 }
 
 type Safety struct {

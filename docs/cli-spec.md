@@ -109,6 +109,7 @@ both formats; reuse the returned ID unchanged.
 - `--non-interactive`
 - `--bridge-host <host>`
 - `--bridge-smtp-port <port>`
+- `--smtp-implicit-tls` starts TLS before the SMTP greeting. The interactive SMTP port answer accepts an optional `implicit` or `starttls` after the number.
 - `--bridge-imap-port <port>`
 - `--username <email>`
 - `--smtp-password-file <path>`
@@ -130,13 +131,16 @@ both formats; reuse the returned ID unchanged.
 - returns grouped diagnostics for:
   - config prerequisites
   - auth prerequisites
-  - bridge TCP checks (`imap`, `smtp`)
+  - Bridge TCP checks (`imap`, `smtp`) in `checks` and `doctor.bridge.checks`
+  - verified handshakes in `doctor.bridge.tls` with `name`, `mode`, `ok` and
+    either `version` or a failure `detail`. Both handshakes must succeed for
+    `summary.bridge` to pass. No login or delivery is attempted.
 
 Exit behavior:
 
 - `0`: all groups pass
 - `3`: config/auth prerequisite failure (`doctor_prereq_failed`)
-- `4`: bridge connectivity failure (`bridge_unreachable`)
+- `4`: bridge connectivity or TLS failure (`bridge_unreachable`)
 
 ### `draft create`
 

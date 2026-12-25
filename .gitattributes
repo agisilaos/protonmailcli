@@ -1,0 +1,2 @@
+# Go flag.PrintDefaults indents generated descriptions with four spaces and a tab.
+docs/help/*.txt whitespace=-space-before-tab

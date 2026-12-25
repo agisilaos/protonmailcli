@@ -39,6 +39,15 @@ func smtpTestServerWithDataChallenge(t *testing.T, quitReply, challenge, dataRep
 
 func smtpTestServerWithRawDataReplies(t *testing.T, quitReply, challenge, dataReply string, serverTLS ...*tls.Config) (SMTPConfig, <-chan smtpReceived) {
 	t.Helper()
+	var upgrade *tls.Config
+	if len(serverTLS) > 0 {
+		upgrade = serverTLS[0]
+	}
+	return smtpFixture(t, quitReply, challenge, dataReply, upgrade, false)
+}
+
+func smtpFixture(t *testing.T, quitReply, challenge, dataReply string, serverTLS *tls.Config, implicit bool) (SMTPConfig, <-chan smtpReceived) {
+	t.Helper()
 	ln, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)
@@ -54,8 +63,16 @@ func smtpTestServerWithRawDataReplies(t *testing.T, quitReply, challenge, dataRe
 		}
 		defer conn.Close()
 		conn.SetDeadline(time.Now().Add(3 * time.Second))
+		if implicit {
+			secure := tls.Server(conn, serverTLS)
+			if secure.Handshake() != nil {
+				return
+			}
+			conn = secure
+		}
 		r := bufio.NewReader(conn)
-		tlsStarted := false
+		tlsStarted := implicit
+		authenticated := false
 		var recipients []string
 		fmt.Fprint(conn, "220 localhost synthetic SMTP\r\n")
 		for {
@@ -65,19 +82,27 @@ func smtpTestServerWithRawDataReplies(t *testing.T, quitReply, challenge, dataRe
 			}
 			switch {
 			case strings.HasPrefix(line, "EHLO "):
-				if len(serverTLS) > 0 && !tlsStarted {
+				if serverTLS != nil && !tlsStarted {
 					fmt.Fprint(conn, "250-localhost\r\n250 STARTTLS\r\n")
+				} else if implicit {
+					fmt.Fprint(conn, "250-localhost\r\n250 AUTH PLAIN\r\n")
 				} else {
 					fmt.Fprint(conn, "250 localhost\r\n")
 				}
-			case line == "STARTTLS\r\n" && len(serverTLS) > 0:
+			case implicit && strings.HasPrefix(line, "AUTH PLAIN "):
+				authenticated = true
+				fmt.Fprint(conn, "235 authenticated\r\n")
+			case line == "STARTTLS\r\n" && serverTLS != nil && !tlsStarted:
 				fmt.Fprint(conn, "220 begin TLS\r\n")
-				tlsConn := tls.Server(conn, serverTLS[0])
+				tlsConn := tls.Server(conn, serverTLS)
 				if err := tlsConn.Handshake(); err != nil {
 					return
 				}
 				conn, r, tlsStarted = tlsConn, bufio.NewReader(tlsConn), true
 			case strings.HasPrefix(line, "MAIL FROM:"):
+				if implicit && !authenticated {
+					return
+				}
 				fmt.Fprint(conn, "250 ok\r\n")
 			case strings.HasPrefix(line, "RCPT TO:"):
 				recipients = append(recipients, strings.TrimSpace(strings.TrimPrefix(line, "RCPT TO:")))

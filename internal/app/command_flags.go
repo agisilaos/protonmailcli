@@ -6,14 +6,15 @@ import (
 )
 
 type setupFlags struct {
-	interactive    bool
-	nonInteractive bool
-	host           string
-	smtpPort       int
-	imapPort       int
-	username       string
-	passwordFile   string
-	profile        string
+	interactive     bool
+	nonInteractive  bool
+	host            string
+	smtpPort        int
+	smtpImplicitTLS bool
+	imapPort        int
+	username        string
+	passwordFile    string
+	profile         string
 }
 
 func newSetupFlags() (*flag.FlagSet, *setupFlags) {
@@ -24,6 +25,7 @@ func newSetupFlags() (*flag.FlagSet, *setupFlags) {
 	fs.BoolVar(&opts.nonInteractive, "non-interactive", false, "disable prompts")
 	fs.StringVar(&opts.host, "bridge-host", "127.0.0.1", "Bridge host")
 	fs.IntVar(&opts.smtpPort, "bridge-smtp-port", 1025, "Bridge SMTP port (1-65535)")
+	fs.BoolVar(&opts.smtpImplicitTLS, "smtp-implicit-tls", false, "start TLS before the SMTP greeting (default STARTTLS)")
 	fs.IntVar(&opts.imapPort, "bridge-imap-port", 1143, "Bridge IMAP port (1-65535)")
 	fs.StringVar(&opts.username, "username", "", "Bridge username/email")
 	fs.StringVar(&opts.passwordFile, "smtp-password-file", "", "path to Bridge SMTP password file")

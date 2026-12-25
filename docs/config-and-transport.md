@@ -59,7 +59,7 @@ The PEM must be a regular file; named pipes and devices are
 rejected before certificate parsing. Regular PEM bundles have no added size
 limit, and symbolic links to regular files are supported.
 
-Each command validates its local certificate configuration before dialing IMAP
+Mail commands validate local certificate configuration before dialing IMAP
 or reserving a fresh delivery receipt. SMTP and any draft-fallback IMAP
 reconnection use the trust loaded for that command. Certificate file changes
 take effect on the next command.
@@ -67,10 +67,27 @@ take effect on the next command.
 IMAP always requires STARTTLS, with TLS 1.2 or newer, before authentication.
 If its TLS upgrade fails, IMAP closes the connection without sending further
 protocol commands.
-For SMTP, setting `tls_cert_file` requires the server to advertise STARTTLS.
-Without this setting, normal system certificate trust and automatic SMTP STARTTLS
-remain in use. Neither protocol disables certificate verification for loopback
-hosts.
+
+### SMTP security mode
+
+Match the SMTP security mode shown in Bridge. By default the CLI reads the
+SMTP greeting first and upgrades with STARTTLS when advertised. As before,
+`tls_cert_file` makes that upgrade mandatory in this mode.
+
+For SSL/TLS (implicit TLS), set `smtp_implicit_tls = true` under `[bridge]`.
+The CLI verifies TLS before reading the greeting and never retries in another
+mode. Neither the port nor the legacy `tls` field selects the mode. Both modes
+use the same system roots, optional certificate file, hostname checks and
+TLS 1.2 minimum, including on loopback. This applies to single sends, batches
+and SMTP draft fallback. Receipt and recovery rules are unchanged.
+
+`doctor` first checks TCP reachability for each endpoint, then verifies TLS
+on that connection without authenticating. It reports certificate and protocol
+failures in `doctor.bridge.tls` and exits with `bridge_unreachable` (4) unless
+a config or auth prerequisite takes precedence (3). A reachable
+SMTP port with a greeting timeout can indicate an implicit TLS listener.
+Check the mode and port in Bridge. A peer without STARTTLS fails the default
+TLS diagnostic even when the existing send policy permits it.
 
 SMTP uses the configured operation timeout for connection establishment, server
 responses, TLS, authentication, and message delivery. The default is 30 seconds.

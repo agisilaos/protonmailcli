@@ -24,6 +24,7 @@ timeout = "30s"
 host = "127.0.0.1"
 imap_port = 1143
 smtp_port = 1025
+smtp_implicit_tls = false # true for Bridge SMTP SSL/TLS mode
 tls = true
 username = ""
 password_file = ""
