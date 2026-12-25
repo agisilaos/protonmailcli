@@ -96,3 +96,38 @@ func BenchmarkBridgeSearch(b *testing.B) {
 		})
 	}
 }
+
+func TestSearchCriteriaErrorOrderAcrossTokenBuffer(t *testing.T) {
+	for _, count := range []int{13, 14, 15, 16, 32} {
+		prefix := "UID 0 " + strings.Repeat("ALL ", count)
+		for _, tc := range []struct{ suffix, want string }{
+			{"UNKNOWN", `invalid UID "0": expected one positive 32-bit integer`},
+			{`TEXT "bad\q"`, "invalid quoted search escape"},
+			{`TEXT "bad\q" {3}`, "invalid quoted search escape"},
+			{"{3}", "invalid search token"},
+			{"{3}\n", "invalid search criteria: control characters are not allowed"},
+		} {
+			if err := validateSearchCriteria(prefix + tc.suffix); err == nil || err.Error() != tc.want {
+				t.Errorf("after %d ALL keys, suffix %q: got %v, want %q", count, tc.suffix, err, tc.want)
+			}
+		}
+	}
+}
+
+func TestSearchCriteriaZeroAllocations(t *testing.T) {
+	for _, criteria := range []string{
+		"ALL",
+		`UNSEEN FROM "alice@example.invalid" SUBJECT "a\"b" KEYWORD blue UID 10:* SINCE 01-Jan-2025`,
+		`TEXT "` + strings.Repeat(`a\"b\\c`, 512) + `"`,
+		strings.Repeat("ALL ", 16),
+	} {
+		allocs := testing.AllocsPerRun(100, func() {
+			if err := validateSearchCriteria(criteria); err != nil {
+				t.Fatal(err)
+			}
+		})
+		if allocs != 0 {
+			t.Errorf("%.60q: got %v allocations, want zero", criteria, allocs)
+		}
+	}
+}
