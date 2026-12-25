@@ -373,8 +373,10 @@ func (a App) keychainAuth(action string, args []string, g globalOptions, cfg con
 			return nil, false, credentialError(err)
 		}
 		rememberKeychainUser(st, user)
-		st.Auth.LoggedIn = false
-		st.Auth.LastLogoutAt = &now
+		if st.Auth.Username == user {
+			st.Auth.LoggedIn = false
+			st.Auth.LastLogoutAt = &now
+		}
 		return authLoginResponse{Username: user}, true, nil
 	}
 	if !cfg.AllowKeychainUI {

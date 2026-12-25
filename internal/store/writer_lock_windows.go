@@ -17,7 +17,17 @@ func lockWriter(statePath string) (io.Closer, error) {
 	if err := validateWriterState(statePath); err != nil {
 		return nil, err
 	}
-	path := statePath + ".lock"
+	return lockWindowsSidecar(statePath + ".lock")
+}
+
+func lockConfiguration(path string) (io.Closer, error) {
+	if err := validateWriterState(path); err != nil {
+		return nil, err
+	}
+	return lockWindowsSidecar(path + ".credentials.lock")
+}
+
+func lockWindowsSidecar(path string) (io.Closer, error) {
 	file, err := os.OpenFile(path, os.O_CREATE|os.O_RDWR|windows.O_FILE_FLAG_OPEN_REPARSE_POINT, 0600)
 	if err != nil {
 		return nil, err

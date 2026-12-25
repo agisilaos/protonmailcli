@@ -37,7 +37,17 @@ func lockUnixWriterFileWith(statePath string, tryLock func(*os.File) error, conf
 		return nil, err
 	}
 	path := statePath + ".lock"
-	opened, err := openOrPublishWriterLock(path, mode, group)
+	// A non-owner can use an existing shared lock, but cannot create
+	// a persistent sidecar that the configuration owner cannot chmod.
+	allowCreate := true
+	if configuration {
+		info, statErr := os.Lstat(target)
+		if statErr != nil && !os.IsNotExist(statErr) {
+			return nil, statErr
+		}
+		allowCreate = info == nil || canCreateConfigLock(info, os.Geteuid())
+	}
+	opened, err := openOrPublishWriterLock(path, mode, group, allowCreate)
 	if err != nil {
 		return nil, err
 	}
@@ -163,10 +173,13 @@ func openPublishedWriterLock(path string) (*openedWriterLock, error) {
 	return &openedWriterLock{file: file}, nil
 }
 
-func openOrPublishWriterLock(path string, mode os.FileMode, group int) (*openedWriterLock, error) {
+func openOrPublishWriterLock(path string, mode os.FileMode, group int, allowCreate bool) (*openedWriterLock, error) {
 	file, err := openPublishedWriterLock(path)
 	if !os.IsNotExist(err) {
 		return file, err
+	}
+	if !allowCreate {
+		return nil, os.ErrPermission
 	}
 	staged, err := os.CreateTemp(filepath.Dir(path), ".state-lock-*")
 	if err != nil {
@@ -251,4 +264,8 @@ func (l *ConfigurationLock) PublishPrivate(publish func() error) error {
 		return errors.Join(err, file.Chmod(mode))
 	}
 	return nil
+}
+
+func canCreateConfigLock(info os.FileInfo, uid int) bool {
+	return int(info.Sys().(*syscall.Stat_t).Uid) == uid
 }

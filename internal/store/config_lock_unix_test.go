@@ -105,3 +105,13 @@ func TestConfigurationLockPrivatePublication(t *testing.T) {
 	}
 	check(0600)
 }
+
+func TestConfigurationLockCreationRequiresOwner(t *testing.T) {
+	info, err := os.Stat(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !canCreateConfigLock(info, os.Geteuid()) || canCreateConfigLock(info, os.Geteuid()+1) {
+		t.Fatal("unexpected lock creation policy")
+	}
+}

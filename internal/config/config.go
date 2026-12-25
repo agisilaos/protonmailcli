@@ -162,6 +162,10 @@ func saveContent(root *os.Root, name string, content []byte, original os.FileInf
 	}
 	defer root.Remove(tmp)
 	defer f.Close()
+	initial, err := f.Stat()
+	if err != nil {
+		return err
+	}
 	if _, err := f.Write(content); err != nil {
 		return err
 	}
@@ -180,7 +184,7 @@ func saveContent(root *os.Root, name string, content []byte, original os.FileInf
 		return err
 	}
 	named, err := root.Lstat(tmp)
-	if err != nil || !os.SameFile(info, named) || info.Size() != int64(len(content)) {
+	if err != nil || !SameFileAccess(initial, info) || !SameFileAccess(info, named) || info.Size() != int64(len(content)) {
 		return ErrChanged
 	}
 	staged, err := io.ReadAll(io.NewSectionReader(f, 0, info.Size()))

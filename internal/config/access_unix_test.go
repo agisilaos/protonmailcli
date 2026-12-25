@@ -136,3 +136,17 @@ func TestMigrationRejectsChangedStagingFile(t *testing.T) {
 		t.Fatalf("expected conflict: %v", err)
 	}
 }
+
+func TestSetupRejectsStagingPermissionChange(t *testing.T) {
+	dir := t.TempDir()
+	err := SaveChecked(filepath.Join(dir, "config.toml"), Default(), func() error {
+		files, err := filepath.Glob(filepath.Join(dir, ".config-*"))
+		if err != nil || len(files) != 1 {
+			t.Fatal("missing staged config")
+		}
+		return os.Chmod(files[0], 0660)
+	})
+	if err != ErrChanged {
+		t.Fatalf("expected permission conflict: %v", err)
+	}
+}

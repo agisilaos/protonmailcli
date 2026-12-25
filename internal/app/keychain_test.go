@@ -908,3 +908,22 @@ func TestSetupRejectsCoincidentPaths(t *testing.T) {
 		}
 	}
 }
+
+func TestKeychainLogoutPreservesOtherSession(t *testing.T) {
+	useMemoryVault(t)
+	path := filepath.Join(t.TempDir(), "config.toml")
+	cfg := config.Default()
+	cfg.Bridge.CredentialStore = "keychain"
+	if err := config.Save(path, cfg); err != nil {
+		t.Fatal(err)
+	}
+	st := &model.State{}
+	st.Auth.Username = "a"
+	st.Auth.LoggedIn = true
+	st.Bridge.ActiveUsername = "b"
+	a := App{Stderr: &bytes.Buffer{}}
+	_, _, err := a.keychainAuth("logout", []string{"--yes"}, globalOptions{config: path}, cfg, st)
+	if err != nil || !st.Auth.LoggedIn || st.Auth.LastLogoutAt != nil {
+		t.Fatalf("unrelated session changed: %v", err)
+	}
+}

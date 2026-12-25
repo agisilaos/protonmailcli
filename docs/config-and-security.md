@@ -147,7 +147,8 @@ An unavailable Keychain cannot silently switch the account to a different source
 Setup, login, logout and migration coordinate writes with a `.credentials.lock` file beside the
 configuration file, even with separate state paths. On Unix the lock follows
 the configuration file’s read and write permissions. Setup makes the lock
-private when publishing a private replacement. Only the lock holder can
+private when publishing a private replacement. Only the Unix configuration owner creates a new lock for an existing file.
+Only the lock holder can
 adjust the existing lock’s permissions. File login and logout can
 still save user state when a read-only directory or a private lock prevents locking.
 They recheck the configuration immediately before saving. Keychain setup also locks the account
@@ -189,7 +190,7 @@ with a different password stops migration. If the config write fails after
 the Keychain write, the saved item may already exist. Check the original file
 and retry migration. A failure to save CLI state after a Keychain change
 does not undo that change. Check `auth status` and the selected account.
-Logout removes only the selected entry. Any original password file, other
+Logout removes only the selected entry and preserves other accounts’ session metadata. Any original password file, other
 accounts and Bridge sessions outside the CLI remain intact.
 
 ## Runtime credential sources
