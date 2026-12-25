@@ -2,6 +2,29 @@
 
 All notable changes to this project will be documented in this file.
 
+## [v0.4.0] - 2026-12-25
+
+New interactive macOS setups can save the Bridge password in Keychain.
+Existing password-file setups keep working. STARTTLS remains the SMTP default.
+
+### Added
+
+- Run `doctor` before setup to check local Bridge ports. Guided setup hides password entry and verifies IMAP login before saving a Keychain credential for the selected username, host and ports ([c929489](https://github.com/agisilaos/protonmailcli/commit/c929489bf46fbc1f8c1c8d79b89ee42df21a4937), [190bc74](https://github.com/agisilaos/protonmailcli/commit/190bc74f40c2e4377b40c1918a65757f25ccc6fa)).
+
+- Preview a move from a password file with `--dry-run auth migrate --to keychain`. Migration keeps the original file. Use `auth status` to check availability without prompting, `auth login` to rotate the password and `auth logout` to remove it after confirmation ([c929489](https://github.com/agisilaos/protonmailcli/commit/c929489bf46fbc1f8c1c8d79b89ee42df21a4937), [4be16fe](https://github.com/agisilaos/protonmailcli/commit/4be16fedc7a0094d94cdb2d289f359a2792823cb), [da8db1b](https://github.com/agisilaos/protonmailcli/commit/da8db1b45c8b391ac4d0de066ee5faf344aa4f69)).
+
+- For Bridge’s SSL/TLS mode, use `setup --smtp-implicit-tls` or set `smtp_implicit_tls = true` under `[bridge]`. The CLI verifies the certificate before reading the SMTP greeting ([b102947](https://github.com/agisilaos/protonmailcli/commit/b102947c5a935207b6fbfec5abf1228609758aa2), [d080a22](https://github.com/agisilaos/protonmailcli/commit/d080a22d6a694b9dc872bf9a25295c86f179fdf7)).
+
+### Changed
+
+- With a saved configuration, `doctor` now tests IMAP and SMTP TLS without authenticating. A reachable port can still fail the check. Invalid local certificate settings take precedence over connection errors ([b102947](https://github.com/agisilaos/protonmailcli/commit/b102947c5a935207b6fbfec5abf1228609758aa2), [c6a2afd](https://github.com/agisilaos/protonmailcli/commit/c6a2afd109f460f878fcfa54a1fac18193ec0f6f)).
+
+### Fixed
+
+- Setup and authentication detect conflicting account, path and credential changes before saving. If a password changes but saving session state fails, the error explains what changed and how to recover ([5b6d516](https://github.com/agisilaos/protonmailcli/commit/5b6d516fc18ecb0af9f27e380eab0fd0a308a5cc), [d939772](https://github.com/agisilaos/protonmailcli/commit/d939772a4d293c4cd63d5a07fb1bb10801f901e3), [33bd4ab](https://github.com/agisilaos/protonmailcli/commit/33bd4ab0d8c94440e1c69a796c1197c46a6354b1)).
+
+- Replaying a draft batch preserves credential errors and recovery instructions. Concurrent invocations keep their input, output and mail transports separate ([b6c2c27](https://github.com/agisilaos/protonmailcli/commit/b6c2c27f897e69d82288a59fd80b049ce1876315), [251a2aa](https://github.com/agisilaos/protonmailcli/commit/251a2aa07bf467aad37e9e147d29bfc6d9817277), [2a60047](https://github.com/agisilaos/protonmailcli/commit/2a60047970f09ccbb3bb46010a06d2441f2654ea)).
+
 ## [v0.3.1] - 2026-12-25
 
 This patch reduces memory use and repeated work when searching, reading and
