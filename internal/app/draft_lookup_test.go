@@ -155,7 +155,7 @@ func BenchmarkDraftLookup(b *testing.B) {
 		args := []string{"--file", writeBenchmarkJSON(b, dir, "manifest", items)}
 		b.ReportAllocs()
 		for b.Loop() {
-			r, changed, err := cmdDraft("create-many", args, globalOptions{dryRun: true}, st)
+			r, changed, err := App{}.cmdDraft("create-many", args, globalOptions{dryRun: true}, st)
 			if err != nil || changed || r.(batchResultResponse).Success != 10 {
 				b.Fatal(r, err)
 			}

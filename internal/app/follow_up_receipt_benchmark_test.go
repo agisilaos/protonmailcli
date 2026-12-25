@@ -80,7 +80,7 @@ func BenchmarkFollowReceipt(b *testing.B) {
 				return
 			}
 			for b.Loop() {
-				v, _, err := cmdMessage("follow-up", args, globalOptions{dryRun: true}, config.Config{}, st)
+				v, _, err := App{}.cmdMessage("follow-up", args, globalOptions{dryRun: true}, config.Config{}, st)
 				if tc.kind == "conflict" {
 					if errorCodeFromErr(err, "") != "idempotency_conflict" {
 						b.Fatal(err)

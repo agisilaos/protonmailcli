@@ -8,6 +8,7 @@ Unix terminal tests use `python3` on `PATH`.
 | --- | --- |
 | `make verify` | Full local gate, including session fixtures and isolated smoke |
 | `go test ./...` | Package tests and loopback mail workflows |
+| `go test -race ./internal/app` | Detect races during overlapping CLI calls and other app tests |
 | `make docs-check` | README contract, local references, release commands and generated help |
 | `make help-script-test` | Help generation, cleanup, failure cases and executable documentation examples |
 | `make session-script-test` | Worktree, review, landing and recovery tooling |
@@ -26,6 +27,11 @@ cover documentation and session tooling. JSON fixtures live in `tests/contracts/
   explicit rejection and lost delivery acknowledgements.
 - `internal/store/` exercises permissions, writer locks and checkpoint durability.
 - `internal/config/` and `internal/output/` cover TOML precedence and output contracts.
+
+When changing command I/O, run the app tests with the race detector.
+The concurrency tests give overlapping `Run` calls separate streams and check
+that help, batch input, confirmation decisions and warnings stay with the
+invocation that owns them.
 
 When changing delivery code, verify that a missing acknowledgement cannot
 cause a keyed retry to dispatch again. Only an explicit IMAP APPEND rejection

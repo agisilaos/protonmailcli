@@ -19,14 +19,14 @@ func parseFlagSetWithHelp(fs *flag.FlagSet, args []string, g globalOptions, help
 	return nil, false, nil
 }
 
-func loadDraftUpdateBody(fs *flag.FlagSet, opts *imapDraftUpdateFlags) (string, error) {
+func loadDraftUpdateBody(stdin io.Reader, fs *flag.FlagSet, opts *imapDraftUpdateFlags) (string, error) {
 	if flagWasSet(fs, "body") {
 		if opts.bodyFile != "" || opts.stdinBody {
 			return "", fmt.Errorf("provide only one of --body, --body-file, or --stdin")
 		}
 		return opts.body, nil
 	}
-	return loadBody(opts.body, opts.bodyFile, opts.stdinBody)
+	return loadBody(stdin, opts.body, opts.bodyFile, opts.stdinBody)
 }
 
 func renderFlagHelp(fs *flag.FlagSet, g globalOptions, name string, stdout io.Writer) (any, bool, error) {

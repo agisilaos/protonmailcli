@@ -49,17 +49,6 @@ type cliError struct {
 
 func (e cliError) Error() string { return e.msg }
 
-var readAllStdinFn = func() ([]byte, error) {
-	return io.ReadAll(runtimeStdinReader)
-}
-
-var (
-	runtimeStdinReader io.Reader = os.Stdin
-	runtimeStdout      io.Writer = os.Stdout
-	runtimeStderr      io.Writer = os.Stderr
-	runtimeStdinIsTTY            = func() bool { return isTTY(os.Stdin) }
-)
-
 var (
 	Version = "dev"
 	Commit  = "none"
@@ -71,34 +60,7 @@ func Run(args []string, in io.Reader, out io.Writer, errw io.Writer) int {
 	return a.run(args)
 }
 
-func bindRuntimeIO(a App) func() {
-	prevIn := runtimeStdinReader
-	prevOut := runtimeStdout
-	prevErr := runtimeStderr
-	prevTTY := runtimeStdinIsTTY
-
-	runtimeStdinReader = a.Stdin
-	runtimeStdout = a.Stdout
-	runtimeStderr = a.Stderr
-	runtimeStdinIsTTY = func() bool {
-		if f, ok := a.Stdin.(*os.File); ok {
-			return isTTY(f)
-		}
-		return false
-	}
-
-	return func() {
-		runtimeStdinReader = prevIn
-		runtimeStdout = prevOut
-		runtimeStderr = prevErr
-		runtimeStdinIsTTY = prevTTY
-	}
-}
-
 func (a App) runCommand(args []string) int {
-	restoreIO := bindRuntimeIO(a)
-	defer restoreIO()
-
 	start := time.Now()
 	requestID := fmt.Sprintf("req_%d", time.Now().UnixNano())
 	g, rest, err := parseGlobal(args)
@@ -120,7 +82,7 @@ func (a App) runCommand(args []string) int {
 	}
 
 	leaf := leafCommand{args: rest}
-	if data, handled, err := leaf.offlineHelp(g); handled {
+	if data, handled, err := leaf.offlineHelp(g, a.Stdout); handled {
 		if err != nil {
 			fmt.Fprintf(a.Stderr, "output: %v\n", err)
 			return 1
@@ -467,7 +429,7 @@ func (a App) cmdSetup(args []string, g globalOptions, cfgPath string) error {
 	if err := validateSetupPort("IMAP", opts.imapPort); err != nil {
 		return err
 	}
-	useInteractive := opts.interactive || (!opts.nonInteractive && !g.noInput && runtimeStdinIsTTY())
+	useInteractive := opts.interactive || (!opts.nonInteractive && !g.noInput && a.stdinIsTTY())
 	cfg := config.Default()
 	cfg.Profile = opts.profile
 	cfg.Bridge.SMTPPort = opts.smtpPort
@@ -578,7 +540,7 @@ func (a App) dispatch(rest []string, g globalOptions, cfg config.Config, state *
 		if action == "" {
 			return nil, false, cliError{exit: 2, code: "usage_error", msg: "auth action required"}
 		}
-		return cmdAuth(action, args, g, cfg, state)
+		return a.cmdAuth(action, args, g, cfg, state)
 	case "bridge":
 		if action == "" {
 			return nil, false, cliError{exit: 2, code: "usage_error", msg: "bridge action required"}
@@ -588,7 +550,7 @@ func (a App) dispatch(rest []string, g globalOptions, cfg config.Config, state *
 		if action == "" {
 			return nil, false, cliError{exit: 2, code: "usage_error", msg: "mailbox action required"}
 		}
-		return dispatchMailbox(action, args, g, cfg, state)
+		return a.dispatchMailbox(action, args, g, cfg, state)
 	case "draft":
 		if action == "" {
 			return nil, false, cliError{exit: 2, code: "usage_error", msg: "draft action required"}
@@ -603,55 +565,55 @@ func (a App) dispatch(rest []string, g globalOptions, cfg config.Config, state *
 		if action == "" {
 			return nil, false, cliError{exit: 2, code: "usage_error", msg: "search action required"}
 		}
-		return dispatchSearch(action, args, g, cfg, state)
+		return a.dispatchSearch(action, args, g, cfg, state)
 	case "tag":
 		if action == "" {
 			return nil, false, cliError{exit: 2, code: "usage_error", msg: "tag action required"}
 		}
-		return dispatchTag(action, args, g, cfg, state)
+		return a.dispatchTag(action, args, g, cfg, state)
 	case "filter":
 		if action == "" {
 			return nil, false, cliError{exit: 2, code: "usage_error", msg: "filter action required"}
 		}
-		return cmdFilter(action, args, g, state)
+		return a.cmdFilter(action, args, g, state)
 	default:
 		return nil, false, cliError{exit: 2, code: "usage_error", msg: "unknown resource: " + resource}
 	}
 }
 
-func dispatchMailbox(action string, args []string, g globalOptions, cfg config.Config, state *model.State) (any, bool, error) {
+func (a App) dispatchMailbox(action string, args []string, g globalOptions, cfg config.Config, state *model.State) (any, bool, error) {
 	if useLocalStateMode() {
-		return cmdMailbox(action, args, g, state)
+		return a.cmdMailbox(action, args, g, state)
 	}
-	return cmdMailboxIMAP(action, args, g, cfg, state)
+	return a.cmdMailboxIMAP(action, args, g, cfg, state)
 }
 
 func (a App) dispatchDraft(action string, args []string, g globalOptions, cfg config.Config, state *model.State) (any, bool, error) {
 	if useLocalStateMode() {
-		return cmdDraft(action, args, g, state)
+		return a.cmdDraft(action, args, g, state)
 	}
 	return a.cmdDraftIMAP(action, args, g, cfg, state)
 }
 
 func (a App) dispatchMessage(action string, args []string, g globalOptions, cfg config.Config, state *model.State) (any, bool, error) {
 	if useLocalStateMode() {
-		return cmdMessage(action, args, g, cfg, state)
+		return a.cmdMessage(action, args, g, cfg, state)
 	}
 	return a.cmdMessageIMAP(action, args, g, cfg, state)
 }
 
-func dispatchSearch(action string, args []string, g globalOptions, cfg config.Config, state *model.State) (any, bool, error) {
+func (a App) dispatchSearch(action string, args []string, g globalOptions, cfg config.Config, state *model.State) (any, bool, error) {
 	if useLocalStateMode() {
-		return cmdSearch(action, args, g, state)
+		return a.cmdSearch(action, args, g, state)
 	}
-	return cmdSearchIMAP(action, args, g, cfg, state)
+	return a.cmdSearchIMAP(action, args, g, cfg, state)
 }
 
-func dispatchTag(action string, args []string, g globalOptions, cfg config.Config, state *model.State) (any, bool, error) {
+func (a App) dispatchTag(action string, args []string, g globalOptions, cfg config.Config, state *model.State) (any, bool, error) {
 	if useLocalStateMode() {
-		return cmdTag(action, args, g, state)
+		return a.cmdTag(action, args, g, state)
 	}
-	return cmdTagIMAP(action, args, g, cfg, state)
+	return a.cmdTagIMAP(action, args, g, cfg, state)
 }
 
 type sliceFlag []string
@@ -766,12 +728,12 @@ func cmdCompletion(w io.Writer, args []string) error {
 	}
 }
 
-func loadBody(body, bodyFile string, stdinBody bool) (string, error) {
+func loadBody(stdin io.Reader, body, bodyFile string, stdinBody bool) (string, error) {
 	if stdinBody {
 		if strings.TrimSpace(body) != "" || strings.TrimSpace(bodyFile) != "" {
 			return "", fmt.Errorf("provide only one of --body, --body-file, or --stdin")
 		}
-		b, err := readAllStdinFn()
+		b, err := io.ReadAll(stdin)
 		return string(b), err
 	}
 	if body != "" && bodyFile != "" {
@@ -784,7 +746,7 @@ func loadBody(body, bodyFile string, stdinBody bool) (string, error) {
 		return "", fmt.Errorf("one of --body, --body-file, or --stdin is required")
 	}
 	if bodyFile == "-" {
-		b, err := readAllStdinFn()
+		b, err := io.ReadAll(stdin)
 		return string(b), err
 	}
 	body, _, err := readOpenedBodyFile(bodyFile)
@@ -816,8 +778,9 @@ func coalesce(a, b string) string {
 	return b
 }
 
-func isTTY(r *os.File) bool {
-	return term.IsTerminal(int(r.Fd()))
+func (a App) stdinIsTTY() bool {
+	f, ok := a.Stdin.(*os.File)
+	return ok && term.IsTerminal(int(f.Fd()))
 }
 
 func bashCompletion() string {

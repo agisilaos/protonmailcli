@@ -14,7 +14,7 @@ import (
 
 func (a App) cmdSendManyIMAP(args []string, g globalOptions, cfg config.Config, st *model.State) (any, bool, error) {
 	fs, opts := newIMAPMessageSendManyFlags()
-	if helpData, handled, err := parseFlagSetWithHelp(fs, args, g, "message send-many", runtimeStdout); err != nil {
+	if helpData, handled, err := parseFlagSetWithHelp(fs, args, g, "message send-many", a.Stdout); err != nil {
 		return nil, false, err
 	} else if handled {
 		return helpData, false, nil
@@ -22,7 +22,7 @@ func (a App) cmdSendManyIMAP(args []string, g globalOptions, cfg config.Config, 
 	if err := a.checkBatchKey(st, opts.idempotencyKey, "message.send-many"); err != nil {
 		return nil, false, err
 	}
-	items, err := loadBatchManifest[sendManyItem](opts.file, opts.fromStdin)
+	items, err := loadBatchManifest[sendManyItem](a.Stdin, opts.file, opts.fromStdin)
 	if err != nil {
 		return nil, false, cliError{exit: 2, code: "validation_error", msg: err.Error()}
 	}
@@ -132,7 +132,7 @@ func (b *imapBatch) sendItem(i int, it sendManyItem, passwordFile string) error 
 			return err
 		}
 	}
-	if err := validateSendSafety(cfg, isNonInteractiveSend(g, runtimeStdinIsTTY()), it.ConfirmSend, it.DraftID, uid, false); err != nil {
+	if err := validateSendSafety(cfg, isNonInteractiveSend(g, b.app.stdinIsTTY()), it.ConfirmSend, it.DraftID, uid, false); err != nil {
 		code := errorCodeFromErr(err, "confirmation_required")
 		b.result.add(batchItemResponse{Index: i, OK: false, ErrorCode: code, Error: code, DraftID: it.DraftID})
 		return nil

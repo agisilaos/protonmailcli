@@ -29,13 +29,8 @@ func TestResolveManifestInput(t *testing.T) {
 }
 
 func TestLoadDraftCreateManifestFromStdin(t *testing.T) {
-	prev := readAllStdinFn
-	defer func() { readAllStdinFn = prev }()
-	readAllStdinFn = func() ([]byte, error) {
-		return []byte(`[{"to":["a@example.com"],"subject":"s","body":"b"}]`), nil
-	}
-
-	items, err := loadBatchManifest[draftCreateItem]("", true)
+	stdin := bytes.NewBufferString(`[{"to":["a@example.com"],"subject":"s","body":"b"}]`)
+	items, err := loadBatchManifest[draftCreateItem](stdin, "", true)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -45,13 +40,8 @@ func TestLoadDraftCreateManifestFromStdin(t *testing.T) {
 }
 
 func TestLoadSendManyManifestFromStdin(t *testing.T) {
-	prev := readAllStdinFn
-	defer func() { readAllStdinFn = prev }()
-	readAllStdinFn = func() ([]byte, error) {
-		return []byte(`[{"draft_id":"imap:Drafts:1","confirm_send":"imap:Drafts:1"}]`), nil
-	}
-
-	items, err := loadBatchManifest[sendManyItem]("", true)
+	stdin := bytes.NewBufferString(`[{"draft_id":"imap:Drafts:1","confirm_send":"imap:Drafts:1"}]`)
+	items, err := loadBatchManifest[sendManyItem](stdin, "", true)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -61,11 +51,8 @@ func TestLoadSendManyManifestFromStdin(t *testing.T) {
 }
 
 func TestReadManifestFromDashUsesStdin(t *testing.T) {
-	prev := readAllStdinFn
-	defer func() { readAllStdinFn = prev }()
-	readAllStdinFn = func() ([]byte, error) { return []byte(`[]`), nil }
-
-	b, err := readManifest("-", false)
+	stdin := bytes.NewBufferString(`[]`)
+	b, err := readManifest(stdin, "-", false)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -75,12 +62,8 @@ func TestReadManifestFromDashUsesStdin(t *testing.T) {
 }
 
 func TestLoadDraftCreateManifestAllowsPerItemValidation(t *testing.T) {
-	prev := readAllStdinFn
-	defer func() { readAllStdinFn = prev }()
-	readAllStdinFn = func() ([]byte, error) {
-		return []byte(`[{"subject":"s","body":"b"}]`), nil
-	}
-	items, err := loadBatchManifest[draftCreateItem]("", true)
+	stdin := bytes.NewBufferString(`[{"subject":"s","body":"b"}]`)
+	items, err := loadBatchManifest[draftCreateItem](stdin, "", true)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -90,12 +73,8 @@ func TestLoadDraftCreateManifestAllowsPerItemValidation(t *testing.T) {
 }
 
 func TestLoadSendManyManifestAllowsPerItemValidation(t *testing.T) {
-	prev := readAllStdinFn
-	defer func() { readAllStdinFn = prev }()
-	readAllStdinFn = func() ([]byte, error) {
-		return []byte(`[{"draft_id":"d_1"}]`), nil
-	}
-	items, err := loadBatchManifest[sendManyItem]("", true)
+	stdin := bytes.NewBufferString(`[{"draft_id":"d_1"}]`)
+	items, err := loadBatchManifest[sendManyItem](stdin, "", true)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -111,10 +90,8 @@ func TestBatchManifestSources(t *testing.T) {
 	checkManifestSources(t, loadBatchManifest[sendManyItem], `[{"draft_id":"42"}]`, func(item sendManyItem) bool { return item.DraftID == "42" })
 }
 
-func checkManifestSources[T any](t *testing.T, load func(string, bool) ([]T, error), data string, valid func(T) bool) {
+func checkManifestSources[T any](t *testing.T, load func(io.Reader, string, bool) ([]T, error), data string, valid func(T) bool) {
 	t.Helper()
-	old := runtimeStdinReader
-	defer func() { runtimeStdinReader = old }()
 	path := filepath.Join(t.TempDir(), "manifest.json")
 	if err := os.WriteFile(path, []byte(data), 0600); err != nil {
 		t.Fatal(err)
@@ -132,8 +109,7 @@ func checkManifestSources[T any](t *testing.T, load func(string, bool) ([]T, err
 		{"-", true, "untouched", "untouched", "provide only one of --file or --stdin"},
 	} {
 		r := bytes.NewBufferString(tc.input)
-		runtimeStdinReader = r
-		items, err := load(tc.file, tc.stdin)
+		items, err := load(r, tc.file, tc.stdin)
 		if r.String() != tc.remaining {
 			t.Fatalf("file=%q stdin=%v: remaining stdin %q", tc.file, tc.stdin, r.String())
 		}
@@ -145,18 +121,16 @@ func checkManifestSources[T any](t *testing.T, load func(string, bool) ([]T, err
 			t.Fatalf("%T file=%q stdin=%v: got %#v %v", items, tc.file, tc.stdin, items, err)
 		}
 	}
-	runtimeStdinReader = iotest.ErrReader(io.ErrUnexpectedEOF)
-	if items, err := load("", true); items != nil || err != io.ErrUnexpectedEOF {
+	if items, err := load(iotest.ErrReader(io.ErrUnexpectedEOF), "", true); items != nil || err != io.ErrUnexpectedEOF {
 		t.Fatalf("stdin read: %#v %v", items, err)
 	}
-	if items, err := load(path+".missing", false); items != nil || !errors.Is(err, os.ErrNotExist) {
+	if items, err := load(nil, path+".missing", false); items != nil || !errors.Is(err, os.ErrNotExist) {
 		t.Fatalf("missing file: %#v %v", items, err)
 	}
 	for _, input := range []string{"", data + " []", `[{}, 42]`, `{}`} {
-		runtimeStdinReader = bytes.NewBufferString(input)
 		var rows []T
 		want := json.Unmarshal([]byte(input), &rows)
-		items, err := load("", true)
+		items, err := load(bytes.NewBufferString(input), "", true)
 		if items != nil || err == nil || want == nil || err.Error() != want.Error() {
 			t.Fatalf("%T %q: got %#v %v, want %v", items, input, items, err, want)
 		}
@@ -172,7 +146,7 @@ func BenchmarkBatchManifest(b *testing.B) {
 	})
 }
 
-func benchmarkManifest[T any](b *testing.B, load func(string, bool) ([]T, error), item T) {
+func benchmarkManifest[T any](b *testing.B, load func(io.Reader, string, bool) ([]T, error), item T) {
 	for _, size := range []int{1, 100} {
 		rows := make([]T, size)
 		for i := range rows {
@@ -188,20 +162,15 @@ func benchmarkManifest[T any](b *testing.B, load func(string, bool) ([]T, error)
 				var input bytes.Reader
 				if source == "file" {
 					file = writeBenchmarkFile(b, b.TempDir(), "manifest.json", data)
-				} else {
-					old := runtimeStdinReader
-					b.Cleanup(func() { runtimeStdinReader = old })
-					runtimeStdinReader = &input
-					if source == "dash" {
-						file = "-"
-					}
+				} else if source == "dash" {
+					file = "-"
 				}
 				b.ReportAllocs()
 				for b.Loop() {
 					if source != "file" {
 						input.Reset(data)
 					}
-					items, err := load(file, source == "stdin")
+					items, err := load(&input, file, source == "stdin")
 					if err != nil || len(items) != size {
 						b.Fatal(len(items), err)
 					}

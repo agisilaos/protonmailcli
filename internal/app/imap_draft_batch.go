@@ -13,7 +13,7 @@ import (
 
 func (a App) cmdDraftCreateManyIMAP(args []string, g globalOptions, cfg config.Config, st *model.State) (any, bool, error) {
 	fs, opts := newIMAPDraftCreateManyFlags()
-	if helpData, handled, err := parseFlagSetWithHelp(fs, args, g, "draft create-many", runtimeStdout); err != nil {
+	if helpData, handled, err := parseFlagSetWithHelp(fs, args, g, "draft create-many", a.Stdout); err != nil {
 		return nil, false, err
 	} else if handled {
 		return helpData, false, nil
@@ -21,7 +21,7 @@ func (a App) cmdDraftCreateManyIMAP(args []string, g globalOptions, cfg config.C
 	if err := a.checkBatchKey(st, opts.idempotencyKey, "draft.create-many"); err != nil {
 		return nil, false, err
 	}
-	items, err := loadBatchManifest[draftCreateItem](opts.file, opts.fromStdin)
+	items, err := loadBatchManifest[draftCreateItem](a.Stdin, opts.file, opts.fromStdin)
 	if err != nil {
 		return nil, false, cliError{exit: 2, code: "validation_error", msg: err.Error()}
 	}
@@ -33,13 +33,13 @@ func (a App) cmdDraftCreateManyIMAP(args []string, g globalOptions, cfg config.C
 
 	var payload []draftCreateBatchPayloadItem
 	if opts.idempotencyKey != "" {
-		run.batch, err = prepareDraftBatch(items, st, opts.idempotencyKey)
+		run.batch, err = prepareDraftBatch(a.Stdin, items, st, opts.idempotencyKey)
 		if err != nil {
 			return nil, false, cliError{exit: 1, code: "batch_snapshot_failed", msg: err.Error()}
 		}
 		defer func() {
 			if err := run.batch.close(); err != nil {
-				fmt.Fprintf(runtimeStderr, "warning: draft snapshot cleanup failed: %v\n", err)
+				fmt.Fprintf(a.Stderr, "warning: draft snapshot cleanup failed: %v\n", err)
 			}
 		}()
 		payload = run.batch.payload
@@ -121,7 +121,7 @@ func (r *draftBatchRun) createItem(i int, it draftCreateItem) error {
 	var err error
 	switch {
 	case batch == nil || it.BodyFile == "":
-		b, err = loadDraftItemBody(it)
+		b, err = loadDraftItemBody(r.app.Stdin, it)
 	case batch.payload[i].bodyError != nil:
 		err = batch.payload[i].bodyError
 	default:

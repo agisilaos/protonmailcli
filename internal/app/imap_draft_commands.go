@@ -40,7 +40,7 @@ func (a App) cmdDraftIMAP(action string, args []string, g globalOptions, cfg con
 		return nil, false, draftFetchError(err)
 	}
 	if action == "update" {
-		if err := target.applyUpdate(&d.Subject, &d.Body); err != nil {
+		if err := target.applyUpdate(a.Stdin, &d.Subject, &d.Body); err != nil {
 			return nil, false, err
 		}
 		return replaceIMAPDraft(c, username, mailbox, target.uid, d, g.dryRun)
@@ -87,7 +87,7 @@ func (a App) cmdIMAPDraftCreate(args []string, g globalOptions, cfg config.Confi
 	if err := a.loadReceiptState(st, opts.idempotencyKey, "draft.create"); err != nil {
 		return nil, false, err
 	}
-	b, err := loadBody(opts.body, opts.bodyFile, opts.stdinBody)
+	b, err := loadBody(a.Stdin, opts.body, opts.bodyFile, opts.stdinBody)
 	if err != nil {
 		return nil, false, cliError{exit: 2, code: "validation_error", msg: err.Error()}
 	}

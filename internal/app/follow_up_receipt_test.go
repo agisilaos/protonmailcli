@@ -71,7 +71,7 @@ func TestLocalFollowUpReceiptPreviewAndReplay(t *testing.T) {
 	st := &model.State{Messages: map[string]model.Message{"42": {ID: "42", Subject: "Notice", From: "test@example.invalid"}}, Drafts: map[string]model.Draft{}}
 	run := func(body string, dry bool) (any, error) {
 		args := []string{"--message-id", "42", "--body", body, "--idempotency-key", "key"}
-		v, _, err := cmdMessage("follow-up", args, globalOptions{dryRun: dry}, config.Config{}, st)
+		v, _, err := App{}.cmdMessage("follow-up", args, globalOptions{dryRun: dry}, config.Config{}, st)
 		return v, err
 	}
 	if _, err := run("reply", true); err != nil || len(st.Drafts) != 0 || len(st.Idempotency) != 0 {

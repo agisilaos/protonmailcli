@@ -74,7 +74,7 @@ func BenchmarkBatchReceipt(b *testing.B) {
 		items[i] = draftCreateItem{To: []string{"test@example.invalid"}, Subject: fmt.Sprint("Notice ", i), Body: strings.Repeat("a", 1024), bodyProvided: true}
 		sends[i] = sendManyItem{DraftID: fmt.Sprint(i + 1), ConfirmSend: fmt.Sprint(i + 1)}
 	}
-	batch, err := prepareDraftBatch(items, newReceiptBenchmarkState(), "new")
+	batch, err := prepareDraftBatch(nil, items, newReceiptBenchmarkState(), "new")
 	if err != nil {
 		b.Fatal(err)
 	}
@@ -112,7 +112,7 @@ func BenchmarkBatchReceipt(b *testing.B) {
 		st := newReceiptBenchmarkState()
 		b.ReportAllocs()
 		for b.Loop() {
-			prepared, err := prepareDraftBatch(items, st, "new")
+			prepared, err := prepareDraftBatch(nil, items, st, "new")
 			if err != nil {
 				b.Fatal(err)
 			}

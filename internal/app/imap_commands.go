@@ -13,13 +13,13 @@ import (
 
 var smtpSendFn = bridge.Send
 
-func cmdMailboxIMAP(action string, args []string, g globalOptions, cfg config.Config, st *model.State) (any, bool, error) {
+func (a App) cmdMailboxIMAP(action string, args []string, g globalOptions, cfg config.Config, st *model.State) (any, bool, error) {
 	if action != "list" && action != "resolve" {
 		return nil, false, cliError{exit: 2, code: "usage_error", msg: "unknown mailbox action: " + action}
 	}
 	if action == "resolve" {
 		fs, _ := newMailboxResolveFlags()
-		if helpData, handled, err := parseFlagSetWithHelp(fs, args, g, "mailbox resolve", runtimeStdout); err != nil {
+		if helpData, handled, err := parseFlagSetWithHelp(fs, args, g, "mailbox resolve", a.Stdout); err != nil {
 			return nil, false, err
 		} else if handled {
 			return helpData, false, nil
@@ -42,7 +42,7 @@ func cmdMailboxIMAP(action string, args []string, g globalOptions, cfg config.Co
 	return mailboxAction(action, args, res, "imap")
 }
 
-func cmdTagIMAP(action string, args []string, g globalOptions, cfg config.Config, st *model.State) (any, bool, error) {
+func (a App) cmdTagIMAP(action string, args []string, g globalOptions, cfg config.Config, st *model.State) (any, bool, error) {
 	var c *bridge.IMAPClient
 	ensureClient := func() error {
 		if c != nil {
@@ -64,7 +64,7 @@ func cmdTagIMAP(action string, args []string, g globalOptions, cfg config.Config
 	case "list":
 		if len(args) > 0 {
 			fs := emptyHelpFlags("tag list")
-			if helpData, handled, err := parseFlagSetWithHelp(fs, args, g, "tag list", runtimeStdout); err != nil {
+			if helpData, handled, err := parseFlagSetWithHelp(fs, args, g, "tag list", a.Stdout); err != nil {
 				return nil, false, err
 			} else if handled {
 				return helpData, false, nil
@@ -81,7 +81,7 @@ func cmdTagIMAP(action string, args []string, g globalOptions, cfg config.Config
 		return tagListResponse{Tags: out, Count: len(out), Source: "imap"}, false, nil
 	case "create":
 		fs, opts := newIMAPTagCreateFlags()
-		if helpData, handled, err := parseFlagSetWithHelp(fs, args, g, "tag create", runtimeStdout); err != nil {
+		if helpData, handled, err := parseFlagSetWithHelp(fs, args, g, "tag create", a.Stdout); err != nil {
 			return nil, false, err
 		} else if handled {
 			return helpData, false, nil
@@ -92,7 +92,7 @@ func cmdTagIMAP(action string, args []string, g globalOptions, cfg config.Config
 		return tagCreateResponse{Tag: tagInfo{Name: opts.name}, Changed: false, Source: "imap"}, false, nil
 	case "add", "remove":
 		fs, opts := newIMAPTagAddRemoveFlags()
-		if helpData, handled, err := parseFlagSetWithHelp(fs, args, g, "tag "+action, runtimeStdout); err != nil {
+		if helpData, handled, err := parseFlagSetWithHelp(fs, args, g, "tag "+action, a.Stdout); err != nil {
 			return nil, false, err
 		} else if handled {
 			return helpData, false, nil

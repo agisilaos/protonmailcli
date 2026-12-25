@@ -14,11 +14,7 @@ import (
 )
 
 func TestLoadBodyFromStdinFlag(t *testing.T) {
-	prev := readAllStdinFn
-	defer func() { readAllStdinFn = prev }()
-	readAllStdinFn = func() ([]byte, error) { return []byte("stdin body"), nil }
-
-	body, err := loadBody("", "", true)
+	body, err := loadBody(strings.NewReader("stdin body"), "", "", true)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -28,7 +24,7 @@ func TestLoadBodyFromStdinFlag(t *testing.T) {
 }
 
 func TestLoadBodyRejectsMultipleBodyInputs(t *testing.T) {
-	_, err := loadBody("inline", "", true)
+	_, err := loadBody(nil, "inline", "", true)
 	if err == nil {
 		t.Fatalf("expected error")
 	}

@@ -13,7 +13,7 @@ import (
 
 func (a App) cmdSendIMAP(args []string, g globalOptions, cfg config.Config, st *model.State) (any, bool, error) {
 	fs, opts := newIMAPMessageSendFlags()
-	if helpData, handled, err := parseFlagSetWithHelp(fs, args, g, "message send", runtimeStdout); err != nil {
+	if helpData, handled, err := parseFlagSetWithHelp(fs, args, g, "message send", a.Stdout); err != nil {
 		return nil, false, err
 	} else if handled {
 		return helpData, false, nil
@@ -46,7 +46,7 @@ func (a App) cmdSendIMAP(args []string, g globalOptions, cfg config.Config, st *
 	if err := a.checkStateWrite(); err != nil {
 		return nil, false, err
 	}
-	if err := validateSendSafety(cfg, isNonInteractiveSend(g, runtimeStdinIsTTY()), opts.confirm, opts.draftID, uid, opts.force); err != nil {
+	if err := validateSendSafety(cfg, isNonInteractiveSend(g, a.stdinIsTTY()), opts.confirm, opts.draftID, uid, opts.force); err != nil {
 		return nil, false, err
 	}
 	if g.dryRun {

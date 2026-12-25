@@ -3,14 +3,15 @@ package app
 import (
 	"encoding/json"
 	"fmt"
+	"io"
 	"os"
 	"strings"
 )
 
 // Decode the entire manifest before dispatch. Row validation and body reads
 // depend on receipt state and stay with the command that processes each row.
-func loadBatchManifest[T draftCreateItem | sendManyItem](file string, fromStdin bool) ([]T, error) {
-	data, err := readManifest(file, fromStdin)
+func loadBatchManifest[T draftCreateItem | sendManyItem](stdin io.Reader, file string, fromStdin bool) ([]T, error) {
+	data, err := readManifest(stdin, file, fromStdin)
 	if err != nil {
 		return nil, err
 	}
@@ -21,13 +22,13 @@ func loadBatchManifest[T draftCreateItem | sendManyItem](file string, fromStdin 
 	return items, nil
 }
 
-func readManifest(file string, fromStdin bool) ([]byte, error) {
+func readManifest(stdin io.Reader, file string, fromStdin bool) ([]byte, error) {
 	path, err := resolveManifestInput(file, fromStdin)
 	if err != nil {
 		return nil, err
 	}
 	if path == "-" {
-		return readAllStdinFn()
+		return io.ReadAll(stdin)
 	}
 	return os.ReadFile(path)
 }
@@ -82,11 +83,11 @@ func (it draftCreateItem) bodySourceError() error {
 	return nil
 }
 
-func loadDraftItemBody(it draftCreateItem) (string, error) {
+func loadDraftItemBody(stdin io.Reader, it draftCreateItem) (string, error) {
 	if err := it.bodySourceError(); err != nil {
 		return "", err
 	}
-	return loadBody(it.Body, it.BodyFile, false)
+	return loadBody(stdin, it.Body, it.BodyFile, false)
 }
 
 type sendManyItem struct {

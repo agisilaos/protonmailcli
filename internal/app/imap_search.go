@@ -10,9 +10,9 @@ import (
 	"protonmailcli/internal/model"
 )
 
-func cmdSearchIMAP(action string, args []string, g globalOptions, cfg config.Config, st *model.State) (any, bool, error) {
+func (a App) cmdSearchIMAP(action string, args []string, g globalOptions, cfg config.Config, st *model.State) (any, bool, error) {
 	fs, opts := newIMAPSearchFlags()
-	if helpData, handled, err := parseFlagSetWithHelp(fs, args, g, "search "+action, runtimeStdout); err != nil {
+	if helpData, handled, err := parseFlagSetWithHelp(fs, args, g, "search "+action, a.Stdout); err != nil {
 		return nil, false, err
 	} else if handled {
 		return helpData, false, nil

@@ -24,7 +24,7 @@ func TestFilterCommands(t *testing.T) {
 		mode    string
 		changes int
 	}{{"test", 0}, {"apply", 2}, {"apply", 0}} {
-		got, dirty, err := cmdFilter(tc.mode, []string{"--filter-id", "f"}, globalOptions{}, st)
+		got, dirty, err := App{}.cmdFilter(tc.mode, []string{"--filter-id", "f"}, globalOptions{}, st)
 		want := filterApplyResponse{FilterID: "f", Mode: tc.mode, Matched: 3, Changed: tc.changes}
 		if err != nil || got != want || dirty != (tc.changes > 0) {
 			t.Fatalf("%s: %v, %v, %v; want %+v", tc.mode, got, dirty, err, want)
@@ -82,7 +82,7 @@ func BenchmarkFilterCommand(b *testing.B) {
 						b.Fatal(err)
 					}
 				}
-				result, _, err = cmdFilter("test", args, globalOptions{}, &st)
+				result, _, err = App{}.cmdFilter("test", args, globalOptions{}, &st)
 				if err != nil {
 					b.Fatal(err)
 				}

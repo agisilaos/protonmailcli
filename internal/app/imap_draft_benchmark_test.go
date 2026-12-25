@@ -18,7 +18,7 @@ func BenchmarkIMAPDraftBatch(b *testing.B) {
 		results[i] = batchItemResponse{Index: i, OK: true}
 	}
 	path := writeBenchmarkJSON(b, b.TempDir(), "manifest.json", items)
-	batch, err := prepareDraftBatch(items, st, "batch")
+	batch, err := prepareDraftBatch(nil, items, st, "batch")
 	if err != nil {
 		b.Fatal(err)
 	}

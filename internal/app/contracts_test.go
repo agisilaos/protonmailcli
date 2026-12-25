@@ -66,13 +66,6 @@ func TestContractFixtures(t *testing.T) {
 
 			stdout := &bytes.Buffer{}
 			stderr := &bytes.Buffer{}
-			prevReadAllStdin := readAllStdinFn
-			readAllStdinFn = func() ([]byte, error) {
-				return []byte(fx.Stdin), nil
-			}
-			defer func() {
-				readAllStdinFn = prevReadAllStdin
-			}()
 			input := bytes.NewBufferString(fx.Stdin)
 			exit := Run(args, input, stdout, stderr)
 			if exit != fx.Expected.ExitCode {

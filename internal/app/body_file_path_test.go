@@ -22,7 +22,7 @@ func TestBodyFileFollowsSymlinkBeforeParentComponent(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	body, err := loadBody("", dir+"/link/../body", false)
+	body, err := loadBody(nil, "", dir+"/link/../body", false)
 	if err != nil || body != "requested" {
 		t.Fatalf("body=%q err=%v", body, err)
 	}

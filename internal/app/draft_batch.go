@@ -48,7 +48,7 @@ func draftItemKeyConflict(st *model.State, key, commandKey string) error {
 	return receiptOperationConflict(st, key, "imap.draft.create-item")
 }
 
-func prepareDraftBatch(items []draftCreateItem, st *model.State, commandKey string) (*preparedDraftBatch, error) {
+func prepareDraftBatch(stdin io.Reader, items []draftCreateItem, st *model.State, commandKey string) (*preparedDraftBatch, error) {
 	record, replay := st.Idempotency[commandKey]
 	batch := &preparedDraftBatch{payload: make([]draftCreateBatchPayloadItem, len(items)), capture: !replay}
 	snapshots := make(map[string]*draftBodySnapshot)
@@ -76,7 +76,7 @@ func prepareDraftBatch(items []draftCreateItem, st *model.State, commandKey stri
 		var snapshot *draftBodySnapshot
 		var err error
 		if it.BodyFile == "-" {
-			snapshot, err = batch.readSource(runtimeStdinReader, buffer)
+			snapshot, err = batch.readSource(stdin, buffer)
 		} else if cached, ok := snapshots[it.BodyFile]; ok {
 			snapshot = cached
 		} else {

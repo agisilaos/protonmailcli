@@ -8,9 +8,9 @@ import (
 	"protonmailcli/internal/model"
 )
 
-func cmdLocalFollowUp(args []string, g globalOptions, cfg config.Config, st *model.State) (any, bool, error) {
+func (a App) cmdLocalFollowUp(args []string, g globalOptions, cfg config.Config, st *model.State) (any, bool, error) {
 	fs, opts := newIMAPMessageFollowUpFlags()
-	if helpData, handled, err := parseFlagSetWithHelp(fs, args, g, "message follow-up", runtimeStdout); err != nil {
+	if helpData, handled, err := parseFlagSetWithHelp(fs, args, g, "message follow-up", a.Stdout); err != nil {
 		return nil, false, err
 	} else if handled {
 		return helpData, false, nil
@@ -30,7 +30,7 @@ func cmdLocalFollowUp(args []string, g globalOptions, cfg config.Config, st *mod
 	if len(recipients) == 0 {
 		return nil, false, cliError{exit: 2, code: "validation_error", msg: "could not resolve recipients; pass --to"}
 	}
-	bodyText, err := loadBody(opts.body, opts.bodyFile, opts.stdinBody)
+	bodyText, err := loadBody(a.Stdin, opts.body, opts.bodyFile, opts.stdinBody)
 	if err != nil {
 		return nil, false, cliError{exit: 2, code: "validation_error", msg: err.Error()}
 	}

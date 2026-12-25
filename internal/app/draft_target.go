@@ -1,6 +1,9 @@
 package app
 
-import "flag"
+import (
+	"flag"
+	"io"
+)
 
 type draftTarget struct {
 	id, uid string
@@ -36,13 +39,13 @@ func parseDraftTarget(action string, args []string) (draftTarget, error) {
 }
 
 // Read body sources only after the selected draft has been found.
-func (target draftTarget) applyUpdate(subject, body *string) error {
+func (target draftTarget) applyUpdate(stdin io.Reader, subject, body *string) error {
 	fs, opts := target.flags, target.update
 	if flagWasSet(fs, "subject") {
 		*subject = opts.subject
 	}
 	if flagWasSet(fs, "body") || opts.bodyFile != "" || opts.stdinBody {
-		nextBody, err := loadDraftUpdateBody(fs, opts)
+		nextBody, err := loadDraftUpdateBody(stdin, fs, opts)
 		if err != nil {
 			return cliError{exit: 2, code: "validation_error", msg: err.Error()}
 		}

@@ -71,7 +71,7 @@ func BenchmarkLocalSend(b *testing.B) {
 			}
 			args := []string{"--file", path}
 			for b.Loop() {
-				r, changed, err := cmdMessage("send-many", args, globalOptions{dryRun: true, noInput: true}, cfg, st)
+				r, changed, err := App{}.cmdMessage("send-many", args, globalOptions{dryRun: true, noInput: true}, cfg, st)
 				if err != nil || changed {
 					b.Fatal(r, err)
 				}

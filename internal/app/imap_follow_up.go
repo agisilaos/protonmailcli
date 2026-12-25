@@ -2,6 +2,7 @@ package app
 
 import (
 	"errors"
+	"io"
 	"strings"
 
 	"protonmailcli/internal/bridge"
@@ -11,7 +12,7 @@ import (
 
 func (a App) cmdFollowUpIMAP(args []string, g globalOptions, cfg config.Config, st *model.State) (any, bool, error) {
 	fs, opts := newIMAPMessageFollowUpFlags()
-	if helpData, handled, err := parseFlagSetWithHelp(fs, args, g, "message follow-up", runtimeStdout); err != nil {
+	if helpData, handled, err := parseFlagSetWithHelp(fs, args, g, "message follow-up", a.Stdout); err != nil {
 		return nil, false, err
 	} else if handled {
 		return helpData, false, nil
@@ -35,7 +36,7 @@ func (a App) cmdFollowUpIMAP(args []string, g globalOptions, cfg config.Config, 
 	if err != nil {
 		return nil, false, err
 	}
-	draft, err := prepareFollowUp(orig, username, opts)
+	draft, err := prepareFollowUp(a.Stdin, orig, username, opts)
 	if err != nil {
 		return nil, false, err
 	}
@@ -91,7 +92,7 @@ type threadedDraft struct {
 	references []string
 }
 
-func prepareFollowUp(orig bridge.DraftMessage, username string, opts *imapMessageFollowUpFlags) (threadedDraft, error) {
+func prepareFollowUp(stdin io.Reader, orig bridge.DraftMessage, username string, opts *imapMessageFollowUpFlags) (threadedDraft, error) {
 	recipients := []string(opts.to)
 	if len(recipients) == 0 {
 		recipients = imapFollowUpRecipients(orig.From, orig.To, username)
@@ -99,7 +100,7 @@ func prepareFollowUp(orig bridge.DraftMessage, username string, opts *imapMessag
 	if len(recipients) == 0 {
 		return threadedDraft{}, cliError{exit: 2, code: "validation_error", msg: "could not resolve recipients; pass --to"}
 	}
-	bodyText, err := loadBody(opts.body, opts.bodyFile, opts.stdinBody)
+	bodyText, err := loadBody(stdin, opts.body, opts.bodyFile, opts.stdinBody)
 	if err != nil {
 		return threadedDraft{}, cliError{exit: 2, code: "validation_error", msg: err.Error()}
 	}

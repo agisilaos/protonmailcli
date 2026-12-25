@@ -9,9 +9,9 @@ import (
 	"protonmailcli/internal/model"
 )
 
-func cmdLocalSend(args []string, g globalOptions, cfg config.Config, st *model.State) (any, bool, error) {
+func (a App) cmdLocalSend(args []string, g globalOptions, cfg config.Config, st *model.State) (any, bool, error) {
 	fs, opts := newLocalMessageSendFlags()
-	if helpData, handled, err := parseFlagSetWithHelp(fs, args, g, "message send", runtimeStdout); err != nil {
+	if helpData, handled, err := parseFlagSetWithHelp(fs, args, g, "message send", a.Stdout); err != nil {
 		return nil, false, err
 	} else if handled {
 		return helpData, false, nil
@@ -24,11 +24,11 @@ func cmdLocalSend(args []string, g globalOptions, cfg config.Config, st *model.S
 	if !ok {
 		return nil, false, cliError{exit: 5, code: "not_found", msg: "draft not found"}
 	}
-	if err := validateSendSafety(cfg, isNonInteractiveSend(g, runtimeStdinIsTTY()), opts.confirm, d.ID, "", opts.force); err != nil {
+	if err := validateSendSafety(cfg, isNonInteractiveSend(g, a.stdinIsTTY()), opts.confirm, d.ID, "", opts.force); err != nil {
 		return nil, false, err
 	}
 	if opts.force {
-		fmt.Fprintln(runtimeStderr, "warning: forcing send by policy override")
+		fmt.Fprintln(a.Stderr, "warning: forcing send by policy override")
 	}
 	if g.dryRun {
 		return sendPlanResponse{Action: "send", DraftID: d.ID, WouldSend: true, DryRun: true, SendPath: "local_state", Source: "local"}, false, nil
@@ -43,23 +43,23 @@ func cmdLocalSend(args []string, g globalOptions, cfg config.Config, st *model.S
 	return messageSendResponse{Sent: true, Message: m, SendPath: "local_state", Source: "local"}, true, nil
 }
 
-func cmdLocalSendMany(args []string, g globalOptions, cfg config.Config, st *model.State) (any, bool, error) {
+func (a App) cmdLocalSendMany(args []string, g globalOptions, cfg config.Config, st *model.State) (any, bool, error) {
 	fs, opts := newLocalMessageSendManyFlags()
-	if helpData, handled, err := parseFlagSetWithHelp(fs, args, g, "message send-many", runtimeStdout); err != nil {
+	if helpData, handled, err := parseFlagSetWithHelp(fs, args, g, "message send-many", a.Stdout); err != nil {
 		return nil, false, err
 	} else if handled {
 		return helpData, false, nil
 	}
-	items, err := loadBatchManifest[sendManyItem](opts.file, opts.fromStdin)
+	items, err := loadBatchManifest[sendManyItem](a.Stdin, opts.file, opts.fromStdin)
 	if err != nil {
 		return nil, false, cliError{exit: 2, code: "validation_error", msg: err.Error()}
 	}
 	return runLocalBatch(len(items), func(i int) (batchItemResponse, bool, error) {
-		return localSendItem(i, items[i], g, cfg, st)
+		return a.localSendItem(i, items[i], g, cfg, st)
 	})
 }
 
-func localSendItem(i int, it sendManyItem, g globalOptions, cfg config.Config, st *model.State) (batchItemResponse, bool, error) {
+func (a App) localSendItem(i int, it sendManyItem, g globalOptions, cfg config.Config, st *model.State) (batchItemResponse, bool, error) {
 	if strings.TrimSpace(it.ConfirmSend) == "" {
 		return batchItemResponse{Index: i, OK: false, ErrorCode: "validation_error", Error: "missing confirm_send", DraftID: it.DraftID}, false, nil
 	}
@@ -71,7 +71,7 @@ func localSendItem(i int, it sendManyItem, g globalOptions, cfg config.Config, s
 	if !ok {
 		return batchItemResponse{Index: i, OK: false, ErrorCode: "not_found", Error: "draft not found", DraftID: it.DraftID}, false, nil
 	}
-	if err := validateSendSafety(cfg, isNonInteractiveSend(g, runtimeStdinIsTTY()), it.ConfirmSend, it.DraftID, uid, false); err != nil {
+	if err := validateSendSafety(cfg, isNonInteractiveSend(g, a.stdinIsTTY()), it.ConfirmSend, it.DraftID, uid, false); err != nil {
 		code := errorCodeFromErr(err, "confirmation_required")
 		return batchItemResponse{Index: i, OK: false, ErrorCode: code, Error: code, DraftID: it.DraftID}, false, nil
 	}

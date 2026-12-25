@@ -3,10 +3,11 @@ package app
 import (
 	"errors"
 	"flag"
+	"io"
 	"strings"
 )
 
-func (cmd *leafCommand) offlineHelp(g globalOptions) (any, bool, error) {
+func (cmd *leafCommand) offlineHelp(g globalOptions, stdout io.Writer) (any, bool, error) {
 	rest := cmd.args
 	// A possible help flag may be a value or follow "--". Only the
 	// command's flag parser can decide whether it actually requests help.
@@ -24,7 +25,7 @@ func (cmd *leafCommand) offlineHelp(g globalOptions) (any, bool, error) {
 		case "h", "help":
 			cmd.parse()
 			if errors.Is(cmd.parseErr, flag.ErrHelp) {
-				return renderFlagHelp(cmd.flags, g, cmd.path, runtimeStdout)
+				return renderFlagHelp(cmd.flags, g, cmd.path, stdout)
 			}
 			return nil, false, nil
 		}

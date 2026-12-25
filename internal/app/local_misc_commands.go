@@ -8,7 +8,7 @@ import (
 	"protonmailcli/internal/model"
 )
 
-func cmdMailbox(action string, args []string, g globalOptions, st *model.State) (any, bool, error) {
+func (a App) cmdMailbox(action string, args []string, g globalOptions, st *model.State) (any, bool, error) {
 	boxes := []mailboxInfo{
 		{ID: "inbox", Name: "INBOX", Kind: "system", Count: len(st.Messages)},
 		{ID: "drafts", Name: "Drafts", Kind: "system", Count: len(st.Drafts)},
@@ -16,7 +16,7 @@ func cmdMailbox(action string, args []string, g globalOptions, st *model.State) 
 	}
 	if action == "resolve" {
 		fs, _ := newMailboxResolveFlags()
-		if helpData, handled, err := parseFlagSetWithHelp(fs, args, g, "mailbox resolve", runtimeStdout); err != nil {
+		if helpData, handled, err := parseFlagSetWithHelp(fs, args, g, "mailbox resolve", a.Stdout); err != nil {
 			return nil, false, err
 		} else if handled {
 			return helpData, false, nil
@@ -29,12 +29,12 @@ func countSent(msgs map[string]model.Message) int {
 	return len(msgs)
 }
 
-func cmdSearch(action string, args []string, g globalOptions, st *model.State) (any, bool, error) {
+func (a App) cmdSearch(action string, args []string, g globalOptions, st *model.State) (any, bool, error) {
 	if action != "messages" && action != "drafts" {
 		return nil, false, cliError{exit: 2, code: "usage_error", msg: "search supports messages|drafts"}
 	}
 	fs, opts := newLocalSearchFlags()
-	if helpData, handled, err := parseFlagSetWithHelp(fs, args, g, "search "+action, runtimeStdout); err != nil {
+	if helpData, handled, err := parseFlagSetWithHelp(fs, args, g, "search "+action, a.Stdout); err != nil {
 		return nil, false, err
 	} else if handled {
 		return helpData, false, nil
@@ -58,7 +58,7 @@ func cmdSearch(action string, args []string, g globalOptions, st *model.State) (
 	return localSearchMessagesResponse{Messages: out, Count: len(out)}, false, nil
 }
 
-func cmdTag(action string, args []string, g globalOptions, st *model.State) (any, bool, error) {
+func (a App) cmdTag(action string, args []string, g globalOptions, st *model.State) (any, bool, error) {
 	switch action {
 	case "list":
 		list := make([]string, 0, len(st.Tags))
@@ -69,7 +69,7 @@ func cmdTag(action string, args []string, g globalOptions, st *model.State) (any
 		return tagListResponse{Tags: list, Count: len(list)}, false, nil
 	case "create":
 		fs, opts := newIMAPTagCreateFlags()
-		if helpData, handled, err := parseFlagSetWithHelp(fs, args, g, "tag create", runtimeStdout); err != nil {
+		if helpData, handled, err := parseFlagSetWithHelp(fs, args, g, "tag create", a.Stdout); err != nil {
 			return nil, false, err
 		} else if handled {
 			return helpData, false, nil
@@ -93,7 +93,7 @@ func cmdTag(action string, args []string, g globalOptions, st *model.State) (any
 		return tagCreateResponse{Tag: tagInfo{ID: id, Name: opts.name}, Changed: changed}, changed, nil
 	case "add", "remove":
 		fs, opts := newIMAPTagAddRemoveFlags()
-		if helpData, handled, err := parseFlagSetWithHelp(fs, args, g, "tag "+action, runtimeStdout); err != nil {
+		if helpData, handled, err := parseFlagSetWithHelp(fs, args, g, "tag "+action, a.Stdout); err != nil {
 			return nil, false, err
 		} else if handled {
 			return helpData, false, nil
@@ -133,7 +133,7 @@ func cmdTag(action string, args []string, g globalOptions, st *model.State) (any
 	}
 }
 
-func cmdFilter(action string, args []string, g globalOptions, st *model.State) (any, bool, error) {
+func (a App) cmdFilter(action string, args []string, g globalOptions, st *model.State) (any, bool, error) {
 	switch action {
 	case "list":
 		filters := make([]model.Filter, 0, len(st.Filters))
@@ -143,7 +143,7 @@ func cmdFilter(action string, args []string, g globalOptions, st *model.State) (
 		return filterListResponse{Filters: filters, Count: len(filters)}, false, nil
 	case "create":
 		fs, opts := newLocalFilterCreateFlags()
-		if helpData, handled, err := parseFlagSetWithHelp(fs, args, g, "filter create", runtimeStdout); err != nil {
+		if helpData, handled, err := parseFlagSetWithHelp(fs, args, g, "filter create", a.Stdout); err != nil {
 			return nil, false, err
 		} else if handled {
 			return helpData, false, nil
@@ -163,7 +163,7 @@ func cmdFilter(action string, args []string, g globalOptions, st *model.State) (
 		return filterCreateResponse{Filter: f}, true, nil
 	case "delete":
 		fs, opts := newLocalFilterDeleteFlags()
-		if helpData, handled, err := parseFlagSetWithHelp(fs, args, g, "filter delete", runtimeStdout); err != nil {
+		if helpData, handled, err := parseFlagSetWithHelp(fs, args, g, "filter delete", a.Stdout); err != nil {
 			return nil, false, err
 		} else if handled {
 			return helpData, false, nil
@@ -177,7 +177,7 @@ func cmdFilter(action string, args []string, g globalOptions, st *model.State) (
 		return filterDeleteResponse{Deleted: true, FilterID: opts.id}, true, nil
 	case "test", "apply":
 		fs, opts := newLocalFilterTestApplyFlags()
-		if helpData, handled, err := parseFlagSetWithHelp(fs, args, g, "filter "+action, runtimeStdout); err != nil {
+		if helpData, handled, err := parseFlagSetWithHelp(fs, args, g, "filter "+action, a.Stdout); err != nil {
 			return nil, false, err
 		} else if handled {
 			return helpData, false, nil

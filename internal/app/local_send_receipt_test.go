@@ -31,7 +31,7 @@ func TestLocalSendManyDuplicateKeysAndConfirmation(t *testing.T) {
 	}
 	run := func(dry, change bool) batchResultResponse {
 		t.Helper()
-		v, changed, err := cmdMessage("send-many", []string{"--file", path}, globalOptions{dryRun: dry, noInput: true}, cfg, st)
+		v, changed, err := App{}.cmdMessage("send-many", []string{"--file", path}, globalOptions{dryRun: dry, noInput: true}, cfg, st)
 		if err != nil || changed != change {
 			t.Fatalf("dry=%v changed=%v err=%v", dry, changed, err)
 		}

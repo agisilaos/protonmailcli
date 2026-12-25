@@ -8,12 +8,12 @@ import (
 	"protonmailcli/internal/model"
 )
 
-func cmdDraft(action string, args []string, g globalOptions, st *model.State) (any, bool, error) {
+func (a App) cmdDraft(action string, args []string, g globalOptions, st *model.State) (any, bool, error) {
 	switch action {
 	case "create":
-		return cmdLocalDraftCreate(args, g, st)
+		return a.cmdLocalDraftCreate(args, g, st)
 	case "create-many":
-		return cmdLocalDraftCreateMany(args, g, st)
+		return a.cmdLocalDraftCreateMany(args, g, st)
 	case "list":
 		return listLocalDrafts(st), false, nil
 	}
@@ -32,7 +32,7 @@ func cmdDraft(action string, args []string, g globalOptions, st *model.State) (a
 		}
 		return draftDeleteResponse{Deleted: true, DraftID: target.uid}, true, nil
 	case "update":
-		if err := target.applyUpdate(&d.Subject, &d.Body); err != nil {
+		if err := target.applyUpdate(a.Stdin, &d.Subject, &d.Body); err != nil {
 			return nil, false, err
 		}
 		d.UpdatedAt = time.Now().UTC()
@@ -58,7 +58,7 @@ func listLocalDrafts(st *model.State) localDraftListResponse {
 	return localDraftListResponse{Drafts: out, Count: len(out)}
 }
 
-func cmdLocalDraftCreate(args []string, g globalOptions, st *model.State) (any, bool, error) {
+func (a App) cmdLocalDraftCreate(args []string, g globalOptions, st *model.State) (any, bool, error) {
 	fs, opts := newLocalDraftCreateFlags()
 	if err := fs.Parse(args); err != nil {
 		return nil, false, cliError{exit: 2, code: "usage_error", msg: err.Error()}
@@ -66,7 +66,7 @@ func cmdLocalDraftCreate(args []string, g globalOptions, st *model.State) (any, 
 	if len(opts.to) == 0 {
 		return nil, false, cliError{exit: 2, code: "validation_error", msg: "at least one --to is required"}
 	}
-	b, err := loadBody(opts.body, opts.bodyFile, opts.stdinBody)
+	b, err := loadBody(a.Stdin, opts.body, opts.bodyFile, opts.stdinBody)
 	if err != nil {
 		return nil, false, cliError{exit: 2, code: "validation_error", msg: err.Error()}
 	}
@@ -87,30 +87,30 @@ func cmdLocalDraftCreate(args []string, g globalOptions, st *model.State) (any, 
 	return localDraftResponse{Draft: d, CreatePath: "local_state", Source: "local"}, true, nil
 }
 
-func cmdLocalDraftCreateMany(args []string, g globalOptions, st *model.State) (any, bool, error) {
+func (a App) cmdLocalDraftCreateMany(args []string, g globalOptions, st *model.State) (any, bool, error) {
 	fs, opts := newLocalDraftCreateManyFlags()
-	if helpData, handled, err := parseFlagSetWithHelp(fs, args, g, "draft create-many", runtimeStdout); err != nil {
+	if helpData, handled, err := parseFlagSetWithHelp(fs, args, g, "draft create-many", a.Stdout); err != nil {
 		return nil, false, err
 	} else if handled {
 		return helpData, false, nil
 	}
-	items, err := loadBatchManifest[draftCreateItem](opts.file, opts.fromStdin)
+	items, err := loadBatchManifest[draftCreateItem](a.Stdin, opts.file, opts.fromStdin)
 	if err != nil {
 		return nil, false, cliError{exit: 2, code: "validation_error", msg: err.Error()}
 	}
 	return runLocalBatch(len(items), func(i int) (batchItemResponse, bool, error) {
-		return localDraftItem(i, items[i], g, st)
+		return a.localDraftItem(i, items[i], g, st)
 	})
 }
 
-func localDraftItem(i int, it draftCreateItem, g globalOptions, st *model.State) (batchItemResponse, bool, error) {
+func (a App) localDraftItem(i int, it draftCreateItem, g globalOptions, st *model.State) (batchItemResponse, bool, error) {
 	if len(it.To) == 0 {
 		return batchItemResponse{Index: i, OK: false, ErrorCode: "validation_error", Error: "missing to"}, false, nil
 	}
 	if err := receiptOperationConflict(st, it.IdempotencyKey, "local.draft.create-item"); err != nil {
 		return batchItemResponse{Index: i, ErrorCode: "idempotency_conflict", Error: err.Error()}, false, nil
 	}
-	b, err := loadDraftItemBody(it)
+	b, err := loadDraftItemBody(a.Stdin, it)
 	if err != nil {
 		return batchItemResponse{Index: i, OK: false, ErrorCode: "validation_error", Error: err.Error()}, false, nil
 	}

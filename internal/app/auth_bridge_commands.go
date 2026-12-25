@@ -10,7 +10,7 @@ import (
 	"protonmailcli/internal/model"
 )
 
-func cmdAuth(action string, args []string, g globalOptions, cfg config.Config, st *model.State) (any, bool, error) {
+func (a App) cmdAuth(action string, args []string, g globalOptions, cfg config.Config, st *model.State) (any, bool, error) {
 	switch action {
 	case "status":
 		return authStatusResponse{
@@ -32,11 +32,11 @@ func cmdAuth(action string, args []string, g globalOptions, cfg config.Config, s
 			passFile = cfg.Bridge.PasswordFile
 		}
 		if user == "" || passFile == "" {
-			if g.noInput || !runtimeStdinIsTTY() {
+			if g.noInput || !a.stdinIsTTY() {
 				return nil, false, cliError{exit: 2, code: "validation_error", msg: "--username and --password-file are required in non-interactive mode"}
 			}
-			r := bufio.NewReader(runtimeStdinReader)
-			prompts := &commandOutput{writer: runtimeStderr}
+			r := bufio.NewReader(a.Stdin)
+			prompts := &commandOutput{writer: a.Stderr}
 			if user == "" {
 				if _, err := fmt.Fprint(prompts, "Bridge username/email: "); err != nil {
 					return nil, false, fmt.Errorf("write auth prompt: %w", err)

@@ -5,7 +5,7 @@ import (
 	"protonmailcli/internal/model"
 )
 
-func cmdMessage(action string, args []string, g globalOptions, cfg config.Config, st *model.State) (any, bool, error) {
+func (a App) cmdMessage(action string, args []string, g globalOptions, cfg config.Config, st *model.State) (any, bool, error) {
 	switch action {
 	case "get":
 		fs, opts := newIMAPMessageGetFlags()
@@ -22,11 +22,11 @@ func cmdMessage(action string, args []string, g globalOptions, cfg config.Config
 		}
 		return localMessageGetResponse{Message: m}, false, nil
 	case "send":
-		return cmdLocalSend(args, g, cfg, st)
+		return a.cmdLocalSend(args, g, cfg, st)
 	case "send-many":
-		return cmdLocalSendMany(args, g, cfg, st)
+		return a.cmdLocalSendMany(args, g, cfg, st)
 	case "follow-up":
-		return cmdLocalFollowUp(args, g, cfg, st)
+		return a.cmdLocalFollowUp(args, g, cfg, st)
 	default:
 		return nil, false, cliError{exit: 2, code: "usage_error", msg: "unknown message action: " + action}
 	}
