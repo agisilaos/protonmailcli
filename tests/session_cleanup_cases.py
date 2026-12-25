@@ -283,3 +283,20 @@ if "merge-base" in sys.argv and not Path(os.environ["SESSION_TEST_WORKTREE"]).ex
         self.assertIn("Git reported a warning", result)
         self.assertTrue((self.worktree / "session-change").is_file())
         self.assertEqual(self.git(self.repo, "for-each-ref", "refs/archive"), "")
+
+    def test_prune_skips_busy_index_and_locks_before_move(self):
+        from pathlib import Path
+
+        self.mark_landed()
+        lock = Path(self.git(self.worktree, "rev-parse", "--absolute-git-dir")) / "index.lock"
+        lock.write_text("busy")
+        self.assertIn("index is locked", self.session(self.repo, "list"))
+        self.assertIn("Nothing to prune", self.session(self.repo, "prune", "--apply"))
+        self.assertEqual(lock.read_text(), "busy")
+        lock.unlink()
+        env = self.git_wrapper("""
+if sys.argv[3:6] == ["worktree", "move", os.environ["SESSION_TEST_WORKTREE"]]:
+    assert Path(os.environ["SESSION_TEST_INDEX_LOCK"]).is_file()
+""")
+        self.session(self.repo, "prune", "--apply", SESSION_TEST_INDEX_LOCK=str(lock), **env)
+        self.assertFalse(self.worktree.exists())

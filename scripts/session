@@ -691,9 +691,10 @@ def archive_checkout(main_checkout, checkout, session, session_base, head, archi
     archive = holding / "files"
     gitfile = holding / "worktree-gitfile"
     try:
-        git("worktree", "move", checkout, moved, cwd=main_checkout)
-        index = Path(git("rev-parse", "--path-format=absolute", "--git-path", "index", cwd=moved))
-        with locked_index(index.with_name("index.lock")):
+        with locked_index(session_origin(checkout).with_name("index.lock")) as lock:
+            git("worktree", "move", checkout, moved, cwd=main_checkout)
+            if not owns_index_lock(session_origin(moved).with_name("index.lock"), lock):
+                raise SessionError("checkout index lock changed during cleanup")
             if (current_session(main_checkout, cwd=moved, original=checkout, pruning=bool(archive_ref)) != (session, session_base)
                     or git("rev-parse", "HEAD", cwd=moved) != head):
                 raise SessionError("the session changed before removal")
@@ -836,6 +837,8 @@ def inspect_session(main_checkout, checkout, default, base):
     common = git("rev-parse", "--path-format=absolute", "--git-common-dir", cwd=checkout)
     if Path(common) != main_checkout / ".git" or not (checkout / ".git").is_file():
         raise SessionError("not a linked checkout of this repository")
+    if os.path.lexists(session_origin(checkout).with_name("index.lock")):
+        raise SessionError("checkout index is locked")
     session, session_base = current_session(main_checkout, cwd=checkout, original=checkout, pruning=True)
     require_session_origin(checkout, checkout)
     if session == default:
