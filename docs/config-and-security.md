@@ -153,7 +153,8 @@ returns `auth_missing` (exit 3) with a recovery hint.
 
 Keychain changes recheck the locked account selection. A changed state
 directory or account during verification stops migration with exit 6.
-Migration stages the new configuration in the resolved target directory.
+Setup and migration write to the resolved, locked directory. A retargeted
+parent symlink detected before a write stops the operation with exit 6.
 Migration removes the password-file setting regardless of TOML key casing and
 checks the rewritten Bridge settings, defaults and send safety policy before replacing the configuration.
 Login and logout resolve configuration symlinks and recheck the target.

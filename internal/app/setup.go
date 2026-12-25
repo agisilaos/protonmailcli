@@ -184,6 +184,13 @@ func (a App) cmdSetup(args []string, g globalOptions, cfgPath string) error {
 			return err
 		}
 		defer lock.Close()
+		checkSelection := check
+		check = func() error {
+			if !lock.Valid() {
+				return configurationChanged()
+			}
+			return checkSelection()
+		}
 		if err := check(); err != nil {
 			return err
 		}
@@ -195,7 +202,7 @@ func (a App) cmdSetup(args []string, g globalOptions, cfgPath string) error {
 				return err
 			}
 		}
-		if err := config.Save(cfgPath, cfg); err != nil {
+		if err := config.Save(lock.Path, cfg); err != nil {
 			if cfg.Bridge.CredentialStore == "keychain" {
 				return cliError{exit: 3, code: "config_error", msg: "Bridge login verified but configuration could not be saved", hint: "Check the configuration path and permissions. Rerun setup to reuse the saved Keychain item."}
 			}

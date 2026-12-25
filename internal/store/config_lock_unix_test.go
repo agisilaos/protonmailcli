@@ -31,3 +31,38 @@ func TestConfigurationLockUsesSharedPermissions(t *testing.T) {
 		}
 	}
 }
+
+func TestConfigurationLockRejectsRetargetedParent(t *testing.T) {
+	a, b := t.TempDir(), t.TempDir()
+	link := filepath.Join(t.TempDir(), "current")
+	if err := os.Symlink(a, link); err != nil {
+		t.Fatal(err)
+	}
+	for _, present := range []bool{false, true} {
+		if present {
+			for _, dir := range []string{a, b} {
+				if err := os.WriteFile(filepath.Join(dir, "config.toml"), nil, 0600); err != nil {
+					t.Fatal(err)
+				}
+			}
+		}
+		lock, err := LockConfiguration(filepath.Join(link, "config.toml"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !lock.Valid() {
+			t.Fatal("unexpected invalid lock")
+		}
+		if err := os.Remove(link); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Symlink(b, link); err != nil {
+			t.Fatal(err)
+		}
+		if lock.Valid() {
+			t.Fatal("retargeted configuration accepted")
+		}
+		lock.Close()
+		a, b = b, a
+	}
+}

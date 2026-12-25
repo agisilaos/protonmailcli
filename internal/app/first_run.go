@@ -4,8 +4,8 @@ import (
 	"bytes"
 	"errors"
 	"fmt"
-	"io"
 	"os"
+	"path/filepath"
 	"strings"
 	"time"
 
@@ -98,11 +98,11 @@ func (a App) printSetupSummary(g globalOptions, path string, cfg config.Config) 
 
 // Setup can wait for answers while another process changes the credential
 // store. Coordinate writers by configuration path, independent of --state.
-func lockConfiguration(path string) (io.Closer, error) {
+func lockConfiguration(path string) (*store.ConfigurationLock, error) {
 	return configurationWriter(path, false)
 }
 
-func configurationWriter(path string, stateOnly bool) (io.Closer, error) {
+func configurationWriter(path string, stateOnly bool) (*store.ConfigurationLock, error) {
 	// Coordinate by pathname without treating the TOML file as replaceable JSON state.
 	lockBase := config.Expand(path) + ".credentials"
 	writer, err := store.LockConfiguration(config.Expand(path))
@@ -123,15 +123,21 @@ func configurationWriter(path string, stateOnly bool) (io.Closer, error) {
 }
 
 type configurationSnapshot struct {
+	parent  os.FileInfo
 	info    os.FileInfo
 	content []byte
 }
 
 func readConfigurationSnapshot(path string) (configurationSnapshot, error) {
 	path = config.Expand(path)
+	dir, _ := filepath.Split(path)
+	if dir == "" {
+		dir = "."
+	}
+	parent, _ := os.Stat(dir)
 	info, err := os.Lstat(path)
 	if os.IsNotExist(err) {
-		return configurationSnapshot{}, nil
+		return configurationSnapshot{parent: parent}, nil
 	}
 	if err != nil || !info.Mode().IsRegular() {
 		return configurationSnapshot{}, cliError{exit: 3, code: "config_error", msg: "setup requires a regular configuration file"}
@@ -140,7 +146,7 @@ func readConfigurationSnapshot(path string) (configurationSnapshot, error) {
 	if err != nil {
 		return configurationSnapshot{}, cliError{exit: 3, code: "config_error", msg: "cannot read existing configuration"}
 	}
-	return configurationSnapshot{info, content}, nil
+	return configurationSnapshot{parent, info, content}, nil
 }
 
 func configurationChanged() error {
@@ -150,6 +156,9 @@ func (s configurationSnapshot) check(path string) error {
 	now, err := readConfigurationSnapshot(path)
 	if err != nil {
 		return err
+	}
+	if s.parent != nil && (now.parent == nil || !os.SameFile(s.parent, now.parent)) {
+		return configurationChanged()
 	}
 	if (s.info == nil) != (now.info == nil) || s.info != nil && !os.SameFile(s.info, now.info) || !bytes.Equal(s.content, now.content) {
 		return configurationChanged()

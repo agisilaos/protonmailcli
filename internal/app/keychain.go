@@ -406,10 +406,13 @@ func migrateCredentials(args []string, g globalOptions, cfg config.Config, st *m
 	}
 	defer lock.Close()
 	check := func() error {
+		if !lock.Valid() {
+			return configurationChanged()
+		}
 		if err := g.checkAuthSelection(cfg, st); err != nil {
 			return err
 		}
-		return checkBridgeConfig(g.config, cfg.Bridge)
+		return checkBridgeConfig(lock.Path, cfg.Bridge)
 	}
 	if err = check(); err != nil {
 		return nil, false, err
@@ -424,7 +427,7 @@ func migrateCredentials(args []string, g globalOptions, cfg config.Config, st *m
 	if err = check(); err != nil {
 		return nil, false, err
 	}
-	if err = config.EnableKeychain(g.config, cfg.Bridge); err != nil {
+	if err = config.EnableKeychain(lock.Path, cfg.Bridge); err != nil {
 		return nil, false, cliError{exit: 3, code: "config_error", msg: "Keychain item saved but configuration switch failed", hint: "Check file permissions and the configuration path before retrying migration."}
 	}
 	rememberKeychainUser(st, user)

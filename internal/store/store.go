@@ -171,9 +171,36 @@ func (s *Store) Save(st model.State) error {
 	return replaceState(path, b)
 }
 
+// ConfigurationLock binds the caller's path to the locked directory.
+type ConfigurationLock struct {
+	io.Closer
+	Path         string
+	sourceParent string
+	parent       os.FileInfo
+}
+
+// Valid rejects both retargeted aliases and replacement directories.
+func (l *ConfigurationLock) Valid() bool {
+	for _, dir := range []string{l.sourceParent, filepath.Dir(l.Path)} {
+		info, err := os.Stat(dir)
+		if err != nil || !os.SameFile(info, l.parent) {
+			return false
+		}
+	}
+	return true
+}
+
 // LockConfiguration coordinates credential changes separately from JSON state.
-func LockConfiguration(path string) (io.Closer, error) {
+func LockConfiguration(path string) (*ConfigurationLock, error) {
+	source, _ := filepath.Split(path)
+	if source == "" {
+		source = "."
+	}
 	path, err := prepareStatePath(path)
+	if err != nil {
+		return nil, err
+	}
+	parent, err := os.Stat(filepath.Dir(path))
 	if err != nil {
 		return nil, err
 	}
@@ -181,5 +208,5 @@ func LockConfiguration(path string) (io.Closer, error) {
 	if err != nil {
 		return nil, err
 	}
-	return lock, nil
+	return &ConfigurationLock{lock, path, source, parent}, nil
 }
