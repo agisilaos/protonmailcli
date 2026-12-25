@@ -192,8 +192,10 @@ func (a App) setupKeychain(cfg config.Config, check func() error) (func() error,
 	}
 	item := credentialItem(cfg, user)
 	password, err := vault.Read(item, true)
+	original := password
+	// Setup reaches this point only in an interactive terminal.
 	verifySaved := func() error {
-		return verifyPublishedCredential(item, password, check)
+		return verifyCredential(item, password, true, check)
 	}
 	existing := err == nil
 	if err == nil {
@@ -214,17 +216,21 @@ func (a App) setupKeychain(cfg config.Config, check func() error) (func() error,
 	if err != nil {
 		return nil, err
 	}
-	if err := persistCredential(cfg, user, password, true, existing, check); err != nil {
+	beforeWrite := check
+	if existing {
+		beforeWrite = func() error { return verifyCredential(item, original, true, check) }
+	}
+	if err := persistCredential(cfg, user, password, true, existing, beforeWrite); err != nil {
 		return nil, err
 	}
 	return verifySaved, nil
 }
 
-func verifyPublishedCredential(item keychain.Item, password string, check func() error) error {
+func verifyCredential(item keychain.Item, password string, interactive bool, check func() error) error {
 	if err := check(); err != nil {
 		return err
 	}
-	saved, err := vault.Read(item, false)
+	saved, err := vault.Read(item, interactive)
 	if err != nil {
 		return credentialError(err)
 	}
@@ -475,7 +481,7 @@ func migrateCredentials(args []string, g globalOptions, cfg config.Config, st *m
 		return nil, false, err
 	}
 	publishCheck := func() error {
-		return verifyPublishedCredential(credentialItem(cfg, user), strings.TrimSpace(raw), check)
+		return verifyCredential(credentialItem(cfg, user), strings.TrimSpace(raw), cfg.AllowKeychainUI, check)
 	}
 	if err = config.EnableKeychainChecked(lock.Path, cfg.Bridge, publishCheck); err != nil {
 		if errors.Is(err, config.ErrChanged) {

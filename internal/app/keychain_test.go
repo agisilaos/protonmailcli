@@ -871,3 +871,25 @@ func TestKeychainReuseRechecksSharedItem(t *testing.T) {
 		}
 	}
 }
+
+func TestKeychainReplacementRechecksOriginal(t *testing.T) {
+	for _, interactive := range []bool{false, true} {
+		for _, remove := range []bool{true, false} {
+			v := useMemoryVault(t)
+			args := imapCommandArgs(t, newWorkflowServer(t, &workflowServer{}))
+			cfg, err := config.Load(args[2])
+			if err != nil {
+				t.Fatal(err)
+			}
+			item := credentialItem(cfg, cfg.Bridge.Username)
+			if !remove {
+				v.items[item] = "rotated"
+			}
+			check := func() error { return verifyCredential(item, "original", interactive, func() error { return nil }) }
+			err = persistCredential(cfg, cfg.Bridge.Username, "fixture-password", interactive, true, check)
+			if err == nil || v.writes != 0 || v.ui != interactive || v.reads != 1 {
+				t.Fatalf("replacement check failed: %v", err)
+			}
+		}
+	}
+}
