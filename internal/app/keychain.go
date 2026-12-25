@@ -11,7 +11,6 @@ import (
 	"strings"
 	"time"
 
-	"golang.org/x/term"
 	"protonmailcli/internal/config"
 	"protonmailcli/internal/keychain"
 	"protonmailcli/internal/model"
@@ -107,10 +106,7 @@ func promptBridgePassword() (string, error) {
 	if !ok || !isTTY(file) {
 		return "", authUsage("enter the Bridge password in an interactive terminal")
 	}
-	if _, err := fmt.Fprint(runtimeStderr, "Bridge password (hidden): "); err != nil {
-		return "", err
-	}
-	raw, err := term.ReadPassword(int(file.Fd()))
+	raw, err := readHiddenPassword(file)
 	defer clear(raw)
 	fmt.Fprintln(runtimeStderr)
 	if err != nil {

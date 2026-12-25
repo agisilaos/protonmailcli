@@ -55,6 +55,11 @@ func TestKeychainTerminal(t *testing.T) {
 			{"auth", "logout"},
 		} {
 			prefix := []string{"--config", path, "--state", filepath.Join(dir, "state.json")}
+			if cmd[0] == "setup" {
+				if code := Run(append(prefix, cmd...), os.Stdin, os.Stdout, os.Stderr); code != 1 || v.writes != 0 {
+					t.Fatalf("interrupted setup exit %d", code)
+				}
+			}
 			if code := Run(append(prefix, cmd...), os.Stdin, os.Stdout, os.Stderr); code != 0 {
 				t.Fatalf("%v exit %d", cmd, code)
 			}
@@ -102,12 +107,13 @@ def send(prompt,answer,hidden=False):
    if not termios.tcgetattr(slave)[3] & termios.ECHO: break
    time.sleep(.01)
   else: raise RuntimeError("visible password")
- os.write(master,answer+b'\n')
+ os.write(master,answer+b'\n' if answer is not None else b'\x04')
 try:
- for i in range(2):
+ for i in [-1,0,1]:
   for prompt in [b'Profile [',b'Bridge host [',b'Bridge SMTP port [',b'Bridge IMAP port [',b'Bridge username/email [']:
    send(prompt,b' synthetic@example.invalid ' if b'username' in prompt else b'')
-  if i==0: send(b'Bridge password (hidden)',b'first-fixture',True)
+  if i==-1: send(b'Bridge password (hidden)',None,True)
+  elif i==0: send(b'Bridge password (hidden)',b'first-fixture',True)
   else: send(b'Reuse the saved Bridge password?',b'y')
  send(b'Bridge password (hidden)',b'next-fixture',True)
  send(b'Remove the saved Keychain password',b'y')

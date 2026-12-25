@@ -118,7 +118,9 @@ Invalid TOML or defaults return `config_error`. A missing file returns
 New interactive terminal setups on macOS with cgo use `credential_store = "keychain"`
 in the Bridge section. A noninteractive setup, a supplied password file or
 `--credential-store file` keeps file/environment behavior. Keychain password
-entry requires a real terminal and disables echo. Use the generated Bridge
+entry requires a real terminal and disables echo. Ctrl-D at an empty hidden
+prompt cancels setup with exit 1. An initial account mismatch exits 2. A
+selection change after that initial check exits 6. Use the generated Bridge
 password. The CLI verifies IMAP login over STARTTLS with the configured
 certificate policy before saving a new password. SMTP reachability alone
 cannot establish that a password is valid.

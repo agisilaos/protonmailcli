@@ -172,11 +172,17 @@ func (a App) cmdSetup(args []string, g globalOptions, cfgPath string) error {
 				return err
 			}
 			defer writer.Close()
+			if err := checkSetupAccount(writer, cfg); err != nil {
+				return err
+			}
 			check = func() error {
 				if err := original.check(cfgPath); err != nil {
 					return err
 				}
-				return checkSetupAccount(writer, cfg)
+				if err := checkSetupAccount(writer, cfg); err != nil {
+					return authStateChanged()
+				}
+				return nil
 			}
 		}
 		if err := original.check(cfgPath); err != nil {
