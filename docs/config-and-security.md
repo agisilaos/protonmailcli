@@ -131,7 +131,9 @@ host and both ports. Changing one requires a matching item or a new login.
 Profiles and different config paths with the same identity share an item.
 The CLI serializes changes to each Keychain item across profiles using a
 per-user lock in Application Support. Contention exits 6. The lock contains
-no password. Setup and migration recheck the verified password before saving settings.
+no password. If publication fails after verification, the error identifies whether the
+password was added, replaced or reused. Other profiles share that outcome.
+Setup and migration recheck the verified password before saving settings.
 Setup also checks the previous item before replacing it. Removing or rotating
 the shared item during verification stops publication. Interactive verification
 can request access again if you granted one-time permission.

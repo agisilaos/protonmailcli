@@ -189,7 +189,7 @@ func checkSetupAccount(writer *store.Writer, cfg config.Config) error {
 	return nil
 }
 
-func (a App) setupKeychain(cfg config.Config, check func() error) (func() error, error) {
+func (a App) setupKeychain(cfg config.Config, check func() error) (func() error, string, error) {
 	user := cfg.Bridge.Username
 	checks, _ := checkBridgePorts(cfg.Bridge)
 	for _, check := range checks {
@@ -198,14 +198,14 @@ func (a App) setupKeychain(cfg config.Config, check func() error) (func() error,
 			status = "reachable"
 		}
 		if _, err := fmt.Fprintf(a.Stderr, "%s %q %s\n", strings.ToUpper(check.Name), check.Addr, status); err != nil {
-			return nil, err
+			return nil, "", err
 		}
 		if check.Name == "imap" && !check.OK {
-			return nil, cliError{exit: 4, code: "bridge_unreachable", msg: "Bridge IMAP port unreachable", hint: "Check Bridge and the IMAP port."}
+			return nil, "", cliError{exit: 4, code: "bridge_unreachable", msg: "Bridge IMAP port unreachable", hint: "Check Bridge and the IMAP port."}
 		}
 	}
 	if _, err := fmt.Fprintf(a.Stderr, "Using macOS Keychain for %s.\n", credentialTarget(cfg, user)); err != nil {
-		return nil, err
+		return nil, "", err
 	}
 	item := credentialItem(cfg, user)
 	password, err := vault.Read(item, true)
@@ -218,37 +218,48 @@ func (a App) setupKeychain(cfg config.Config, check func() error) (func() error,
 	if err == nil {
 		reuse, e := a.confirmCredential("Reuse the saved Bridge password?", true)
 		if e != nil {
-			return nil, e
+			return nil, "", e
 		}
 		if reuse {
 			if err := verifyBridge(cfg, user, password); err != nil {
-				return nil, err
+				return nil, "", err
 			}
-			return verifySaved, nil
+			return verifySaved, "reused", nil
 		}
 	} else if !errors.Is(err, keychain.ErrMissing) {
-		return nil, credentialError(err)
+		return nil, "", credentialError(err)
 	}
 	password, err = a.promptBridgePassword()
 	if err != nil {
-		return nil, err
+		return nil, "", err
 	}
 	if existing {
 		if err := verifyBridge(cfg, user, password); err != nil {
-			return nil, err
+			return nil, "", err
 		}
 		if err := verifyCredential(item, original, true, check); err != nil {
-			return nil, err
+			return nil, "", err
 		}
 		if err := vault.Replace(item, password, true); err != nil {
-			return nil, credentialError(err)
+			return nil, "", credentialError(err)
 		}
-		return verifySaved, nil
+		return verifySaved, "replaced", nil
 	}
-	if err := persistCredential(cfg, user, password, true, false, check); err != nil {
-		return nil, err
+	outcome, err := addVerifiedCredential(cfg, user, password, true, check)
+	return verifySaved, outcome, err
+}
+
+func credentialOutcome(err error, outcome string, cfg config.Config, user string) error {
+	if outcome == "" || err == nil {
+		return err
 	}
-	return verifySaved, nil
+	var failure cliError
+	if !errors.As(err, &failure) {
+		failure = cliError{exit: 3, code: "config_error", msg: "configuration could not be saved"}
+	}
+	failure.msg = fmt.Sprintf("Keychain password %s for %s. Configuration was not saved. %s", outcome, credentialTarget(cfg, user), failure.msg)
+	failure.hint = "Check auth status for profiles sharing this credential before retrying. " + failure.hint
+	return failure
 }
 
 func verifyCredential(item keychain.Item, password string, interactive bool, check func() error) error {
@@ -533,24 +544,22 @@ func migrateCredentials(args []string, g globalOptions, cfg config.Config, st *m
 		}
 		return checkConfig()
 	}
-	if err := persistCredential(cfg, user, strings.TrimSpace(raw), cfg.AllowKeychainUI, false, check); err != nil {
-		return nil, false, err
+	outcome, err := addVerifiedCredential(cfg, user, strings.TrimSpace(raw), cfg.AllowKeychainUI, check)
+	failure := func(err error) error { return credentialOutcome(err, outcome, cfg, user) }
+	if err != nil {
+		return nil, false, failure(err)
 	}
 	if err = check(); err != nil {
-		return nil, false, err
+		return nil, false, failure(err)
 	}
 	publishCheck := func() error {
 		return verifyCredential(credentialItem(cfg, user), strings.TrimSpace(raw), cfg.AllowKeychainUI, check)
 	}
 	if err = config.EnableKeychainChecked(lock.Path, cfg.Bridge, publishCheck); err != nil {
 		if errors.Is(err, config.ErrChanged) {
-			return nil, false, configurationChanged()
+			return nil, false, failure(configurationChanged())
 		}
-		var ce cliError
-		if errors.As(err, &ce) {
-			return nil, false, ce
-		}
-		return nil, false, cliError{exit: 3, code: "config_error", msg: "Keychain item saved but configuration switch failed", hint: "Check file permissions and the configuration path before retrying migration."}
+		return nil, false, failure(err)
 	}
 	rememberKeychainUser(st, user)
 	now := time.Now().UTC()
@@ -559,6 +568,10 @@ func migrateCredentials(args []string, g globalOptions, cfg config.Config, st *m
 }
 
 func persistCredential(cfg config.Config, user, pass string, interactive, replace bool, check func() error) error {
+	if !replace {
+		_, err := addVerifiedCredential(cfg, user, pass, interactive, check)
+		return err
+	}
 	if err := verifyBridge(cfg, user, pass); err != nil {
 		return err
 	}
@@ -566,27 +579,39 @@ func persistCredential(cfg config.Config, user, pass string, interactive, replac
 		return err
 	}
 	item := credentialItem(cfg, user)
-	if replace {
-		if err := vault.Save(item, pass, interactive); err != nil {
-			return credentialError(err)
-		}
-		return checkSavedPassword(item, pass, interactive)
+	if err := vault.Save(item, pass, interactive); err != nil {
+		return credentialError(err)
 	}
+	return checkSavedPassword(item, pass, interactive)
+}
+
+func addVerifiedCredential(cfg config.Config, user, pass string, interactive bool, check func() error) (string, error) {
+	if err := verifyBridge(cfg, user, pass); err != nil {
+		return "", err
+	}
+	if err := check(); err != nil {
+		return "", err
+	}
+	return addCredential(credentialItem(cfg, user), pass, interactive)
+}
+
+func addCredential(item keychain.Item, pass string, interactive bool) (string, error) {
 	// The same account can be used from two independent state files. Let
 	// Keychain arbitrate creation rather than replacing an intervening write.
 	err := vault.Add(item, pass, interactive)
 	if errors.Is(err, keychain.ErrExists) {
 		existing, readErr := vault.Read(item, interactive)
 		if readErr != nil {
-			return credentialError(readErr)
+			return "", credentialError(readErr)
 		}
 		if existing != pass {
-			return authUsage("a different password already exists for this Keychain account")
+			return "", authUsage("a different password already exists for this Keychain account")
 		}
+		return "reused", nil
 	} else if err != nil {
-		return credentialError(err)
+		return "", credentialError(err)
 	} else if err := checkSavedPassword(item, pass, interactive); err != nil {
-		return err
+		return "added", err
 	}
-	return nil
+	return "added", nil
 }

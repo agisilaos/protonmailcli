@@ -877,11 +877,11 @@ func TestKeychainReuseRechecksSharedItem(t *testing.T) {
 			}
 		}}
 		a := App{Stdin: input, Stderr: &bytes.Buffer{}}
-		check, err := a.setupKeychain(cfg, func() error { return nil })
+		check, outcome, err := a.setupKeychain(cfg, func() error { return nil })
 		if err != nil {
 			t.Fatal(err)
 		}
-		if err := check(); err == nil || v.writes != 0 {
+		if err := check(); err == nil || outcome != "reused" || v.writes != 0 {
 			t.Fatal("stale credential accepted")
 		}
 	}
@@ -1181,6 +1181,15 @@ func TestSetupResolvesSymlinksAfterParentTraversal(t *testing.T) {
 	for _, p := range []string{filepath.Join(dir, "missing"), filepath.Join(real, "profile")} {
 		if _, err := os.Stat(p); !os.IsNotExist(err) {
 			t.Fatal("created conflicting directory")
+		}
+	}
+}
+
+func TestKeychainSetupPublicationConflictReportsOutcome(t *testing.T) {
+	for _, outcome := range []string{"added", "replaced", "reused"} {
+		err := credentialOutcome(configurationChanged(), outcome, config.Default(), "user@example.invalid")
+		if e, ok := err.(cliError); !ok || e.exit != 6 || !strings.Contains(e.msg, "password "+outcome) || !strings.Contains(e.msg, "user@example.invalid") || !strings.Contains(e.msg, "Configuration was not saved") {
+			t.Fatal(err)
 		}
 	}
 }

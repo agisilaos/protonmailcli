@@ -214,6 +214,8 @@ func (a App) cmdSetup(args []string, g globalOptions, cfgPath string) error {
 		if err := check(); err != nil {
 			return err
 		}
+		var outcome string
+		failure := func(err error) error { return credentialOutcome(err, outcome, cfg, cfg.Bridge.Username) }
 		if useKeychain {
 			itemLock, err := lockCredential(cfg, cfg.Bridge.Username)
 			if err != nil {
@@ -221,31 +223,24 @@ func (a App) cmdSetup(args []string, g globalOptions, cfgPath string) error {
 			}
 			defer itemLock.Close()
 			checkConfig := check
-			check, err = a.setupKeychain(cfg, func() error {
+			check, outcome, err = a.setupKeychain(cfg, func() error {
 				if !validCredentialLock(itemLock) {
 					return configurationChanged()
 				}
 				return checkConfig()
 			})
 			if err != nil {
-				return err
+				return failure(err)
 			}
 			if err := check(); err != nil {
-				return err
+				return failure(err)
 			}
 		}
 		if err := lock.PublishPrivate(func() error { return config.SaveChecked(lock.Path, cfg, check) }); err != nil {
 			if errors.Is(err, config.ErrChanged) {
-				return configurationChanged()
+				return failure(configurationChanged())
 			}
-			var ce cliError
-			if errors.As(err, &ce) {
-				return ce
-			}
-			if cfg.Bridge.CredentialStore == "keychain" {
-				return cliError{exit: 3, code: "config_error", msg: "Bridge login verified but configuration could not be saved", hint: "Check the configuration path and permissions. Rerun setup to reuse the saved Keychain item."}
-			}
-			return err
+			return failure(err)
 		}
 	}
 	if fallbackMode(g.mode) == output.ModeHuman {
