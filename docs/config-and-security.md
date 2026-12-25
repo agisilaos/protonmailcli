@@ -203,6 +203,12 @@ the Keychain write, the saved item may already exist. Check the original file
 and retry migration. A failure to save CLI state after a Keychain change
 does not undo that change. Check `auth status` and the selected account.
 Login and logout recheck the selected account after Keychain authorization and again before saving state.
+Login, logout and migration retain the configuration and credential locks
+through the state write and verify the Bridge settings again before saving.
+If the state replacement is visible but the directory sync failed, inspect
+the current state before retrying. The replacement may not survive a crash.
+Setup and its preview reject a final state symlink even when reaching it
+would require creating an intermediate directory first.
 On conflict, exit 6 reports the Keychain outcome and leaves session state untouched.
 Logout removes only the selected entry and preserves other accounts’ session metadata. Any original password file, other
 accounts and Bridge sessions outside the CLI remain intact.

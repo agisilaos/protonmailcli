@@ -2,6 +2,7 @@ package app
 
 import (
 	"errors"
+	"io"
 	"path/filepath"
 
 	"protonmailcli/internal/config"
@@ -19,6 +20,28 @@ type stateSession struct {
 	config             config.Config
 	writeErr           error
 	checkpointOverride func(model.State) error
+}
+
+// Authentication handlers acquire locks and the state session releases
+// them only after the selected account has been published.
+type authPublication struct {
+	locks   []io.Closer
+	outcome string
+	check   func() error
+}
+
+func (p *authPublication) releaseAfterSave(lock io.Closer) {
+	if p == nil {
+		lock.Close()
+		return
+	}
+	p.locks = append(p.locks, lock)
+}
+
+func (p *authPublication) close() {
+	for _, lock := range p.locks {
+		lock.Close()
+	}
 }
 
 func (a App) dispatchWithState(route commandRoute, g globalOptions, cfg config.Config) (any, error) {
@@ -49,9 +72,10 @@ func (a App) dispatchWithState(route commandRoute, g globalOptions, cfg config.C
 	if s.writeErr != nil && route.resource == "auth" && (cfg.Bridge.CredentialStore == "keychain" || route.action == "migrate") {
 		return nil, s.writeErr
 	}
-	var outcome string
+	var publication authPublication
 	if route.resource == "auth" {
-		g.authOutcome = &outcome
+		g.publication = &publication
+		defer publication.close()
 		g.authWriter = s.writer
 	}
 	fileAuth := route.resource == "auth" && (route.action == "login" || route.action == "logout") && cfg.Bridge.CredentialStore != "keychain" && !g.dryRun
@@ -92,10 +116,15 @@ func (a App) dispatchWithState(route commandRoute, g globalOptions, cfg config.C
 		}
 	}
 	if err := g.checkAuthSelection(cfg, &before); err != nil {
-		return nil, authStateFailure(err, outcome)
+		return nil, authStateFailure(err, publication.outcome)
+	}
+	if publication.check != nil {
+		if err := publication.check(); err != nil {
+			return nil, authStateFailure(err, publication.outcome)
+		}
 	}
 	if err := s.save(); err != nil {
-		return nil, authStateFailure(err, outcome)
+		return nil, authStateFailure(err, publication.outcome)
 	}
 	return data, nil
 }
@@ -170,8 +199,16 @@ func (s *stateSession) save() error {
 	if s.writeErr != nil {
 		return s.writeErr
 	}
-	if err := s.store.Save(s.state); err != nil {
-		return cliError{exit: 1, code: "state_save_failed", msg: err.Error()}
+	return stateSaveError(s.store.Save(s.state))
+}
+
+func stateSaveError(err error) error {
+	if err == nil {
+		return nil
 	}
-	return nil
+	failure := cliError{exit: 1, code: "state_save_failed", msg: err.Error()}
+	if errors.Is(err, store.ErrCheckpointUncertain) {
+		failure.hint = "Local session state was published but durability is uncertain. Inspect the current state and auth status before retrying."
+	}
+	return failure
 }

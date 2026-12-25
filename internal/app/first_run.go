@@ -239,8 +239,9 @@ func (s configurationSnapshot) checkFileAuth(source, path string, lock *store.Co
 // Keep each directory required during provisioning, even when a later
 // ".." backs out of it. Resolve existing symlinks before joining the rest.
 type setupDestination struct {
-	file string
-	dirs []string
+	physical string
+	file     string
+	dirs     []string
 }
 
 func prospectiveDestination(path string) setupDestination {
@@ -264,7 +265,8 @@ func prospectiveDestination(path string) setupDestination {
 					}
 					result.dirs = append(result.dirs, key(absolute))
 				}
-				result.file = key(filepath.Join(absolute, name))
+				result.physical = filepath.Join(absolute, name)
+				result.file = key(result.physical)
 				return result
 			}
 		}
@@ -274,7 +276,7 @@ func prospectiveDestination(path string) setupDestination {
 		}
 		next, part := filepath.Split(clean)
 		if part == "" || parent == next || parent == "." {
-			return setupDestination{file: filepath.Clean(path)}
+			return setupDestination{file: filepath.Clean(path), physical: path}
 		}
 		if next == "" {
 			next = "."
@@ -298,12 +300,12 @@ func setupPathsOverlap(configPath, statePath string) bool {
 			}
 		}
 	}
-	for _, c := range []string{configPath, configPath + ".credentials.lock"} {
+	for _, c := range []string{cfgDest.physical, cfgDest.physical + ".credentials.lock"} {
 		cfg, err := os.Stat(c)
 		if err != nil {
 			continue
 		}
-		for _, s := range []string{statePath, statePath + ".lock"} {
+		for _, s := range []string{stateDest.physical, stateDest.physical + ".lock"} {
 			if state, err := os.Stat(s); err == nil && os.SameFile(cfg, state) {
 				return true
 			}

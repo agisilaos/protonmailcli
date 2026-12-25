@@ -1000,16 +1000,33 @@ func (v stateChangeOnDelete) Delete(i keychain.Item, ui bool) error {
 	return v.memoryVault.Delete(i, ui)
 }
 
-type editOnUnlock struct{ stateChangeOnDelete }
+type editBeforeSave struct{ stateChangeOnDelete }
+type publicationLock struct {
+	*memoryVault
+	checked bool
+	edit    func()
+}
+
+func (l *publicationLock) Close() error { return nil }
+func (l *publicationLock) Valid() bool {
+	if l.deletes > 0 {
+		if l.checked {
+			l.edit()
+		}
+		l.checked = true
+	}
+	return true
+}
+
 type editCloser func()
 
 func (edit editCloser) Close() error { edit(); return nil }
 
-func (v editOnUnlock) Lock(keychain.Item) (io.Closer, error) {
-	return editCloser(v.edit), nil
+func (v editBeforeSave) Lock(keychain.Item) (io.Closer, error) {
+	return &publicationLock{memoryVault: v.memoryVault, edit: v.edit}, nil
 }
 
-func (v editOnUnlock) Delete(i keychain.Item, ui bool) error {
+func (v editBeforeSave) Delete(i keychain.Item, ui bool) error {
 	return v.memoryVault.Delete(i, ui)
 }
 
@@ -1034,7 +1051,7 @@ func TestKeychainLogoutRechecksAfterAuthorization(t *testing.T) {
 			}}
 			vault = change
 			if late {
-				vault = editOnUnlock{change}
+				vault = editBeforeSave{change}
 			}
 			out := runAuthFixture(t, []string{"--json", "--config", path, "--state", state}, 6, "auth", "logout", "--yes")
 			saved, err := store.New(state).Load()
@@ -1164,6 +1181,13 @@ func TestSetupRejectsDanglingStateSymlink(t *testing.T) {
 	if err := os.Symlink("config.toml", state); err != nil {
 		t.Skip(err)
 	}
+	for _, prefix := range [][]string{{}, {"--dry-run"}} {
+		via := filepath.Join(dir, "new") + "/../state.json"
+		runAuthFixture(t, append(prefix, "--json", "--config", cfg, "--state", via), 2, "setup", "--non-interactive", "--username", "user@example.invalid")
+		if _, err := os.Stat(filepath.Join(dir, "new")); !os.IsNotExist(err) {
+			t.Fatal("setup created intermediate directory")
+		}
+	}
 	runAuthFixture(t, []string{"--json", "--config", cfg, "--state", state}, 2, "setup", "--non-interactive", "--username", "user@example.invalid")
 	if _, err := os.Stat(cfg); !os.IsNotExist(err) {
 		t.Fatal("setup populated a dangling state alias")
@@ -1274,5 +1298,51 @@ func TestMigrationDoesNotRestoreDeletedItem(t *testing.T) {
 	current, err := config.Load(args[2])
 	if err != nil || current.Bridge != cfg.Bridge || v.writes != 0 {
 		t.Fatal("migration restored deleted password or changed configuration")
+	}
+}
+
+func TestKeychainUncertainStatePublication(t *testing.T) {
+	err := authStateFailure(stateSaveError(store.ErrCheckpointUncertain), "Keychain password removed").(cliError)
+	if err.exit != 1 || !strings.Contains(err.msg, "Keychain password removed") || !strings.Contains(err.hint, "published") || strings.Contains(err.hint, "not saved") {
+		t.Fatal(err.msg, err.hint)
+	}
+}
+
+type observeUnlock struct {
+	*memoryVault
+	onClose func()
+}
+
+func (v observeUnlock) Lock(keychain.Item) (io.Closer, error) { return editCloser(v.onClose), nil }
+
+func TestKeychainLocksThroughMigrationPublication(t *testing.T) {
+	v := useMemoryVault(t)
+	args := imapCommandArgs(t, newWorkflowServer(t, &workflowServer{}))
+	cfg, err := config.Load(args[2])
+	if err != nil {
+		t.Fatal(err)
+	}
+	cfg.Bridge.PasswordFile = filepath.Join(t.TempDir(), "password")
+	if err := os.WriteFile(cfg.Bridge.PasswordFile, []byte("fixture-password"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := config.Save(args[2], cfg); err != nil {
+		t.Fatal(err)
+	}
+	released := false
+	vault = observeUnlock{v, func() {
+		released = true
+		saved, err := store.New(args[4]).Load()
+		if err != nil || !saved.Auth.LoggedIn || saved.Auth.Username != cfg.Bridge.Username {
+			t.Error("item unlocked before account publication", err)
+		}
+		if lock, err := store.LockConfiguration(args[2]); err == nil {
+			lock.Close()
+			t.Error("configuration unlocked early")
+		}
+	}}
+	runAuthFixture(t, args, 0, "auth", "migrate", "--to", "keychain")
+	if !released {
+		t.Fatal("credential lock leaked")
 	}
 }

@@ -326,7 +326,9 @@ func authStateFailure(err error, outcome string) error {
 		return err
 	}
 	failure.msg = outcome + ". " + failure.msg
-	failure.hint = "Local session state was not saved. Check the selected account and auth status before retrying."
+	if failure.code != "state_save_failed" || failure.hint == "" {
+		failure.hint = "Local session state was not saved. Check the selected account and auth status before retrying."
+	}
 	return failure
 }
 
@@ -369,12 +371,13 @@ func (a App) keychainAuth(action string, args []string, g globalOptions, cfg con
 	if err != nil {
 		return nil, false, err
 	}
-	defer itemLock.Close()
+	defer g.publication.releaseAfterSave(itemLock)
 	path, err := filepath.EvalSymlinks(config.Expand(g.config))
 	if err != nil {
 		return nil, false, configurationChanged()
 	}
 	var lock *store.ConfigurationLock
+	selected := *st
 	check := func() error {
 		if !lock.Valid() || !validCredentialLock(itemLock) {
 			return configurationChanged()
@@ -383,15 +386,16 @@ func (a App) keychainAuth(action string, args []string, g globalOptions, cfg con
 		if err != nil || current != path {
 			return configurationChanged()
 		}
-		if err := g.checkAuthSelection(cfg, st); err != nil {
+		if err := g.checkAuthSelection(cfg, &selected); err != nil {
 			return err
 		}
 		return checkBridgeConfig(path, cfg.Bridge)
 	}
 	afterAuthorization := func(outcome string) error {
 		detail := outcome + " for " + credentialTarget(cfg, user)
-		if g.authOutcome != nil {
-			*g.authOutcome = detail
+		if g.publication != nil {
+			g.publication.check = check
+			g.publication.outcome = detail
 		}
 		return authStateFailure(check(), detail)
 	}
@@ -422,7 +426,7 @@ func (a App) keychainAuth(action string, args []string, g globalOptions, cfg con
 		if err != nil {
 			return nil, false, err
 		}
-		defer lock.Close()
+		defer g.publication.releaseAfterSave(lock)
 		if err := check(); err != nil {
 			return nil, false, err
 		}
@@ -458,7 +462,7 @@ func (a App) keychainAuth(action string, args []string, g globalOptions, cfg con
 	if err != nil {
 		return nil, false, err
 	}
-	defer lock.Close()
+	defer g.publication.releaseAfterSave(lock)
 	if err = check(); err != nil {
 		return nil, false, err
 	}
@@ -513,16 +517,17 @@ func migrateCredentials(args []string, g globalOptions, cfg config.Config, st *m
 	if err != nil {
 		return nil, false, err
 	}
-	defer lock.Close()
+	defer g.publication.releaseAfterSave(lock)
 	itemLock, err := lockCredential(cfg, user)
 	if err != nil {
 		return nil, false, err
 	}
-	defer itemLock.Close()
+	defer g.publication.releaseAfterSave(itemLock)
 	original, err := readConfigurationSnapshot(lock.Path)
 	if err != nil || original.info == nil {
 		return nil, false, configurationChanged()
 	}
+	selected := *st
 	checkConfig := func() error {
 		if err := original.check(lock.Path); err != nil {
 			return err
@@ -530,7 +535,7 @@ func migrateCredentials(args []string, g globalOptions, cfg config.Config, st *m
 		if !lock.Valid() || !validCredentialLock(itemLock) {
 			return configurationChanged()
 		}
-		if err := g.checkAuthSelection(cfg, st); err != nil {
+		if err := g.checkAuthSelection(cfg, &selected); err != nil {
 			return err
 		}
 		return checkBridgeConfig(lock.Path, cfg.Bridge)
@@ -583,8 +588,17 @@ func migrateCredentials(args []string, g globalOptions, cfg config.Config, st *m
 		}
 		return nil, false, failure(err)
 	}
-	if g.authOutcome != nil {
-		*g.authOutcome = "Configuration migrated to Keychain for " + credentialTarget(cfg, user)
+	if g.publication != nil {
+		expected := cfg.Bridge
+		expected.PasswordFile = ""
+		expected.CredentialStore = "keychain"
+		g.publication.check = func() error {
+			if !lock.Valid() || !validCredentialLock(itemLock) {
+				return configurationChanged()
+			}
+			return checkBridgeConfig(lock.Path, expected)
+		}
+		g.publication.outcome = "Configuration migrated to Keychain for " + credentialTarget(cfg, user)
 	}
 	rememberKeychainUser(st, user)
 	now := time.Now().UTC()

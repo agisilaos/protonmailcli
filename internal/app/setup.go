@@ -154,7 +154,7 @@ func (a App) cmdSetup(args []string, g globalOptions, cfgPath string) error {
 		return cliError{exit: 2, code: "validation_error", msg: "--username is required in non-interactive setup", hint: g.setupHint()}
 	}
 	stateIsSymlink := func() bool {
-		info, err := os.Lstat(g.statePath)
+		info, err := os.Lstat(prospectiveDestination(g.statePath).physical)
 		return err == nil && info.Mode()&os.ModeSymlink != 0
 	}
 	if stateIsSymlink() {
