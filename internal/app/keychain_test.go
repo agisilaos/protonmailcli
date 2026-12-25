@@ -650,3 +650,24 @@ func TestMigrationDetectsReplacedStateDirectory(t *testing.T) {
 		t.Fatal("state replacement went undetected")
 	}
 }
+
+func TestSetupMissingDirectoryDetectsChangedAncestor(t *testing.T) {
+	link := filepath.Join(t.TempDir(), "current")
+	if err := os.Symlink(t.TempDir(), link); err != nil {
+		t.Skip(err)
+	}
+	path := filepath.Join(link, "missing", "nested", "config.toml")
+	snapshot, err := readConfigurationSnapshot(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Remove(link); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(t.TempDir(), link); err != nil {
+		t.Fatal(err)
+	}
+	if e, ok := snapshot.check(path).(cliError); !ok || e.exit != 6 {
+		t.Fatal("changed ancestor accepted")
+	}
+}

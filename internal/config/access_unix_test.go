@@ -56,3 +56,31 @@ func TestMigrationRawParent(t *testing.T) {
 		t.Fatal(cfg, err)
 	}
 }
+
+func TestMigrationPublishesThroughOpenDirectory(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "current")
+	path := filepath.Join(dir, "config.toml")
+	if err := Save(path, Default()); err != nil {
+		t.Fatal(err)
+	}
+	checks := 0
+	err := EnableKeychainChecked(path, Default().Bridge, func() error {
+		checks++
+		if checks == 2 {
+			if err := os.Rename(dir, dir+".old"); err != nil {
+				return err
+			}
+			return Save(path, Default())
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, want := range map[string]string{dir: "", dir + ".old": "keychain"} {
+		got, err := Load(filepath.Join(name, "config.toml"))
+		if err != nil || got.Bridge.CredentialStore != want {
+			t.Fatal(name, err)
+		}
+	}
+}

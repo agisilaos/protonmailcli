@@ -1,6 +1,7 @@
 package config
 
 import (
+	"crypto/rand"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -130,34 +131,33 @@ func Save(path string, cfg Config) error {
 			return err
 		}
 	}
-	return saveTOML(path, asFile(cfg))
+	return SaveChecked(path, cfg, nil)
 }
 
-func saveTOML(path string, value any) error {
-	content, err := toml.Marshal(value)
-	if err != nil {
-		return err
-	}
-	return saveContent(path, content, nil)
-}
-
-func saveContent(path string, content []byte, original os.FileInfo) error {
-	// Resolve the raw parent first. Cleaning link/.. would stage the file
-	// beside the link instead of beside its target.
+func SaveChecked(path string, cfg Config, check func() error) error {
 	parent, name := filepath.Split(path)
 	if parent == "" {
 		parent = "."
 	}
-	dir, err := filepath.EvalSymlinks(parent)
+	root, err := os.OpenRoot(parent)
 	if err != nil {
 		return err
 	}
-	path = filepath.Join(dir, name)
-	f, err := os.CreateTemp(dir, ".config-*")
+	defer root.Close()
+	content, err := toml.Marshal(asFile(cfg))
 	if err != nil {
 		return err
 	}
-	defer os.Remove(f.Name())
+	return saveContent(root, name, content, nil, check)
+}
+
+func saveContent(root *os.Root, name string, content []byte, original os.FileInfo, check func() error) error {
+	tmp := ".config-" + rand.Text()
+	f, err := root.OpenFile(tmp, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0600)
+	if err != nil {
+		return err
+	}
+	defer root.Remove(tmp)
 	defer f.Close()
 	if _, err := f.Write(content); err != nil {
 		return err
@@ -173,21 +173,43 @@ func saveContent(path string, content []byte, original os.FileInfo) error {
 	if err := f.Close(); err != nil {
 		return err
 	}
-	return os.Rename(f.Name(), path)
+	if check != nil {
+		if err := check(); err != nil {
+			return err
+		}
+	}
+	return root.Rename(tmp, name)
 }
 
 // EnableKeychain changes only credential settings, preserving custom keys and
 // the stored defaults (which may differ from environment overrides).
 func EnableKeychain(path string, expected Bridge) error {
-	path = Expand(path)
-	info, err := os.Lstat(path)
+	return EnableKeychainChecked(Expand(path), expected, nil)
+}
+
+func EnableKeychainChecked(path string, expected Bridge, check func() error) error {
+	parent, name := filepath.Split(path)
+	if parent == "" {
+		parent = "."
+	}
+	root, err := os.OpenRoot(parent)
+	if err != nil {
+		return err
+	}
+	defer root.Close()
+	if check != nil {
+		if err := check(); err != nil {
+			return err
+		}
+	}
+	info, err := root.Lstat(name)
 	if err != nil {
 		return err
 	}
 	if !info.Mode().IsRegular() {
 		return fmt.Errorf("use the regular configuration file path for migration")
 	}
-	raw, err := os.ReadFile(path)
+	raw, err := root.ReadFile(name)
 	if err != nil {
 		return err
 	}
@@ -231,5 +253,5 @@ func EnableKeychain(path string, expected Bridge) error {
 	if err := toml.Unmarshal(content, &verified); err != nil || verified != parsed {
 		return fmt.Errorf("cannot verify migrated configuration")
 	}
-	return saveContent(path, content, info)
+	return saveContent(root, name, content, info, check)
 }

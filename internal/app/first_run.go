@@ -123,9 +123,10 @@ func configurationWriter(path string, stateOnly bool) (*store.ConfigurationLock,
 }
 
 type configurationSnapshot struct {
-	parent  os.FileInfo
-	info    os.FileInfo
-	content []byte
+	ancestor string
+	parent   os.FileInfo
+	info     os.FileInfo
+	content  []byte
 }
 
 func readConfigurationSnapshot(path string) (configurationSnapshot, error) {
@@ -134,10 +135,24 @@ func readConfigurationSnapshot(path string) (configurationSnapshot, error) {
 	if dir == "" {
 		dir = "."
 	}
-	parent, _ := os.Stat(dir)
+	parent, statErr := os.Stat(dir)
+	for os.IsNotExist(statErr) {
+		next, _ := filepath.Split(strings.TrimRight(dir, string(os.PathSeparator)))
+		if next == "" {
+			next = "."
+		}
+		if next == dir {
+			break
+		}
+		dir = next
+		parent, statErr = os.Stat(dir)
+	}
+	if statErr != nil {
+		return configurationSnapshot{}, statErr
+	}
 	info, err := os.Lstat(path)
 	if os.IsNotExist(err) {
-		return configurationSnapshot{parent: parent}, nil
+		return configurationSnapshot{ancestor: dir, parent: parent}, nil
 	}
 	if err != nil || !info.Mode().IsRegular() {
 		return configurationSnapshot{}, cliError{exit: 3, code: "config_error", msg: "setup requires a regular configuration file"}
@@ -146,7 +161,7 @@ func readConfigurationSnapshot(path string) (configurationSnapshot, error) {
 	if err != nil {
 		return configurationSnapshot{}, cliError{exit: 3, code: "config_error", msg: "cannot read existing configuration"}
 	}
-	return configurationSnapshot{parent, info, content}, nil
+	return configurationSnapshot{dir, parent, info, content}, nil
 }
 
 func configurationChanged() error {
@@ -157,7 +172,7 @@ func (s configurationSnapshot) check(path string) error {
 	if err != nil {
 		return err
 	}
-	if s.parent != nil && (now.parent == nil || !os.SameFile(s.parent, now.parent)) {
+	if current, err := os.Stat(s.ancestor); err != nil || !os.SameFile(s.parent, current) {
 		return configurationChanged()
 	}
 	if (s.info == nil) != (now.info == nil) || s.info != nil && !os.SameFile(s.info, now.info) || !bytes.Equal(s.content, now.content) {

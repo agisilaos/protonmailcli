@@ -288,7 +288,11 @@ func keychainAuth(action string, args []string, g globalOptions, cfg config.Conf
 	if err != nil {
 		return nil, false, configurationChanged()
 	}
+	var lock *store.ConfigurationLock
 	check := func() error {
+		if !lock.Valid() {
+			return configurationChanged()
+		}
 		current, err := filepath.EvalSymlinks(config.Expand(g.config))
 		if err != nil || current != path {
 			return configurationChanged()
@@ -321,7 +325,7 @@ func keychainAuth(action string, args []string, g globalOptions, cfg config.Conf
 				return nil, false, cliError{exit: 7, code: "confirmation_required", msg: fmt.Sprintf("Keychain logout for %q was not confirmed", user), hint: "Review --dry-run auth logout before using auth logout --yes."}
 			}
 		}
-		lock, err := lockConfiguration(path)
+		lock, err = lockConfiguration(path)
 		if err != nil {
 			return nil, false, err
 		}
@@ -348,7 +352,7 @@ func keychainAuth(action string, args []string, g globalOptions, cfg config.Conf
 	if err != nil {
 		return nil, false, err
 	}
-	lock, err := lockConfiguration(path)
+	lock, err = lockConfiguration(path)
 	if err != nil {
 		return nil, false, err
 	}
@@ -427,7 +431,11 @@ func migrateCredentials(args []string, g globalOptions, cfg config.Config, st *m
 	if err = check(); err != nil {
 		return nil, false, err
 	}
-	if err = config.EnableKeychain(lock.Path, cfg.Bridge); err != nil {
+	if err = config.EnableKeychainChecked(lock.Path, cfg.Bridge, check); err != nil {
+		var ce cliError
+		if errors.As(err, &ce) {
+			return nil, false, ce
+		}
 		return nil, false, cliError{exit: 3, code: "config_error", msg: "Keychain item saved but configuration switch failed", hint: "Check file permissions and the configuration path before retrying migration."}
 	}
 	rememberKeychainUser(st, user)
