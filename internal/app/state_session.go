@@ -22,6 +22,12 @@ type stateSession struct {
 }
 
 func (a App) dispatchWithState(route commandRoute, g globalOptions, cfg config.Config) (any, error) {
+	if route.stateAccess() != readState && !g.dryRun {
+		resolved, err := filepath.EvalSymlinks(config.Expand(g.config))
+		if setupPathsOverlap(g.config, g.statePath) || (err == nil && setupPathsOverlap(resolved, g.statePath)) {
+			return nil, authUsage("use separate paths for configuration, state and their locks")
+		}
+	}
 	s := stateSession{
 		store:              store.New(g.statePath),
 		options:            g,

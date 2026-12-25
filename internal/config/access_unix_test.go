@@ -150,3 +150,26 @@ func TestSetupRejectsStagingPermissionChange(t *testing.T) {
 		t.Fatalf("expected permission conflict: %v", err)
 	}
 }
+
+func TestSetupCleanupPreservesReplacement(t *testing.T) {
+	dir := t.TempDir()
+	var replacement string
+	err := SaveChecked(filepath.Join(dir, "config.toml"), Default(), func() error {
+		files, err := filepath.Glob(filepath.Join(dir, ".config-*"))
+		if err != nil || len(files) != 1 {
+			t.Fatal("missing staged config")
+		}
+		replacement = files[0]
+		if err := os.Remove(replacement); err != nil {
+			return err
+		}
+		return os.WriteFile(replacement, []byte("external"), 0600)
+	})
+	if err != ErrChanged {
+		t.Fatalf("expected replacement conflict: %v", err)
+	}
+	got, err := os.ReadFile(replacement)
+	if err != nil || string(got) != "external" {
+		t.Fatal("cleanup removed replacement")
+	}
+}

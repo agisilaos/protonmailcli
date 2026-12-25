@@ -1016,3 +1016,19 @@ func TestSetupUnicodeAliasMatchesFilesystem(t *testing.T) {
 		t.Fatal("Unicode alias comparison disagrees with filesystem")
 	}
 }
+
+func TestFileAuthRejectsStateAtConfigurationLock(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "config.toml")
+	if err := config.Save(path, config.Default()); err != nil {
+		t.Fatal(err)
+	}
+	state := path + ".credentials.lock"
+	for _, action := range []string{"login", "logout"} {
+		runAuthFixture(t, []string{"--json", "--config", path, "--state", state}, 2, "auth", action)
+		for _, p := range []string{state, state + ".lock"} {
+			if _, err := os.Stat(p); !os.IsNotExist(err) {
+				t.Fatal("created lock before overlap check")
+			}
+		}
+	}
+}

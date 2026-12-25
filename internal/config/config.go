@@ -160,12 +160,16 @@ func saveContent(root *os.Root, name string, content []byte, original os.FileInf
 	if err != nil {
 		return err
 	}
-	defer root.Remove(tmp)
 	defer f.Close()
 	initial, err := f.Stat()
 	if err != nil {
 		return err
 	}
+	defer func() {
+		if current, err := root.Lstat(tmp); err == nil && os.SameFile(initial, current) {
+			_ = root.Remove(tmp)
+		}
+	}()
 	if _, err := f.Write(content); err != nil {
 		return err
 	}
