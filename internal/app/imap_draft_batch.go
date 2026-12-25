@@ -11,13 +11,7 @@ import (
 	"protonmailcli/internal/store"
 )
 
-func (a App) cmdDraftCreateManyIMAP(args []string, g globalOptions, cfg config.Config, st *model.State) (any, bool, error) {
-	fs, opts := newIMAPDraftCreateManyFlags()
-	if helpData, handled, err := parseFlagSetWithHelp(fs, args, g, "draft create-many", a.Stdout); err != nil {
-		return nil, false, err
-	} else if handled {
-		return helpData, false, nil
-	}
+func (a App) cmdDraftCreateManyIMAP(opts *draftBatchFlags, g globalOptions, cfg config.Config, st *model.State) (any, bool, error) {
 	if err := a.checkBatchKey(st, opts.idempotencyKey, "draft.create-many"); err != nil {
 		return nil, false, err
 	}

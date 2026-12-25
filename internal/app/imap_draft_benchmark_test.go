@@ -27,10 +27,10 @@ func BenchmarkIMAPDraftBatch(b *testing.B) {
 		b.Fatal(err)
 	}
 	a := App{loadState: func(bool, string, ...string) error { return nil }}
-	args := []string{"--file", path, "--idempotency-key", "batch"}
+	args := []string{"draft", "create-many", "--file", path, "--idempotency-key", "batch"}
 	b.ReportAllocs()
 	for b.Loop() {
-		data, changed, err := a.cmdDraftIMAP("create-many", args, globalOptions{dryRun: true}, config.Config{}, st)
+		data, changed, err := a.cmdDraftIMAP(benchmarkDraftRoute(b, args, false), globalOptions{dryRun: true}, config.Config{}, st)
 		result, ok := data.(batchResultResponse)
 		if err != nil || changed || !ok || result.Success != len(items) {
 			b.Fatalf("replay returned %+v, changed=%v, err=%v", data, changed, err)

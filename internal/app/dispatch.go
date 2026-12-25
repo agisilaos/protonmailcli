@@ -1,8 +1,6 @@
 package app
 
 import (
-	"flag"
-
 	"protonmailcli/internal/config"
 	"protonmailcli/internal/model"
 )
@@ -11,21 +9,31 @@ import (
 type commandRoute struct {
 	resource, action string
 	args             []string
-	flags            *flag.FlagSet
-	search           *imapSearchFlags
-	local            bool
+	commandFlags
+	local bool
 }
 
 func (leaf *leafCommand) route() commandRoute {
 	rest := leaf.args
-	route := commandRoute{resource: rest[0], local: leaf.local, flags: leaf.flags, search: leaf.search}
+	// These handlers need typed defaults even when there are no flags to parse.
+	if len(rest) == 2 && rest[0] == "draft" && !leaf.parsed {
+		switch rest[1] {
+		case "create", "create-many":
+			leaf.parse()
+		case "list":
+			if !leaf.local {
+				leaf.parse()
+			}
+		}
+	}
+	route := commandRoute{resource: rest[0], local: leaf.local, commandFlags: leaf.commandFlags}
 	if len(rest) > 1 {
 		route.action, route.args = rest[1], rest[2:]
 	}
 	return route
 }
 
-// Two-token commands skip flag parsing. Their string defaults are empty.
+// Commands without a flag set use empty string defaults.
 func (r commandRoute) stringFlag(name string) string {
 	if r.flags != nil {
 		if f := r.flags.Lookup(name); f != nil {
@@ -57,9 +65,9 @@ func (a App) dispatch(route commandRoute, g globalOptions, cfg config.Config, st
 		return a.mailbox(route, cfg, state)
 	case "draft":
 		if route.local {
-			return a.cmdDraft(action, args, g, state)
+			return a.cmdDraft(route, g, state)
 		}
-		return a.cmdDraftIMAP(action, args, g, cfg, state)
+		return a.cmdDraftIMAP(route, g, cfg, state)
 	case "message":
 		if route.local {
 			return a.cmdMessage(action, args, g, cfg, state)

@@ -10,16 +10,16 @@ import (
 	"protonmailcli/internal/model"
 )
 
-func (a App) cmdDraftIMAP(action string, args []string, g globalOptions, cfg config.Config, st *model.State) (any, bool, error) {
-	switch action {
+func (a App) cmdDraftIMAP(route commandRoute, g globalOptions, cfg config.Config, st *model.State) (any, bool, error) {
+	switch route.action {
 	case "list":
-		return a.listIMAPDrafts(args, cfg, st)
+		return a.listIMAPDrafts(route.draftList, cfg, st)
 	case "create":
-		return a.cmdIMAPDraftCreate(args, g, cfg, st)
+		return a.cmdIMAPDraftCreate(route.draftCreate, g, cfg, st)
 	case "create-many":
-		return a.cmdDraftCreateManyIMAP(args, g, cfg, st)
+		return a.cmdDraftCreateManyIMAP(route.draftBatch, g, cfg, st)
 	}
-	target, err := parseDraftTarget(action, args)
+	target, err := route.draftTarget()
 	if err != nil {
 		return nil, false, err
 	}
@@ -32,14 +32,14 @@ func (a App) cmdDraftIMAP(action string, args []string, g globalOptions, cfg con
 	if err != nil {
 		return nil, false, err
 	}
-	if action == "delete" {
+	if route.action == "delete" {
 		return deleteIMAPDraft(c, mailbox, target.uid, g.dryRun)
 	}
 	d, err := c.GetMessage(mailbox, target.uid)
 	if err != nil {
 		return nil, false, draftFetchError(err)
 	}
-	if action == "update" {
+	if route.action == "update" {
 		if err := target.applyUpdate(a.Stdin, &d.Subject, &d.Body); err != nil {
 			return nil, false, err
 		}
@@ -51,11 +51,7 @@ func (a App) cmdDraftIMAP(action string, args []string, g globalOptions, cfg con
 	}, false, nil
 }
 
-func (a App) listIMAPDrafts(args []string, cfg config.Config, st *model.State) (any, bool, error) {
-	fs, opts := newIMAPDraftListFlags()
-	if err := fs.Parse(args); err != nil {
-		return nil, false, cliError{exit: 2, code: "usage_error", msg: err.Error()}
-	}
+func (a App) listIMAPDrafts(opts *imapDraftListFlags, cfg config.Config, st *model.State) (any, bool, error) {
 	criteria, err := buildIMAPCriteria(opts.query, "", opts.from, opts.to, "", false, "", opts.after, opts.before)
 	if err != nil {
 		return nil, false, cliError{exit: 2, code: "validation_error", msg: err.Error()}
@@ -76,11 +72,7 @@ func (a App) listIMAPDrafts(args []string, cfg config.Config, st *model.State) (
 	return draftPage(drafts, mailbox, "", opts.cursor, opts.limit, true), false, nil
 }
 
-func (a App) cmdIMAPDraftCreate(args []string, g globalOptions, cfg config.Config, st *model.State) (any, bool, error) {
-	fs, opts := newIMAPDraftCreateFlags()
-	if err := fs.Parse(args); err != nil {
-		return nil, false, cliError{exit: 2, code: "usage_error", msg: err.Error()}
-	}
+func (a App) cmdIMAPDraftCreate(opts *draftCreateFlags, g globalOptions, cfg config.Config, st *model.State) (any, bool, error) {
 	if len(opts.to) == 0 {
 		return nil, false, cliError{exit: 2, code: "validation_error", msg: "at least one --to is required"}
 	}

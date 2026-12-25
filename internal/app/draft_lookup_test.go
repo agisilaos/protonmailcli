@@ -152,10 +152,10 @@ func BenchmarkDraftLookup(b *testing.B) {
 		for i := range items {
 			items[i] = draftCreateItem{To: to, Subject: subject, BodyFile: body, IdempotencyKey: fmt.Sprint("fresh", i)}
 		}
-		args := []string{"--file", writeBenchmarkJSON(b, dir, "manifest", items)}
+		args := []string{"draft", "create-many", "--file", writeBenchmarkJSON(b, dir, "manifest", items)}
 		b.ReportAllocs()
 		for b.Loop() {
-			r, changed, err := App{}.cmdDraft("create-many", args, globalOptions{dryRun: true}, st)
+			r, changed, err := App{}.cmdDraft(benchmarkDraftRoute(b, args, true), globalOptions{dryRun: true}, st)
 			if err != nil || changed || r.(batchResultResponse).Success != 10 {
 				b.Fatal(r, err)
 			}

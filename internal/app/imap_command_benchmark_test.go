@@ -34,12 +34,12 @@ func BenchmarkIMAPCommand(b *testing.B) {
 	}
 	b.Run("draftReplay", func(b *testing.B) {
 		st := newReceiptBenchmarkState()
-		args := []string{"--to", "test@example.invalid", "--subject", "Notice", "--body", "hello", "--idempotency-key", "saved"}
+		args := []string{"draft", "create", "--to", "test@example.invalid", "--subject", "Notice", "--body", "hello", "--idempotency-key", "saved"}
 		payload := draftCreatePayload{To: []string{"test@example.invalid"}, Subject: "Notice", Body: "hello"}
 		seedBenchmarkReceipt(b, st, "saved", "draft.create", payload, map[string]string{"draftId": "42"})
 		b.ReportAllocs()
 		for b.Loop() {
-			data, changed, err := a.cmdDraftIMAP("create", args, globalOptions{dryRun: true}, config.Config{}, st)
+			data, changed, err := a.cmdDraftIMAP(benchmarkDraftRoute(b, args, false), globalOptions{dryRun: true}, config.Config{}, st)
 			if err != nil || changed || data.(map[string]any)["draftId"] != "42" {
 				b.Fatal(data, changed, err)
 			}

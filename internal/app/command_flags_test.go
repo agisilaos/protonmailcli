@@ -7,8 +7,8 @@ import (
 )
 
 func TestMailFlagBindingsArePerInvocation(t *testing.T) {
-	first, draft := newLocalDraftCreateFlags()
-	second, other := newLocalDraftCreateFlags()
+	first, draft := newDraftCreateFlags(true)
+	second, other := newDraftCreateFlags(true)
 	if err := first.Parse([]string{"--to", "one", "--to", "two", "--tag", "a", "--tag", "b", "--body-file", "-"}); err != nil {
 		t.Fatal(err)
 	}
@@ -52,7 +52,7 @@ func TestMailFlagModeBoundaries(t *testing.T) {
 }
 
 func TestBatchFlagInputsStayIndependent(t *testing.T) {
-	create, drafts := newLocalDraftCreateManyFlags()
+	create, drafts := newDraftBatchFlags(true)
 	send, messages := newLocalMessageSendManyFlags()
 	if err := create.Parse([]string{"--file", "drafts.json"}); err != nil {
 		t.Fatal(err)

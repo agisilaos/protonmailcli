@@ -8,30 +8,21 @@ import (
 type draftTarget struct {
 	id, uid string
 	flags   *flag.FlagSet
-	update  *imapDraftUpdateFlags
+	update  *draftUpdateFlags
 }
 
-func parseDraftTarget(action string, args []string) (draftTarget, error) {
-	var fs *flag.FlagSet
-	var id *string
-	var update *imapDraftUpdateFlags
-	switch action {
-	case "get", "delete":
-		fs, id = newDraftIDFlags("draft " + action)
-	case "update":
-		fs, update = newIMAPDraftUpdateFlags()
-		id = &update.id
+func (r commandRoute) draftTarget() (draftTarget, error) {
+	switch r.action {
+	case "get", "delete", "update":
 	default:
-		return draftTarget{}, cliError{exit: 2, code: "usage_error", msg: "unknown draft action: " + action}
+		return draftTarget{}, cliError{exit: 2, code: "usage_error", msg: "unknown draft action: " + r.action}
 	}
-	if err := fs.Parse(args); err != nil {
-		return draftTarget{}, cliError{exit: 2, code: "usage_error", msg: err.Error()}
-	}
-	uid, err := parseRequiredUID(*id, "--draft-id")
+	id := r.stringFlag("draft-id")
+	uid, err := parseRequiredUID(id, "--draft-id")
 	if err != nil {
 		return draftTarget{}, cliError{exit: 2, code: "validation_error", msg: err.Error()}
 	}
-	return draftTarget{id: *id, uid: uid, flags: fs, update: update}, nil
+	return draftTarget{id: id, uid: uid, flags: r.flags, update: r.draftUpdate}, nil
 }
 
 // Read body sources only after the selected draft has been found.

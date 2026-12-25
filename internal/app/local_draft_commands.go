@@ -8,16 +8,16 @@ import (
 	"protonmailcli/internal/model"
 )
 
-func (a App) cmdDraft(action string, args []string, g globalOptions, st *model.State) (any, bool, error) {
-	switch action {
+func (a App) cmdDraft(route commandRoute, g globalOptions, st *model.State) (any, bool, error) {
+	switch route.action {
 	case "create":
-		return a.cmdLocalDraftCreate(args, g, st)
+		return a.cmdLocalDraftCreate(route.draftCreate, g, st)
 	case "create-many":
-		return a.cmdLocalDraftCreateMany(args, g, st)
+		return a.cmdLocalDraftCreateMany(route.draftBatch, g, st)
 	case "list":
 		return listLocalDrafts(st), false, nil
 	}
-	target, err := parseDraftTarget(action, args)
+	target, err := route.draftTarget()
 	if err != nil {
 		return nil, false, err
 	}
@@ -25,7 +25,7 @@ func (a App) cmdDraft(action string, args []string, g globalOptions, st *model.S
 	if !ok {
 		return nil, false, cliError{exit: 5, code: "not_found", msg: "draft not found"}
 	}
-	switch action {
+	switch route.action {
 	case "delete":
 		if !g.dryRun {
 			delete(st.Drafts, target.uid)
@@ -58,11 +58,7 @@ func listLocalDrafts(st *model.State) localDraftListResponse {
 	return localDraftListResponse{Drafts: out, Count: len(out)}
 }
 
-func (a App) cmdLocalDraftCreate(args []string, g globalOptions, st *model.State) (any, bool, error) {
-	fs, opts := newLocalDraftCreateFlags()
-	if err := fs.Parse(args); err != nil {
-		return nil, false, cliError{exit: 2, code: "usage_error", msg: err.Error()}
-	}
+func (a App) cmdLocalDraftCreate(opts *draftCreateFlags, g globalOptions, st *model.State) (any, bool, error) {
 	if len(opts.to) == 0 {
 		return nil, false, cliError{exit: 2, code: "validation_error", msg: "at least one --to is required"}
 	}
@@ -87,13 +83,7 @@ func (a App) cmdLocalDraftCreate(args []string, g globalOptions, st *model.State
 	return localDraftResponse{Draft: d, CreatePath: "local_state", Source: "local"}, true, nil
 }
 
-func (a App) cmdLocalDraftCreateMany(args []string, g globalOptions, st *model.State) (any, bool, error) {
-	fs, opts := newLocalDraftCreateManyFlags()
-	if helpData, handled, err := parseFlagSetWithHelp(fs, args, g, "draft create-many", a.Stdout); err != nil {
-		return nil, false, err
-	} else if handled {
-		return helpData, false, nil
-	}
+func (a App) cmdLocalDraftCreateMany(opts *draftBatchFlags, g globalOptions, st *model.State) (any, bool, error) {
 	items, err := loadBatchManifest[draftCreateItem](a.Stdin, opts.file, opts.fromStdin)
 	if err != nil {
 		return nil, false, cliError{exit: 2, code: "validation_error", msg: err.Error()}

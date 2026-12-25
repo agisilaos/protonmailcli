@@ -200,3 +200,11 @@ Run `go test ./internal/app -run '^$' -bench '^BenchmarkFilter(Route|PreviewCLI)
 The route cases include help detection, validation and dispatch against an
 in-memory filter with no messages. The CLI case previews filter creation
 using a temporary configuration and includes state loading and JSON output.
+
+## Draft command benchmarks
+
+Run `go test ./internal/app -run '^$' -bench '^BenchmarkDraft(Route|PreviewCLI)$' -benchmem -cpu 1`.
+The route benchmark includes help detection, validation and dispatch. Local
+operations use in-memory drafts. Bridge cases stop at missing credentials,
+a completed receipt or a pending batch key. The CLI benchmark previews a
+local draft from stdin with temporary configuration and JSON output.

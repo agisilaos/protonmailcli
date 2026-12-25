@@ -13,9 +13,19 @@ type leafCommand struct {
 	local    bool
 	parsed   bool
 	path     string
-	flags    *flag.FlagSet
 	parseErr error
-	search   *imapSearchFlags
+	commandFlags
+}
+
+// Build draft routes through leafCommand.route so each handler receives
+// its bound options, including defaults for commands without arguments.
+type commandFlags struct {
+	flags       *flag.FlagSet
+	search      *imapSearchFlags
+	draftList   *imapDraftListFlags
+	draftCreate *draftCreateFlags
+	draftBatch  *draftBatchFlags
+	draftUpdate *draftUpdateFlags
 }
 
 func newLeafCommand(args []string) leafCommand {
@@ -108,30 +118,25 @@ func (cmd *leafCommand) bindFlags(path string) *flag.FlagSet {
 		fs, _ := newIMAPMessageGetFlags()
 		return fs
 	case "draft get", "draft delete":
-		fs, _ := newDraftIDFlags(path)
-		return fs
+		return draftIDFlags(path)
 	case "draft update":
-		fs, _ := newIMAPDraftUpdateFlags()
+		fs, opts := newDraftUpdateFlags()
+		cmd.draftUpdate = opts
 		return fs
 	case "draft create-many":
-		if cmd.local {
-			fs, _ := newLocalDraftCreateManyFlags()
-			return fs
-		}
-		fs, _ := newIMAPDraftCreateManyFlags()
+		fs, opts := newDraftBatchFlags(cmd.local)
+		cmd.draftBatch = opts
 		return fs
 	case "draft create":
-		if cmd.local {
-			fs, _ := newLocalDraftCreateFlags()
-			return fs
-		}
-		fs, _ := newIMAPDraftCreateFlags()
+		fs, opts := newDraftCreateFlags(cmd.local)
+		cmd.draftCreate = opts
 		return fs
 	case "draft list":
 		if cmd.local {
 			return newLeafFlagSet(path)
 		}
-		fs, _ := newIMAPDraftListFlags()
+		fs, opts := newIMAPDraftListFlags()
+		cmd.draftList = opts
 		return fs
 	case "tag add", "tag remove":
 		return tagUpdateFlags()

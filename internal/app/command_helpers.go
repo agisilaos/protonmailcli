@@ -20,7 +20,7 @@ func parseFlagSetWithHelp(fs *flag.FlagSet, args []string, g globalOptions, help
 	return nil, false, nil
 }
 
-func loadDraftUpdateBody(stdin io.Reader, fs *flag.FlagSet, opts *imapDraftUpdateFlags) (string, error) {
+func loadDraftUpdateBody(stdin io.Reader, fs *flag.FlagSet, opts *draftUpdateFlags) (string, error) {
 	if flagWasSet(fs, "body") {
 		if opts.bodyFile != "" || opts.stdinBody {
 			return "", fmt.Errorf("provide only one of --body, --body-file, or --stdin")
