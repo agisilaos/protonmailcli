@@ -60,10 +60,11 @@ account and clean up its mailbox manually. The standard verification and CI
 gates exclude this test.
 
 Set `PMAIL_E2E_USERNAME` and `PMAIL_E2E_PASSWORD` in a private environment.
-Leave `PMAIL_E2E_REAL_SEND` unset for a preview. The following invocation
-explicitly disables delivery.
+The invocation below selects Bridge mode, clears any inherited SMTP password
+override so the test uses its own password file, and disables delivery.
 
 ```bash
+PMAIL_USE_LOCAL_STATE=0 PMAIL_SMTP_PASSWORD= \
 PMAIL_E2E_BRIDGE=1 PMAIL_E2E_REAL_SEND=0 \
   go test -tags integration ./internal/app -run '^TestBridgeE2EDraftCreateSearchSend$' -count=1 -v
 ```

@@ -408,12 +408,15 @@ the state error. Changed payloads still conflict.
 For a Bridge batch without a command key that mixes unkeyed rows and fresh item keys,
 the CLI checkpoints its unchanged state before dispatching any row. This checks
 receipt storage even when an existing sidecar remains lockable in a read-only
-directory. A failed preflight dispatches no rows; successful local receipt and
-validation results can still be reported. Entirely unkeyed batches, batches with
-only existing terminal keys, and dry-runs do not perform this checkpoint.
+directory. If the checkpoint fails, neither command dispatches any rows.
+`draft create-many` can still report earlier cached results and local validation
+errors. `message send-many` returns immediately without row results.
+Entirely unkeyed batches, batches with only existing terminal keys, and
+dry runs skip this checkpoint.
 
-A new command-level key must be saved even when all item outcomes are already
-known. If it cannot be recorded, the command returns `state_save_failed` (exit 1)
+For `draft create-many`, a new command-level key must be saved even when all
+item outcomes are already known. If that final write fails before publication,
+the command returns `state_save_failed` (exit 1)
 with the recovered item results in `data` and says the key was not recorded.
 Restore write access and retry the same manifest to bind that command key;
 item-only replay does not need a new command receipt. Unkeyed remote draft
@@ -433,8 +436,8 @@ fresh unkeyed rows. If any row has an unrecorded item key and state is
 read-only, the batch stops before dispatching an unkeyed row. Draft creation
 returns any preceding cached results and local validation errors. It checks
 the manifest keys without opening later body files or consuming later stdin
-bodies. A key owned by a different operation returns
-`idempotency_conflict` from the readable state, including per-item conflicts.
+bodies. When processing a row, a key owned by another operation produces
+`idempotency_conflict` from the readable state.
 Neither operation requires a new receipt for the unkeyed rows.
 Retain the state and key and inspect delivery before retrying. A command-level
 pending batch requires reconciling every item. The CLI reports a pending send
