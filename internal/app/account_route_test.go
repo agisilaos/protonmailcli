@@ -94,6 +94,7 @@ func TestLogoutUsesValidatedConfirmation(t *testing.T) {
 }
 
 func TestSetupUsesValidatedFlags(t *testing.T) {
+	t.Setenv("PMAIL_PROFILE", "")
 	app := fileAuthApp(t)
 	var out bytes.Buffer
 	app.Stdout, app.Stderr = &out, io.Discard
