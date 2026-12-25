@@ -671,3 +671,31 @@ func TestSetupMissingDirectoryDetectsChangedAncestor(t *testing.T) {
 		t.Fatal("changed ancestor accepted")
 	}
 }
+
+func TestSetupRejectsInsertedSymlinks(t *testing.T) {
+	for _, missing := range []bool{false, true} {
+		dir := t.TempDir()
+		path := filepath.Join(dir, "config.toml")
+		if missing {
+			path = filepath.Join(dir, "missing", "nested", "config.toml")
+		} else if err := config.Save(path, config.Default()); err != nil {
+			t.Fatal(err)
+		}
+		s, err := readConfigurationSnapshot(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		link := path
+		if missing {
+			link = filepath.Join(dir, "missing")
+		} else if err := os.Remove(path); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Symlink(t.TempDir(), link); err != nil {
+			t.Skip(err)
+		}
+		if e, ok := s.check(path).(cliError); !ok || e.exit != 6 {
+			t.Fatal("expected configuration conflict")
+		}
+	}
+}

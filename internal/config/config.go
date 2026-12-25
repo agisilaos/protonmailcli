@@ -1,7 +1,9 @@
 package config
 
 import (
+	"bytes"
 	"crypto/rand"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -181,6 +183,12 @@ func saveContent(root *os.Root, name string, content []byte, original os.FileInf
 	return root.Rename(tmp, name)
 }
 
+var ErrChanged = errors.New("configuration changed during migration")
+
+func SameFileAccess(a, b os.FileInfo) bool {
+	return os.SameFile(a, b) && a.Mode() == b.Mode() && sameOwner(a, b)
+}
+
 // EnableKeychain changes only credential settings, preserving custom keys and
 // the stored defaults (which may differ from environment overrides).
 func EnableKeychain(path string, expected Bridge) error {
@@ -253,5 +261,20 @@ func EnableKeychainChecked(path string, expected Bridge, check func() error) err
 	if err := toml.Unmarshal(content, &verified); err != nil || verified != parsed {
 		return fmt.Errorf("cannot verify migrated configuration")
 	}
-	return saveContent(root, name, content, info, check)
+	return saveContent(root, name, content, info, func() error {
+		if check != nil {
+			if err := check(); err != nil {
+				return err
+			}
+		}
+		now, err := root.Lstat(name)
+		if err != nil || !SameFileAccess(info, now) {
+			return ErrChanged
+		}
+		current, err := root.ReadFile(name)
+		if err != nil || !bytes.Equal(raw, current) {
+			return ErrChanged
+		}
+		return nil
+	})
 }

@@ -84,3 +84,30 @@ func TestMigrationPublishesThroughOpenDirectory(t *testing.T) {
 		}
 	}
 }
+
+func TestMigrationRejectsConcurrentEdits(t *testing.T) {
+	for _, change := range []string{"mode", "content", "identity"} {
+		path := filepath.Join(t.TempDir(), "config.toml")
+		if err := Save(path, Default()); err != nil {
+			t.Fatal(err)
+		}
+		checks := 0
+		err := EnableKeychainChecked(path, Default().Bridge, func() error {
+			checks++
+			if checks != 2 {
+				return nil
+			}
+			switch change {
+			case "mode":
+				return os.Chmod(path, 0640)
+			case "content":
+				return os.WriteFile(path, []byte("[safety]\nallow_force_send=false\n"), 0600)
+			default:
+				return Save(path, Default())
+			}
+		})
+		if err != ErrChanged {
+			t.Fatalf("%s: %v", change, err)
+		}
+	}
+}

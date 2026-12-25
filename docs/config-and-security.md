@@ -153,7 +153,9 @@ returns `auth_missing` (exit 3) with a recovery hint.
 
 Keychain changes recheck the locked account selection. A changed state
 directory or account during verification stops migration with exit 6.
-Setup checks the nearest existing parent before creating missing directories.
+Setup checks the nearest existing parent and rejects new symlinks along
+the missing path. Setup and migration report a configuration conflict (exit 6)
+if file identity, permissions or contents change during the final checks.
 Setup and migration stage and rename files through an open directory handle. A retargeted
 parent symlink detected before a write stops the operation with exit 6.
 Migration removes the password-file setting regardless of TOML key casing and

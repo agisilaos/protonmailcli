@@ -123,6 +123,7 @@ func configurationWriter(path string, stateOnly bool) (*store.ConfigurationLock,
 }
 
 type configurationSnapshot struct {
+	missing  []string
 	ancestor string
 	parent   os.FileInfo
 	info     os.FileInfo
@@ -135,9 +136,12 @@ func readConfigurationSnapshot(path string) (configurationSnapshot, error) {
 	if dir == "" {
 		dir = "."
 	}
+	var missing []string
 	parent, statErr := os.Stat(dir)
 	for os.IsNotExist(statErr) {
-		next, _ := filepath.Split(strings.TrimRight(dir, string(os.PathSeparator)))
+		component := strings.TrimRight(dir, string(os.PathSeparator))
+		missing = append(missing, component)
+		next, _ := filepath.Split(component)
 		if next == "" {
 			next = "."
 		}
@@ -152,7 +156,7 @@ func readConfigurationSnapshot(path string) (configurationSnapshot, error) {
 	}
 	info, err := os.Lstat(path)
 	if os.IsNotExist(err) {
-		return configurationSnapshot{ancestor: dir, parent: parent}, nil
+		return configurationSnapshot{missing: missing, ancestor: dir, parent: parent}, nil
 	}
 	if err != nil || !info.Mode().IsRegular() {
 		return configurationSnapshot{}, cliError{exit: 3, code: "config_error", msg: "setup requires a regular configuration file"}
@@ -161,21 +165,30 @@ func readConfigurationSnapshot(path string) (configurationSnapshot, error) {
 	if err != nil {
 		return configurationSnapshot{}, cliError{exit: 3, code: "config_error", msg: "cannot read existing configuration"}
 	}
-	return configurationSnapshot{dir, parent, info, content}, nil
+	return configurationSnapshot{missing, dir, parent, info, content}, nil
 }
 
 func configurationChanged() error {
 	return cliError{exit: 6, code: "config_changed", msg: "configuration changed during this command", hint: "Review the current settings and retry."}
 }
 func (s configurationSnapshot) check(path string) error {
+	for i := len(s.missing) - 1; i >= 0; i-- {
+		info, err := os.Lstat(s.missing[i])
+		if os.IsNotExist(err) {
+			continue
+		}
+		if err != nil || !info.IsDir() {
+			return configurationChanged()
+		}
+	}
 	now, err := readConfigurationSnapshot(path)
 	if err != nil {
-		return err
+		return configurationChanged()
 	}
 	if current, err := os.Stat(s.ancestor); err != nil || !os.SameFile(s.parent, current) {
 		return configurationChanged()
 	}
-	if (s.info == nil) != (now.info == nil) || s.info != nil && !os.SameFile(s.info, now.info) || !bytes.Equal(s.content, now.content) {
+	if (s.info == nil) != (now.info == nil) || s.info != nil && !config.SameFileAccess(s.info, now.info) || !bytes.Equal(s.content, now.content) {
 		return configurationChanged()
 	}
 	return nil

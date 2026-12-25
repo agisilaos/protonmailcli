@@ -29,3 +29,8 @@ func preserveAccess(f *os.File, original os.FileInfo) error {
 	}
 	return f.Chmod(mode)
 }
+
+func sameOwner(a, b os.FileInfo) bool {
+	x, y := a.Sys().(*syscall.Stat_t), b.Sys().(*syscall.Stat_t)
+	return x.Uid == y.Uid && x.Gid == y.Gid
+}

@@ -432,6 +432,9 @@ func migrateCredentials(args []string, g globalOptions, cfg config.Config, st *m
 		return nil, false, err
 	}
 	if err = config.EnableKeychainChecked(lock.Path, cfg.Bridge, check); err != nil {
+		if errors.Is(err, config.ErrChanged) {
+			return nil, false, configurationChanged()
+		}
 		var ce cliError
 		if errors.As(err, &ce) {
 			return nil, false, ce
