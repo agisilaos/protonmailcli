@@ -138,11 +138,13 @@ denied, retry interactively after unlocking Keychain or granting access.
 Status, doctor, non-terminal commands and `--no-input` never request Keychain UI.
 An unavailable Keychain cannot silently switch the account to a different source.
 
-Setup, login and logout in either credential mode, and migration coordinate writes with a lock beside the configuration
-file, even with separate state paths. Keychain setup also locks the account
+Setup, login, logout and migration coordinate writes with a lock beside the
+configuration file, even with separate state paths. File login and logout can
+still save user state if the directory is read-only and no lock file exists.
+They recheck the configuration immediately before saving. Keychain setup also locks the account
 selection until the configuration has been saved. Setup exits 6 if the file changed during
 the prompts. Credential changes recheck the selected Bridge settings under the lock immediately before writing or deleting an item. Migration requires a build with native Keychain support, including
-for previews.
+for previews. Unsupported builds reject Keychain login before prompting or contacting Bridge.
 
 Setup stops if it cannot determine an existing configuration's credential store.
 If Keychain access fails before the SMTP draft fallback starts, draft creation

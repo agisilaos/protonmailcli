@@ -268,6 +268,9 @@ func keychainAuth(action string, args []string, g globalOptions, cfg config.Conf
 	if g.dryRun {
 		return credentialPreview(cfg, user, action), false, nil
 	}
+	if !vault.Supported() {
+		return nil, false, credentialError(keychain.ErrUnavailable)
+	}
 	now := time.Now().UTC()
 	if action == "logout" {
 		fs, yes := logoutFlags()

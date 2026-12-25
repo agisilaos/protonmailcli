@@ -98,7 +98,18 @@ func (a App) printSetupSummary(g globalOptions, path string, cfg config.Config) 
 // Setup can wait for answers while another process changes the credential
 // store. Coordinate writers by configuration path, independent of --state.
 func lockConfiguration(path string) (*store.Writer, error) {
+	return configurationWriter(path, false)
+}
+
+func configurationWriter(path string, stateOnly bool) (*store.Writer, error) {
 	writer, err := store.New(config.Expand(path)).LockWriter()
+	// File auth saves only user state. A read-only directory without a
+	// lock file cannot host a concurrent migration by this user.
+	if stateOnly && store.IsWritePermissionError(err) {
+		if _, statErr := os.Lstat(config.Expand(path) + ".lock"); os.IsNotExist(statErr) {
+			return nil, nil
+		}
+	}
 	if errors.Is(err, store.ErrBusy) {
 		return nil, cliError{exit: 6, code: "state_busy", msg: "another command is updating this configuration"}
 	}

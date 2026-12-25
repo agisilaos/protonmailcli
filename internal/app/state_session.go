@@ -52,11 +52,13 @@ func (a App) dispatchWithState(route commandRoute, g globalOptions, cfg config.C
 		if err != nil {
 			return nil, configurationChanged()
 		}
-		lock, err := lockConfiguration(path)
+		lock, err := configurationWriter(path, true)
 		if err != nil {
 			return nil, err
 		}
-		defer lock.Close()
+		if lock != nil {
+			defer lock.Close()
+		}
 		if err := checkBridgeConfig(path, cfg.Bridge); err != nil {
 			return nil, err
 		}

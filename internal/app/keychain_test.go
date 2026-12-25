@@ -464,3 +464,41 @@ func TestKeychainDraftFallbackAuthError(t *testing.T) {
 		t.Fatalf("%+v", e)
 	}
 }
+
+func TestUnsupportedKeychainLogin(t *testing.T) {
+	if keychain.Supported {
+		t.Skip("requires a build without Keychain support")
+	}
+	cfg := config.Default()
+	cfg.Bridge.CredentialStore = "keychain"
+	cfg.Bridge.Username = "user@example.invalid"
+	cfg.AllowKeychainUI = true
+	var diag bytes.Buffer
+	defer bindRuntimeIO(App{Stdin: strings.NewReader(""), Stderr: &diag})()
+	_, _, err := keychainAuth("login", nil, globalOptions{}, cfg, &model.State{})
+	if e, ok := err.(cliError); !ok || e.exit != 3 || e.msg != keychain.ErrUnavailable.Error() || diag.Len() != 0 {
+		t.Fatalf("%v %s", err, diag.String())
+	}
+}
+
+func TestFileAuthReadOnlyConfigDirectory(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "config.toml")
+	cfg := config.Default()
+	cfg.Bridge.Username = "user@example.invalid"
+	cfg.Bridge.PasswordFile = filepath.Join(dir, "password")
+	if err := os.WriteFile(cfg.Bridge.PasswordFile, []byte("fixture"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := config.Save(path, cfg); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(dir, 0500); err != nil {
+		t.Fatal(err)
+	}
+	defer os.Chmod(dir, 0700)
+	prefix := []string{"--config", path, "--state", filepath.Join(t.TempDir(), "state.json"), "--json"}
+	for _, action := range []string{"login", "logout"} {
+		runAuthFixture(t, prefix, 0, "auth", action)
+	}
+}
