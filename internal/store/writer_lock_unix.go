@@ -204,3 +204,40 @@ func publishWriterLock(source, destination string) error {
 	}
 	return nil
 }
+
+// PublishPrivate limits access on the held descriptor before setup publishes
+// a private configuration. Roll back the mode if publication fails.
+func (l *ConfigurationLock) PublishPrivate(publish func() error) error {
+	file, ok := l.Closer.(interface {
+		Stat() (os.FileInfo, error)
+		Chmod(os.FileMode) error
+	})
+	if !ok {
+		return fmt.Errorf("configuration lock descriptor unavailable")
+	}
+	info, err := file.Stat()
+	if err != nil {
+		return err
+	}
+	mode := info.Mode().Perm()
+	if mode == 0600 {
+		return publish()
+	}
+	if info.Sys().(*syscall.Stat_t).Nlink != 1 {
+		return fmt.Errorf("cannot change permissions on a linked configuration lock")
+	}
+	if err := file.Chmod(0600); err != nil {
+		return err
+	}
+	if err := publish(); err != nil {
+		current, statErr := file.Stat()
+		if statErr != nil {
+			return errors.Join(err, statErr)
+		}
+		if current.Sys().(*syscall.Stat_t).Nlink != 1 {
+			return err
+		}
+		return errors.Join(err, file.Chmod(mode))
+	}
+	return nil
+}

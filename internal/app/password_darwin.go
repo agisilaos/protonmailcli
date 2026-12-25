@@ -39,6 +39,21 @@ func (a App) readHiddenPassword(file *os.File) (password []byte, err error) {
 	if _, err = fmt.Fprint(a.Stderr, "Bridge password (hidden): "); err != nil {
 		return nil, err
 	}
+	flags, err := unix.FcntlInt(uintptr(fd), unix.F_GETFL, 0)
+	if err != nil {
+		return nil, err
+	}
+	if flags&unix.O_NONBLOCK == 0 {
+		if _, err = unix.FcntlInt(uintptr(fd), unix.F_SETFL, flags|unix.O_NONBLOCK); err != nil {
+			return nil, err
+		}
+		defer func() {
+			if _, restore := unix.FcntlInt(uintptr(fd), unix.F_SETFL, flags); restore != nil {
+				err = restore
+			}
+		}()
+	}
+	buf := make([]byte, 65538)
 	// Poll so a signal can cancel the read even if the kernel restarts it.
 	fds := []unix.PollFd{{Fd: int32(fd), Events: unix.POLLIN}}
 	for {
@@ -54,18 +69,20 @@ func (a App) readHiddenPassword(file *os.File) (password []byte, err error) {
 		if pollErr != nil {
 			return nil, pollErr
 		}
-		if n > 0 {
-			break
+		if n == 0 {
+			continue
 		}
-	}
-	buf := make([]byte, 65538)
-	n, err := file.Read(buf)
-	if err != nil || n == 0 || buf[n-1] != '\n' {
-		clear(buf)
-		if err == nil {
-			err = io.ErrUnexpectedEOF
+		n, err = unix.Read(fd, buf)
+		if err == unix.EINTR || err == unix.EAGAIN {
+			continue
 		}
-		return nil, err
+		if err != nil || n == 0 || buf[n-1] != '\n' {
+			clear(buf)
+			if err == nil {
+				err = io.ErrUnexpectedEOF
+			}
+			return nil, err
+		}
+		return buf[:n-1], nil
 	}
-	return buf[:n-1], nil
 }

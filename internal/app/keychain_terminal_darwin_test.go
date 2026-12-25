@@ -92,8 +92,9 @@ func TestKeychainTerminal(t *testing.T) {
 		return
 	}
 	const script = `
-import os,pty,sys,subprocess,select,termios,signal
+import os,pty,sys,subprocess,select,termios,signal,fcntl
 master,slave=pty.openpty()
+flags=fcntl.fcntl(slave,fcntl.F_GETFL)
 p=subprocess.Popen([sys.argv[1],'-test.run=^TestKeychainTerminal$'],stdin=slave,stdout=slave,stderr=slave)
 buf=b''
 def send(prompt,answer,hidden=False):
@@ -112,6 +113,7 @@ def send(prompt,answer,hidden=False):
  if answer is False:
   p.send_signal(signal.SIGINT)
   return
+ if not hidden and (flags^fcntl.fcntl(slave,fcntl.F_GETFL)) & os.O_NONBLOCK: raise RuntimeError((prompt,flags,fcntl.fcntl(slave,fcntl.F_GETFL)))
  if not hidden and not termios.tcgetattr(slave)[3] & termios.ECHO: raise RuntimeError("echo not restored")
  os.write(master,answer+b'\n' if answer is not None else b'\x04')
 try:

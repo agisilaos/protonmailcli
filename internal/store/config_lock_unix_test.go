@@ -66,3 +66,32 @@ func TestConfigurationLockRejectsRetargetedParent(t *testing.T) {
 		a, b = b, a
 	}
 }
+
+func TestConfigurationLockPrivatePublication(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "config.toml")
+	if err := os.WriteFile(path, nil, 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(path, 0660); err != nil {
+		t.Fatal(err)
+	}
+	lock, err := LockConfiguration(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer lock.Close()
+	check := func(mode os.FileMode) {
+		info, err := os.Stat(path + ".credentials.lock")
+		if err != nil || info.Mode().Perm() != mode {
+			t.Fatalf("expected %o: %v %v", mode, info, err)
+		}
+	}
+	if err := lock.PublishPrivate(func() error { check(0600); return os.ErrInvalid }); err == nil {
+		t.Fatal("expected failure")
+	}
+	check(0660)
+	if err := lock.PublishPrivate(func() error { return os.Chmod(path, 0600) }); err != nil {
+		t.Fatal(err)
+	}
+	check(0600)
+}

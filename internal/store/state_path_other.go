@@ -18,3 +18,5 @@ func prepareStatePath(path string) (string, error) {
 func lockConfiguration(path string) (io.Closer, error) {
 	return lockWriter(path + ".credentials")
 }
+
+func (l *ConfigurationLock) PublishPrivate(publish func() error) error { return publish() }

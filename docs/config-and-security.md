@@ -142,7 +142,8 @@ An unavailable Keychain cannot silently switch the account to a different source
 
 Setup, login, logout and migration coordinate writes with a `.credentials.lock` file beside the
 configuration file, even with separate state paths. On Unix the lock follows
-the configuration file’s read and write permissions. File login and logout can
+the configuration file’s read and write permissions. Setup makes the lock
+private when publishing a private replacement. File login and logout can
 still save user state when a read-only directory or a private lock prevents locking.
 They recheck the configuration immediately before saving. Keychain setup also locks the account
 selection until the configuration has been saved. Setup exits 6 if the file changed during

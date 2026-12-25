@@ -211,7 +211,7 @@ func (a App) cmdSetup(args []string, g globalOptions, cfgPath string) error {
 				return err
 			}
 		}
-		if err := config.SaveChecked(lock.Path, cfg, check); err != nil {
+		if err := lock.PublishPrivate(func() error { return config.SaveChecked(lock.Path, cfg, check) }); err != nil {
 			var ce cliError
 			if errors.As(err, &ce) {
 				return ce
