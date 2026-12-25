@@ -1165,3 +1165,22 @@ func TestSetupRejectsTemporaryAncestorCollisions(t *testing.T) {
 		t.Fatal("created an intermediate directory")
 	}
 }
+
+func TestSetupResolvesSymlinksAfterParentTraversal(t *testing.T) {
+	dir := t.TempDir()
+	real := filepath.Join(dir, "real")
+	if err := os.Mkdir(real, 0700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(real, filepath.Join(dir, "alias")); err != nil {
+		t.Skip(err)
+	}
+	state := filepath.Join(dir, "missing") + "/../alias/profile"
+	cfg := filepath.Join(real, "profile", "config.toml")
+	runAuthFixture(t, []string{"--json", "--config", cfg, "--state", state}, 2, "setup", "--non-interactive", "--username", "user@example.invalid")
+	for _, p := range []string{filepath.Join(dir, "missing"), filepath.Join(real, "profile")} {
+		if _, err := os.Stat(p); !os.IsNotExist(err) {
+			t.Fatal("created conflicting directory")
+		}
+	}
+}

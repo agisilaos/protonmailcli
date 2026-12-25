@@ -229,6 +229,12 @@ func prospectiveDestination(path string) setupDestination {
 				result := setupDestination{}
 				for i := len(missing) - 1; i >= 0; i-- {
 					absolute = filepath.Join(absolute, missing[i])
+					// A parent traversal can return to an existing tree. Resolve
+					// aliases there before processing the next component.
+					if real, err := filepath.EvalSymlinks(absolute); err == nil {
+						absolute = real
+						key = pathComparisonKey(real)
+					}
 					result.dirs = append(result.dirs, key(absolute))
 				}
 				result.file = key(filepath.Join(absolute, name))
