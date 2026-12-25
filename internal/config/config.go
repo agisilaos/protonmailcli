@@ -136,10 +136,10 @@ func saveTOML(path string, value any) error {
 	if err != nil {
 		return err
 	}
-	return saveContent(path, content)
+	return saveContent(path, content, nil)
 }
 
-func saveContent(path string, content []byte) error {
+func saveContent(path string, content []byte, original os.FileInfo) error {
 	f, err := os.CreateTemp(filepath.Dir(path), ".config-*")
 	if err != nil {
 		return err
@@ -148,6 +148,11 @@ func saveContent(path string, content []byte) error {
 	defer f.Close()
 	if _, err := f.Write(content); err != nil {
 		return err
+	}
+	if original != nil {
+		if err := preserveAccess(f, original); err != nil {
+			return err
+		}
 	}
 	if err := f.Sync(); err != nil {
 		return err
@@ -213,5 +218,5 @@ func EnableKeychain(path string, expected Bridge) error {
 	if err := toml.Unmarshal(content, &verified); err != nil || verified != parsed {
 		return fmt.Errorf("cannot verify migrated configuration")
 	}
-	return saveContent(path, content)
+	return saveContent(path, content, info)
 }

@@ -307,6 +307,7 @@ func keychainAuth(action string, args []string, g globalOptions, cfg config.Conf
 		if err != nil && !errors.Is(err, keychain.ErrMissing) {
 			return nil, false, credentialError(err)
 		}
+		rememberKeychainUser(st, user)
 		st.Auth.LoggedIn = false
 		st.Auth.LastLogoutAt = &now
 		return authLoginResponse{Username: user}, true, nil

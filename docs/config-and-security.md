@@ -159,7 +159,8 @@ replace an existing password.
 
 Migration requires a regular configuration file, a password file associated
 with the selected username and a working Bridge IMAP connection. It keeps
-custom TOML settings but rewrites formatting and comments. An existing item
+custom TOML settings and Unix file permissions, including group access,
+but rewrites formatting and comments. An existing item
 with a different password stops migration. If the config write fails after
 the Keychain write, the saved item may already exist. Check the original file
 and retry migration. A failure to save CLI state after a Keychain change

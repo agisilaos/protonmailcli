@@ -549,3 +549,22 @@ func TestFileAuthHardLinkedConfig(t *testing.T) {
 	defer lock.Close()
 	runAuthFixture(t, prefix, 6, "auth", "logout")
 }
+
+func TestKeychainLogoutRemembersSelectedAccount(t *testing.T) {
+	useMemoryVault(t)
+	dir := t.TempDir()
+	path := filepath.Join(dir, "config.toml")
+	cfg := config.Default()
+	cfg.Bridge.CredentialStore = "keychain"
+	cfg.Bridge.Username = "a@example.invalid"
+	if err := config.Save(path, cfg); err != nil {
+		t.Fatal(err)
+	}
+	prefix := []string{"--config", path, "--state", filepath.Join(dir, "state.json"), "--json"}
+	runAuthFixture(t, prefix, 0, "bridge", "account", "use", "--username", "b@example.invalid")
+	runAuthFixture(t, prefix, 0, "auth", "logout", "--yes")
+	runAuthFixture(t, prefix, 0, "bridge", "account", "use", "--username", cfg.Bridge.Username)
+	if out := runAuthFixture(t, prefix, 0, "bridge", "account", "list"); !strings.Contains(out, "b@example.invalid") {
+		t.Fatal(out)
+	}
+}
