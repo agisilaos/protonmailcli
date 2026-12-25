@@ -38,8 +38,14 @@ allow_force_send = true
 ## Setup
 
 For an interactive session run `protonmailcli setup --interactive`.
-Setup starts from defaults and the supplied flags. Review any existing file
-before replacing it, especially custom certificate paths and safety settings.
+Setup builds a fresh configuration. Review any existing file before replacing
+it, especially custom certificate paths and safety settings.
+
+Interactive setup takes the host, username and password file path from the
+prompts. Re-enter these values even if you supplied `--bridge-host`,
+`--username` or `--smtp-password-file`. Those flags apply only to
+non-interactive setup. Blank answers use `127.0.0.1` for the host and leave
+the username and password file path empty.
 
 Combining `setup --interactive` with global `--no-input` or setup's
 `--non-interactive` exits 2 before reading input or writing configuration.
@@ -52,8 +58,8 @@ exits with status 1 and preserves the existing configuration.
 
 Both setup modes require SMTP and IMAP ports from 1 to 65535. An invalid port
 flag exits with status 2 before any prompts or configuration writes. In
-interactive setup, `--profile`, `--bridge-smtp-port`, and `--bridge-imap-port`
-set the defaults displayed at their prompts. Press Enter to keep a default or
+interactive setup, the setup flags `--profile`, `--bridge-smtp-port`,
+`--smtp-implicit-tls` and `--bridge-imap-port` set the prompt defaults. Press Enter to keep a default or
 enter a decimal port in that range. Invalid port or mode answers exit 2 and
 preserve the existing configuration.
 For SMTP the number may be followed by `starttls` or `implicit`.
