@@ -76,7 +76,7 @@ func (a App) dispatch(route commandRoute, g globalOptions, cfg config.Config, st
 		}
 		return a.imapTag(route, g, cfg, state)
 	case "filter":
-		return a.cmdFilter(action, args, g, state)
+		return route.filter(g, state)
 	default:
 		return nil, false, cliError{exit: 2, code: "usage_error", msg: "unknown resource: " + resource}
 	}

@@ -2,22 +2,16 @@ package app
 
 import "flag"
 
-type localFilterCreateFlags struct {
-	name      string
-	containsQ string
-	addTag    string
-}
-
-func newLocalFilterCreateFlags() (*flag.FlagSet, *localFilterCreateFlags) {
-	opts := &localFilterCreateFlags{}
+func filterCreateFlags() *flag.FlagSet {
 	fs := newLeafFlagSet("filter create")
-	fs.StringVar(&opts.name, "name", "", "name")
-	fs.StringVar(&opts.containsQ, "contains", "", "subject/body contains")
-	fs.StringVar(&opts.addTag, "add-tag", "", "tag to add")
-	return fs, opts
+	fs.String("name", "", "name")
+	fs.String("contains", "", "subject/body contains")
+	fs.String("add-tag", "", "tag to add")
+	return fs
 }
 
-func newFilterIDFlags(path string) (*flag.FlagSet, *string) {
+func filterIDFlags(path string) *flag.FlagSet {
 	fs := newLeafFlagSet(path)
-	return fs, fs.String("filter-id", "", "filter id")
+	fs.String("filter-id", "", "filter id")
+	return fs
 }

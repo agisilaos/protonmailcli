@@ -30,8 +30,8 @@ func localSearch(action, query string, st *model.State) (any, bool, error) {
 	return localSearchMessagesResponse{Messages: out, Count: len(out)}, false, nil
 }
 
-func (a App) cmdFilter(action string, args []string, g globalOptions, st *model.State) (any, bool, error) {
-	switch action {
+func (r commandRoute) filter(g globalOptions, st *model.State) (any, bool, error) {
+	switch r.action {
 	case "list":
 		filters := make([]model.Filter, 0, len(st.Filters))
 		for _, f := range st.Filters {
@@ -39,53 +39,37 @@ func (a App) cmdFilter(action string, args []string, g globalOptions, st *model.
 		}
 		return filterListResponse{Filters: filters, Count: len(filters)}, false, nil
 	case "create":
-		fs, opts := newLocalFilterCreateFlags()
-		if helpData, handled, err := parseFlagSetWithHelp(fs, args, g, "filter create", a.Stdout); err != nil {
-			return nil, false, err
-		} else if handled {
-			return helpData, false, nil
-		}
-		if opts.name == "" || opts.containsQ == "" || opts.addTag == "" {
+		name := r.stringFlag("name")
+		query := r.stringFlag("contains")
+		tag := r.stringFlag("add-tag")
+		if name == "" || query == "" || tag == "" {
 			return nil, false, cliError{exit: 2, code: "validation_error", msg: "--name, --contains and --add-tag are required"}
 		}
 		if g.dryRun {
 			return map[string]any{
 				"action": "filter.create", "wouldCreate": true, "source": "local",
-				"filter": map[string]any{"name": opts.name, "contains": opts.containsQ, "addTag": opts.addTag},
+				"filter": map[string]any{"name": name, "contains": query, "addTag": tag},
 			}, false, nil
 		}
 		id := fmt.Sprintf("f_%d", time.Now().UnixNano())
-		f := model.Filter{ID: id, Name: opts.name, Contains: opts.containsQ, AddTag: opts.addTag, CreatedAt: time.Now().UTC()}
+		f := model.Filter{ID: id, Name: name, Contains: query, AddTag: tag, CreatedAt: time.Now().UTC()}
 		st.Filters[id] = f
 		return filterCreateResponse{Filter: f}, true, nil
-	case "delete":
-		fs, id := newFilterIDFlags("filter delete")
-		if helpData, handled, err := parseFlagSetWithHelp(fs, args, g, "filter delete", a.Stdout); err != nil {
-			return nil, false, err
-		} else if handled {
-			return helpData, false, nil
-		}
-		if _, ok := st.Filters[*id]; !ok {
-			return nil, false, cliError{exit: 5, code: "not_found", msg: "filter not found"}
-		}
-		if !g.dryRun {
-			delete(st.Filters, *id)
-		}
-		return filterDeleteResponse{Deleted: true, FilterID: *id}, true, nil
-	case "test", "apply":
-		fs, id := newFilterIDFlags("filter test/apply")
-		if helpData, handled, err := parseFlagSetWithHelp(fs, args, g, "filter "+action, a.Stdout); err != nil {
-			return nil, false, err
-		} else if handled {
-			return helpData, false, nil
-		}
-		f, ok := st.Filters[*id]
+	case "delete", "test", "apply":
+		id := r.stringFlag("filter-id")
+		f, ok := st.Filters[id]
 		if !ok {
 			return nil, false, cliError{exit: 5, code: "not_found", msg: "filter not found"}
 		}
-		result := runFilter(f, action, st.Messages)
+		if r.action == "delete" {
+			if !g.dryRun {
+				delete(st.Filters, id)
+			}
+			return filterDeleteResponse{Deleted: true, FilterID: id}, true, nil
+		}
+		result := runFilter(f, r.action, st.Messages)
 		return result, result.Changed > 0, nil
 	default:
-		return nil, false, cliError{exit: 2, code: "usage_error", msg: "unknown filter action: " + action}
+		return nil, false, cliError{exit: 2, code: "usage_error", msg: "unknown filter action: " + r.action}
 	}
 }

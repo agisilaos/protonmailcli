@@ -10,6 +10,14 @@ import (
 	"protonmailcli/internal/model"
 )
 
+func runFilterByID(args []string, st *model.State) (any, bool, error) {
+	leaf := newLeafCommand(args)
+	if err := leaf.validateArguments(); err != nil {
+		return nil, false, err
+	}
+	return leaf.route().filter(globalOptions{}, st)
+}
+
 func TestFilterCommands(t *testing.T) {
 	st := &model.State{
 		Filters: map[string]model.Filter{"f": {ID: "f", Contains: "Due now", AddTag: "paid"}},
@@ -24,7 +32,7 @@ func TestFilterCommands(t *testing.T) {
 		mode    string
 		changes int
 	}{{"test", 0}, {"apply", 2}, {"apply", 0}} {
-		got, dirty, err := App{}.cmdFilter(tc.mode, []string{"--filter-id", "f"}, globalOptions{}, st)
+		got, dirty, err := runFilterByID([]string{"filter", tc.mode, "--filter-id", "f"}, st)
 		want := filterApplyResponse{FilterID: "f", Mode: tc.mode, Matched: 3, Changed: tc.changes}
 		if err != nil || got != want || dirty != (tc.changes > 0) {
 			t.Fatalf("%s: %v, %v, %v; want %+v", tc.mode, got, dirty, err, want)
@@ -72,7 +80,7 @@ func BenchmarkFilterCommand(b *testing.B) {
 			if err != nil {
 				b.Fatal(err)
 			}
-			args := []string{"--filter-id", "f"}
+			args := []string{"filter", "test", "--filter-id", "f"}
 			var result any
 			b.ReportAllocs()
 			for b.Loop() {
@@ -82,7 +90,7 @@ func BenchmarkFilterCommand(b *testing.B) {
 						b.Fatal(err)
 					}
 				}
-				result, _, err = App{}.cmdFilter("test", args, globalOptions{}, &st)
+				result, _, err = runFilterByID(args, &st)
 				if err != nil {
 					b.Fatal(err)
 				}

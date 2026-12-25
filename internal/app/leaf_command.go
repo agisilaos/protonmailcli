@@ -6,8 +6,8 @@ import (
 	"strings"
 )
 
-// Help, validation and search dispatch share one parse per invocation. A flag set is mutable
-// and must never be reused across commands or local/Bridge modes.
+// Help, validation and dispatch can share parsed flags within one invocation.
+// Never reuse a mutable flag set across commands or backends.
 type leafCommand struct {
 	args     []string
 	local    bool
@@ -150,14 +150,11 @@ func (cmd *leafCommand) bindFlags(path string) *flag.FlagSet {
 	case "mailbox resolve":
 		return mailboxResolveFlags()
 	case "filter test", "filter apply":
-		fs, _ := newFilterIDFlags("filter test/apply")
-		return fs
+		return filterIDFlags("filter test/apply")
 	case "filter delete":
-		fs, _ := newFilterIDFlags(path)
-		return fs
+		return filterIDFlags(path)
 	case "filter create":
-		fs, _ := newLocalFilterCreateFlags()
-		return fs
+		return filterCreateFlags()
 	case "bridge account use":
 		fs, _ := newBridgeAccountUseFlags()
 		return fs

@@ -193,3 +193,10 @@ to measure replay from a ten-item manifest and draft creation with fake
 IMAP and SMTP clients. The fallback cases check that an explicit APPEND
 rejection triggers one send and a move. A successful or uncertain APPEND
 must trigger neither. Timings exclude network latency.
+
+## Filter command benchmarks
+
+Run `go test ./internal/app -run '^$' -bench '^BenchmarkFilter(Route|PreviewCLI)$' -benchmem -cpu 1`.
+The route cases include help detection, validation and dispatch against an
+in-memory filter with no messages. The CLI case previews filter creation
+using a temporary configuration and includes state loading and JSON output.
