@@ -116,3 +116,36 @@ func TestSendRequiresCompleteSMTPChallengeLine(t *testing.T) {
 		})
 	}
 }
+
+func TestSMTPAcceptanceAcrossTLSModes(t *testing.T) {
+	for _, mode := range []string{"STARTTLS", "implicit"} {
+		for _, tc := range []struct {
+			name, reply string
+			uncertain   bool
+		}{
+			{"accepted despite failed QUIT", "250 accepted\r\n", false},
+			{"truncated acceptance", "250 accepted", true},
+		} {
+			t.Run(mode+"/"+tc.name, func(t *testing.T) {
+				server, cert := smtpTestCertificate(t, true)
+				implicit := mode == "implicit"
+				cfg, received := smtpFixture(t, "500 cannot quit", "354 send data\r\n", tc.reply, server, implicit)
+				cfg.TLSCertFile, cfg.ImplicitTLS = cert, implicit
+				if implicit {
+					cfg.Username, cfg.Password = "synthetic", "fixture"
+				}
+				err := Send(cfg, SendInput{From: "a@example.invalid", To: []string{"b@example.invalid"}, Body: "synthetic"})
+				if tc.uncertain {
+					if !errors.Is(err, ErrSMTPDataUncertain) {
+						t.Fatalf("want uncertain delivery, got %v", err)
+					}
+				} else if err != nil {
+					t.Fatalf("accepted delivery returned %v", err)
+				}
+				if len(received) != 1 {
+					t.Fatal("server did not receive DATA")
+				}
+			})
+		}
+	}
+}
