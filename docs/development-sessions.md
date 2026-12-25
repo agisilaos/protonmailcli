@@ -120,6 +120,8 @@ The session commands preserve different forms of recovery data.
 Before closing a worktree, give any detached commits you want to keep a
 permanent branch or tag. Neither command archives the worktree’s HEAD reflog.
 Bulk cleanup keeps worktrees with additional private Git references.
+It requires Git’s files backend to inspect dangling private references.
+Use individual `end` after inspecting sessions in reftable repositories.
 
 - `scripts/session end` retains the local branch and prints the path to the
   archived checkout files.

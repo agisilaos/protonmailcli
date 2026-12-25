@@ -253,3 +253,10 @@ if "symbolic-ref" in sys.argv and sys.argv[-1] == "refs/remotes/origin/HEAD":
         self.git(self.worktree, "update-ref", "refs/worktree/keep", self.base)
         self.assertIn("additional worktree references", self.session(self.repo, "prune", "--apply"))
         self.assertEqual(self.git(self.worktree, "rev-parse", "refs/worktree/keep"), self.base)
+
+    def test_prune_keeps_dangling_private_worktree_refs(self):
+        self.mark_landed()
+        target = "refs/heads/gone"
+        self.git(self.worktree, "symbolic-ref", "refs/worktree/keep", target)
+        self.assertIn("additional worktree references", self.session(self.repo, "prune", "--apply"))
+        self.assertEqual(self.git(self.worktree, "symbolic-ref", "refs/worktree/keep"), target)

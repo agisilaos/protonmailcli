@@ -791,6 +791,21 @@ def require_session_origin(checkout, original):
     if any(ref != SESSION_BASE for ref in refs.splitlines()):
         raise SessionError("checkout holds additional worktree references")
     record = session_origin(checkout)
+    # Git omits dangling symbolic refs from for-each-ref. Inspect loose
+    # private refs too, including lock files for updates still in progress.
+    storage = git("rev-parse", "--show-ref-format", cwd=checkout)
+    if storage not in ("files", "--show-ref-format"):  # Older Git echoes unknown options.
+        raise SessionError("cannot inspect private references in this Git storage format")
+    pending = [record.parent / "refs"]
+    while pending:
+        directory = pending.pop()
+        if directory.is_symlink():
+            raise SessionError("cannot inspect redirected worktree references")
+        for entry in directory.iterdir():
+            if entry.is_dir() and not entry.is_symlink():
+                pending.append(entry)
+            elif entry != record.parent / SESSION_BASE or entry.is_symlink():
+                raise SessionError("checkout holds additional worktree references")
     if not record.is_file() or record.read_bytes() != os.fsencode(original):
         raise SessionError("cannot verify original session path")
 
