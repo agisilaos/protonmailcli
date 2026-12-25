@@ -155,7 +155,7 @@ func (b *imapBatch) dispatchSend(i int, it sendManyItem, draftID string, request
 		failure.hint = "Do not rerun the whole manifest. Keep the earlier outcomes in data.results and reconcile them before retrying only undispatched rows. " + failure.hint
 		return failure
 	}
-	if err := smtpSendFn(bridgeSMTPConfig(b.cfg, b.username, strings.TrimSpace(b.password), b.client.TLSPolicy()), bridge.SendInput{From: b.username, To: d.To, Subject: d.Subject, Body: d.Body, ExtraHeaders: draftThreadHeaders(d)}); err != nil {
+	if err := smtpSendFn(bridgeSMTPConfig(b.cfg, b.username, b.password, b.client.TLSPolicy()), bridge.SendInput{From: b.username, To: d.To, Subject: d.Subject, Body: d.Body, ExtraHeaders: draftThreadHeaders(d)}); err != nil {
 		keyed := b.key != "" || it.IdempotencyKey != ""
 		failure := messageSendFailure(err, draftID, keyed)
 		if failure.code == "imap_send_uncertain" {

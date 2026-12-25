@@ -52,12 +52,11 @@ func (a App) cmdSendIMAP(args []string, g globalOptions, cfg config.Config, st *
 	if g.dryRun {
 		return sendPlanResponse{Action: "send", DraftID: imapMessageIDForMailbox(mailbox, uid), WouldSend: true, DryRun: true, SendPath: "smtp", Source: "imap"}, true, nil
 	}
-	pass := strings.TrimSpace(password)
 	payload := request.payload()
 	if err := reserveSend(st, opts.idempotencyKey, request.operation, payload, imapMessageIDForMailbox(mailbox, uid), a.checkpoint); err != nil {
 		return nil, false, err
 	}
-	err = bridge.Send(bridgeSMTPConfig(cfg, username, pass, c.TLSPolicy()), bridge.SendInput{From: username, To: d.To, Subject: d.Subject, Body: d.Body, ExtraHeaders: draftThreadHeaders(d)})
+	err = bridge.Send(bridgeSMTPConfig(cfg, username, password, c.TLSPolicy()), bridge.SendInput{From: username, To: d.To, Subject: d.Subject, Body: d.Body, ExtraHeaders: draftThreadHeaders(d)})
 	if err != nil {
 		return nil, false, messageSendFailure(err, imapMessageIDForMailbox(mailbox, uid), opts.idempotencyKey != "")
 	}

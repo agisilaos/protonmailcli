@@ -45,6 +45,7 @@ func TestKeychainTerminal(t *testing.T) {
 			t.Fatal(err)
 		}
 		cfg.Bridge.SMTPPort = cfg.Bridge.IMAPPort
+		cfg.Bridge.Username = " synthetic@example.invalid "
 		dir := t.TempDir()
 		vault = setupLockProbe{v, filepath.Join(dir, "state.json"), t}
 		path := filepath.Join(dir, "config.toml")
@@ -105,7 +106,7 @@ def send(prompt,answer,hidden=False):
 try:
  for i in range(2):
   for prompt in [b'Profile [',b'Bridge host [',b'Bridge SMTP port [',b'Bridge IMAP port [',b'Bridge username/email [']:
-   send(prompt,b'')
+   send(prompt,b' synthetic@example.invalid ' if b'username' in prompt else b'')
   if i==0: send(b'Bridge password (hidden)',b'first-fixture',True)
   else: send(b'Reuse the saved Bridge password?',b'y')
  send(b'Bridge password (hidden)',b'next-fixture',True)

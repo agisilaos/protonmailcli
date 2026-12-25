@@ -86,10 +86,7 @@ func cmdBridge(action string, args []string, cfg config.Config, st *model.State)
 	}
 	switch args[0] {
 	case "list":
-		active := strings.TrimSpace(st.Bridge.ActiveUsername)
-		if cfg.Bridge.CredentialStore == "keychain" {
-			active = effectiveBridgeUsername(cfg, st)
-		}
+		active := effectiveBridgeUsername(cfg, st)
 		seen := map[string]struct{}{}
 		out := []bridgeAccountItem{}
 		users := []string{cfg.Bridge.Username, st.Auth.Username, st.Bridge.ActiveUsername}
@@ -97,9 +94,6 @@ func cmdBridge(action string, args []string, cfg config.Config, st *model.State)
 			users = append(users, st.Bridge.KeychainUsernames...)
 		}
 		for _, u := range users {
-			if cfg.Bridge.CredentialStore != "keychain" {
-				u = strings.TrimSpace(u)
-			}
 			if strings.TrimSpace(u) == "" {
 				continue
 			}
@@ -123,9 +117,6 @@ func cmdBridge(action string, args []string, cfg config.Config, st *model.State)
 			return nil, false, cliError{exit: 2, code: "usage_error", msg: err.Error()}
 		}
 		u := opts.username
-		if cfg.Bridge.CredentialStore != "keychain" {
-			u = strings.TrimSpace(u)
-		}
 		if strings.TrimSpace(u) == "" {
 			return nil, false, cliError{exit: 2, code: "validation_error", msg: "--username is required"}
 		}

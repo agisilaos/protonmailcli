@@ -154,7 +154,8 @@ returns `auth_missing` (exit 3) with a recovery hint.
 Migration removes the password-file setting regardless of TOML key casing and
 checks the rewritten Bridge settings, defaults and send safety policy before replacing the configuration.
 Login and logout resolve configuration symlinks and recheck the target.
-Keychain account selection and history preserve exact usernames, including spaces.
+Setup, account selection and history preserve exact usernames, including spaces.
+IMAP and SMTP use the same untrimmed Keychain password.
 Use the real file path for setup and migration. Migration rejects symlinks
 even in preview and creates items atomically so concurrent imports cannot
 replace an existing password.

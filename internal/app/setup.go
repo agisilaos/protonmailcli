@@ -70,7 +70,7 @@ func (a App) cmdSetup(args []string, g globalOptions, cfgPath string) error {
 		r := bufio.NewReader(input)
 		prompts := &commandOutput{writer: a.Stderr}
 		var askErr error
-		ask := func(prompt string, final bool) string {
+		readAnswer := func(prompt string, final bool) string {
 			if askErr != nil {
 				return ""
 			}
@@ -82,13 +82,14 @@ func (a App) cmdSetup(args []string, g globalOptions, cfgPath string) error {
 			if input.failure != nil {
 				err = input.failure
 			}
-			answer = strings.TrimSpace(answer)
+			answer = strings.TrimSuffix(strings.TrimSuffix(answer, "\n"), "\r")
 			if err != nil && !(final && errors.Is(err, io.EOF) && answer != "") {
 				askErr = fmt.Errorf("read setup input: %w", err)
 				return ""
 			}
 			return answer
 		}
+		ask := func(prompt string, final bool) string { return strings.TrimSpace(readAnswer(prompt, final)) }
 		if v := ask(fmt.Sprintf("Open Proton Mail Bridge and find your account’s mailbox details.\nPress Enter to accept a default in brackets.\nProfile [%s]: ", cfg.Profile), false); v != "" {
 			cfg.Profile = v
 		}
@@ -132,7 +133,7 @@ func (a App) cmdSetup(args []string, g globalOptions, cfgPath string) error {
 		if cfg.Bridge.Username != "" {
 			userPrompt = fmt.Sprintf("Bridge username/email [%s]: ", cfg.Bridge.Username)
 		}
-		if v := ask(userPrompt, false); v != "" {
+		if v := readAnswer(userPrompt, false); v != "" {
 			cfg.Bridge.Username = v
 		}
 		if cfg.Bridge.CredentialStore != "keychain" {
