@@ -3,7 +3,6 @@ package app
 import (
 	"flag"
 	"fmt"
-	"io"
 	"strings"
 )
 
@@ -103,8 +102,8 @@ func leafFlags(path string, local bool) *flag.FlagSet {
 	case "message get":
 		fs, _ := newIMAPMessageGetFlags()
 		return fs
-	case "draft delete":
-		fs, _ := newIMAPDraftDeleteFlags()
+	case "draft get", "draft delete":
+		fs, _ := newDraftIDFlags(path)
 		return fs
 	case "draft update":
 		fs, _ := newIMAPDraftUpdateFlags()
@@ -123,9 +122,6 @@ func leafFlags(path string, local bool) *flag.FlagSet {
 		}
 		fs, _ := newIMAPDraftCreateFlags()
 		return fs
-	case "draft get":
-		fs, _ := newIMAPDraftGetFlags()
-		return fs
 	case "draft list":
 		if local {
 			return newLeafFlagSet(path)
@@ -133,14 +129,9 @@ func leafFlags(path string, local bool) *flag.FlagSet {
 		fs, _ := newIMAPDraftListFlags()
 		return fs
 	case "tag add", "tag remove":
-		fs := newLeafFlagSet("tag add/remove")
-		fs.String("message-id", "", "message id")
-		fs.String("tag", "", "tag name")
-		return fs
+		return tagUpdateFlags()
 	case "tag create":
-		fs := newLeafFlagSet(path)
-		fs.String("name", "", "tag name")
-		return fs
+		return tagCreateFlags()
 	case "tag list":
 		return newLeafFlagSet(path)
 	case "search messages", "search drafts":
@@ -151,14 +142,12 @@ func leafFlags(path string, local bool) *flag.FlagSet {
 		fs, _ := newIMAPSearchFlags()
 		return fs
 	case "mailbox resolve":
-		fs := newLeafFlagSet(path)
-		fs.String("name", "", "mailbox id or name")
-		return fs
+		return mailboxResolveFlags()
 	case "filter test", "filter apply":
-		fs, _ := newLocalFilterTestApplyFlags()
+		fs, _ := newFilterIDFlags("filter test/apply")
 		return fs
 	case "filter delete":
-		fs, _ := newLocalFilterDeleteFlags()
+		fs, _ := newFilterIDFlags(path)
 		return fs
 	case "filter create":
 		fs, _ := newLocalFilterCreateFlags()
@@ -180,10 +169,4 @@ func leafFlags(path string, local bool) *flag.FlagSet {
 	default:
 		return nil
 	}
-}
-
-func newLeafFlagSet(name string) *flag.FlagSet {
-	fs := flag.NewFlagSet(name, flag.ContinueOnError)
-	fs.SetOutput(io.Discard)
-	return fs
 }

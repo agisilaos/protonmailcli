@@ -16,15 +16,11 @@ func parseDraftTarget(action string, args []string) (draftTarget, error) {
 	var id *string
 	var update *imapDraftUpdateFlags
 	switch action {
-	case "get":
-		flags, opts := newIMAPDraftGetFlags()
-		fs, id = flags, &opts.id
+	case "get", "delete":
+		fs, id = newDraftIDFlags("draft " + action)
 	case "update":
 		fs, update = newIMAPDraftUpdateFlags()
 		id = &update.id
-	case "delete":
-		flags, opts := newIMAPDraftDeleteFlags()
-		fs, id = flags, &opts.id
 	default:
 		return draftTarget{}, cliError{exit: 2, code: "usage_error", msg: "unknown draft action: " + action}
 	}

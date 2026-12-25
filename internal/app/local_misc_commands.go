@@ -65,27 +65,27 @@ func (a App) cmdFilter(action string, args []string, g globalOptions, st *model.
 		st.Filters[id] = f
 		return filterCreateResponse{Filter: f}, true, nil
 	case "delete":
-		fs, opts := newLocalFilterDeleteFlags()
+		fs, id := newFilterIDFlags("filter delete")
 		if helpData, handled, err := parseFlagSetWithHelp(fs, args, g, "filter delete", a.Stdout); err != nil {
 			return nil, false, err
 		} else if handled {
 			return helpData, false, nil
 		}
-		if _, ok := st.Filters[opts.id]; !ok {
+		if _, ok := st.Filters[*id]; !ok {
 			return nil, false, cliError{exit: 5, code: "not_found", msg: "filter not found"}
 		}
 		if !g.dryRun {
-			delete(st.Filters, opts.id)
+			delete(st.Filters, *id)
 		}
-		return filterDeleteResponse{Deleted: true, FilterID: opts.id}, true, nil
+		return filterDeleteResponse{Deleted: true, FilterID: *id}, true, nil
 	case "test", "apply":
-		fs, opts := newLocalFilterTestApplyFlags()
+		fs, id := newFilterIDFlags("filter test/apply")
 		if helpData, handled, err := parseFlagSetWithHelp(fs, args, g, "filter "+action, a.Stdout); err != nil {
 			return nil, false, err
 		} else if handled {
 			return helpData, false, nil
 		}
-		f, ok := st.Filters[opts.id]
+		f, ok := st.Filters[*id]
 		if !ok {
 			return nil, false, cliError{exit: 5, code: "not_found", msg: "filter not found"}
 		}
