@@ -1,178 +1,83 @@
-# Testing Strategy
+# Testing and verification
 
-This document describes the current test strategy and release gates.
+Run the standard checks from a checkout on macOS with the
+[project Go toolchain](../RELEASING.md#go-toolchain) and Python 3.9 or newer.
+Unix terminal tests use `python3` on `PATH`.
 
-## Goals
+| Command | What it checks |
+| --- | --- |
+| `make verify` | Full local gate, including session fixtures and isolated smoke |
+| `go test ./...` | Package tests and loopback mail workflows |
+| `make docs-check` | README contract, local references, release commands and generated help |
+| `make help-script-test` | Help generation, cleanup, failure cases and executable documentation examples |
+| `make session-script-test` | Worktree, review, landing and recovery tooling |
+| `scripts/smoke-agent.sh` | Local-state commands with a send preview |
 
-- Guarantee stable machine contracts (`--json`, `--plain`).
-- Prevent unsafe send behavior in automation.
-- Verify deterministic exit codes and stderr/stdout separation.
-- Ensure config/env/flag precedence remains predictable.
+## What the tests protect
 
-## Test layers
+Go tests live beside the code they exercise. The Python suites in `tests/`
+cover documentation and session tooling. JSON fixtures live in `tests/contracts/`.
 
-### 1) Unit tests
+- `cmd/protonmailcli/` checks process behavior, pipes and terminal prompts.
+- `internal/app/` checks argument validation, account selection, confirmations,
+  receipt compatibility, pending recovery and batch outcomes.
+- `internal/bridge/` uses synthetic messages and loopback peers for IMAP, MIME,
+  STARTTLS and implicit SMTP TLS. Tests cover invalid trust, hostname mismatch,
+  explicit rejection and lost delivery acknowledgements.
+- `internal/store/` exercises permissions, writer locks and checkpoint durability.
+- `internal/config/` and `internal/output/` cover TOML precedence and output contracts.
 
-Scope:
+When changing delivery code, verify that a missing acknowledgement cannot
+cause a keyed retry to dispatch again. Only an explicit IMAP APPEND rejection
+permits SMTP fallback. See [recovery rules](imap-workflows.md).
 
-- argument parsing and validation
-- config loading and precedence
-- output renderer (human/json/plain)
-- confirmation policy evaluator
-- idempotency key handling logic
+## Contract fixtures
 
-On Unix, a named-pipe fixture checks that `auth login` and `doctor` reject a
-nonregular password file without blocking.
+Run `go test ./internal/app -run TestContractFixtures -v`. The matcher checks
+expected fields, exit codes and stream behavior. It does not require byte-for-byte
+JSON equality. Fixture commands normalize global flag placement and may supply
+`stdin` for batch or body input.
 
-### 2) Contract tests
+Add a fixture for new machine-readable behavior. Keep the
+[CLI specification](cli-spec.md) aligned with the implementation and review
+fixture changes for compatibility. Separate preview tests check that unsaved
+objects omit IDs and timestamps and that previews leave state unchanged.
 
-Scope:
+## Continuous integration
 
-- exact JSON shapes for representative commands
-- exact exit codes for core error classes
-- deterministic error taxonomy fields (`error.category`, `error.retryable`)
-- exact non-interactive safety behavior
+The [release check workflow](../.github/workflows/release-check.yml) runs
+`make release-check-ci` on macOS for pull requests, pushes to `main` or
+`master`, and manual runs. This includes the local verification gate.
+See [development sessions](development-sessions.md) for hooks and landing
+and [Releasing](../RELEASING.md) for versioned checks.
 
-Method:
+## Optional live Bridge test
 
-- golden fixtures in `tests/contracts/*.json`
-- compare normalized JSON output to fixture snapshots
-- executed by `TestContractFixtures` in `internal/app/contracts_test.go`
-- fixture command strings are normalized for CLI global flag placement
-- fixtures may provide `stdin` payloads for `--stdin` command coverage
+**This test creates a real draft even when delivery is disabled.** It uses a
+temporary CLI configuration, signs in locally, creates a draft addressed to
+the test account, searches for it and previews delivery. Use a dedicated test
+account and clean up its mailbox manually. The standard verification and CI
+gates exclude this test.
 
-### 3) Integration tests (Bridge mocked)
-
-Scope:
-
-- draft create/update/list/get/delete flows
-- message send flow with confirm token
-- tag/filter/search flows
-
-Method:
-
-- local fake Bridge adapter with deterministic responses
-- verify generated adapter requests and returned state changes
-
-`TestDialIMAPRejectsInvalidServerCertificateBeforeLogin` exercises the real IMAP
-STARTTLS handshake against local certificates with an untrusted issuer or wrong
-hostname. It supplies no credentials and requires a certificate verification
-error before any LOGIN command. Trusted local workflow fixtures cover the
-successful path.
-
-### 4) End-to-end tests (real Bridge, optional CI stage)
-
-Scope:
-
-- auth/login status
-- draft create/send in a dedicated test account
-
-Constraints:
-
-- isolated mailbox/account
-- replay-safe idempotency keys
-- cleanup job after each run
-
-Current gated E2E entrypoint:
-
-- `go test -tags integration ./internal/app -run TestBridgeE2EDraftCreateSearchSend -v`
-- requires: `PMAIL_E2E_BRIDGE=1`, `PMAIL_E2E_USERNAME`, `PMAIL_E2E_PASSWORD`
-- optional: `PMAIL_E2E_HOST`, `PMAIL_E2E_IMAP_PORT`, `PMAIL_E2E_SMTP_PORT`, `PMAIL_E2E_TLS_CERT_FILE`, `PMAIL_E2E_REAL_SEND=1`
-
-Set `PMAIL_E2E_TLS_CERT_FILE` to the trusted public CA/certificate PEM when Bridge
-uses a certificate outside system trust. The E2E setup saves this path (expanding
-`~/`) in its temporary config for IMAP and SMTP; it does not copy the normal CLI
-config or disable TLS verification. The local
-`TestBridgeE2EExplicitCertificateConfiguration` test covers this setup without
-connecting to Bridge. Without `PMAIL_E2E_REAL_SEND=1`, the test creates its
-draft through IMAP and previews the send. If IMAP rejects the draft, the test
-stops before SMTP fallback. The tagged `TestBridgeE2EFallbackRequiresExplicitRealSend`
-test exercises both opt-in settings against a loopback IMAP peer and fake SMTP.
-
-## Required invariants
-
-- stdout contains only result payload.
-- stderr contains only diagnostics/errors/progress.
-- `--json` emits exactly one JSON object.
-- non-TTY `message send` without confirm token exits `7`.
-- `--dry-run` never mutates remote or local persistent state.
-
-## Critical test matrix
-
-1. `draft create --json` returns valid envelope and `ok=true`.
-2. `message send --no-input` without `--confirm-send` exits `7`.
-3. `message send --no-input --confirm-send <id>` succeeds.
-4. `message send --dry-run` does not send and returns planned action.
-5. missing required fields in batch manifests exit `2` with `validation_error`.
-6. unknown draft id exits `5`.
-7. idempotency payload mismatch exits `6`.
-8. bridge timeout exits `4`.
-9. `search messages --plain` is parseable and stable field order.
-10. `tag add` on existing tag is idempotent (`changed=false`, exit `0`).
-11. IMAP draft create falls back correctly when APPEND fails.
-12. Invalid `--after/--before` or `--since-id` values fail with exit `2`.
-13. local batch parity contracts (`draft create-many`, `message send-many`) stay aligned with machine output expectations.
-14. path telemetry fields (`createPath`, `sendPath`) remain present in contract fixtures.
-15. `mailbox resolve --name <id>` returns canonical mailbox metadata and deterministic match strategy.
-
-## Directory layout
-
-Go tests live beside the code they exercise, one package at a time. Only the
-declarative contract fixtures sit under `tests/`.
-
-```text
-internal/app/          command dispatch, batch, recovery and contract tests
-internal/bridge/        IMAP, SMTP and TLS tests against in-process peers
-internal/store/         state persistence, locking and durability tests
-internal/config/        TOML precedence and validation tests
-internal/output/        envelope, stream and exit-code tests
-cmd/protonmailcli/      process-boundary tests (pipes, prompts, terminals)
-tests/contracts/        executable JSON fixtures run by TestContractFixtures
-```
-
-Integration and end-to-end coverage is selected by environment opt-in rather
-than by directory. Bridge end-to-end tests live in
-`internal/app/bridge_e2e_test.go` and skip unless `PMAIL_E2E_BRIDGE=1`;
-a real send additionally requires `PMAIL_E2E_REAL_SEND=1`, and trusting a
-Bridge certificate requires `PMAIL_E2E_TLS_CERT_FILE`.
-
-## CI gates
-
-One required gate runs on pull requests and on pushes to `master`:
-`.github/workflows/release-check.yml` executes `make release-check-ci` on
-`macos-latest` with the Go toolchain pinned to match `go.mod`. That target
-reaches the same `make verify` path as a local run, so formatting, vet, unit
-and mocked-integration tests, the executable contract fixtures, help and
-session script fixtures, the docs contract, the docs-reality check,
-help-snapshot drift and the isolated local-state agent smoke run are all
-enforced by the single gate.
-
-Two hooks run earlier, per commit rather than per push: `pre-commit` checks
-staged whitespace, Go formatting and the docs-reality check, and `commit-msg`
-requires a blank line after the subject. Install them with
-`python3 -B scripts/install-hooks.py`.
-
-Bridge end-to-end tests against a real Bridge are not part of CI. They run
-locally on request, with credentials and certificate trust supplied by the
-operator.
-
-## Release criteria for v1
-
-- all required gates green
-- no breaking change to JSON contract fixtures
-- exit code table matches `docs/cli-spec.md`
-
-## Running contract tests locally
+Set `PMAIL_E2E_USERNAME` and `PMAIL_E2E_PASSWORD` in a private environment.
+Leave `PMAIL_E2E_REAL_SEND` unset for a preview. The following invocation
+explicitly disables delivery.
 
 ```bash
-go test ./internal/app -run TestContractFixtures -v
+PMAIL_E2E_BRIDGE=1 PMAIL_E2E_REAL_SEND=0 \
+  go test -tags integration ./internal/app -run '^TestBridgeE2EDraftCreateSearchSend$' -count=1 -v
 ```
 
-The local draft, tag, and filter creation-preview fixtures check the nested
-proposed properties and plan metadata in the JSON envelope, including a resolved
-stdin draft body. The fixture matcher checks expected fields; the app preview
-tests separately check that previews omit unsaved IDs and timestamps and leave
-state unchanged.
+Override the defaults with `PMAIL_E2E_HOST`, `PMAIL_E2E_IMAP_PORT` and
+`PMAIL_E2E_SMTP_PORT`. For certificates outside system trust, set
+`PMAIL_E2E_TLS_CERT_FILE` to the public PEM path. The temporary configuration
+expands `~/` and uses the same trust for IMAP and SMTP. It does not inherit
+the regular CLI configuration or select implicit SMTP TLS.
+
+Only `PMAIL_E2E_REAL_SEND=1` enables real SMTP delivery, including fallback
+after an explicit APPEND rejection. Without that opt-in, a rejected draft
+stops the test. The tagged tests for argument construction, certificate
+configuration and fallback policy use isolated fixtures.
 
 ## Receipt benchmarks
 
@@ -214,12 +119,3 @@ to measure replay from a ten-item manifest and draft creation with fake
 IMAP and SMTP clients. The fallback cases check that an explicit APPEND
 rejection triggers one send and a move. A successful or uncertain APPEND
 must trigger neither. Timings exclude network latency.
-
-## Agent contract workflow
-
-For agent-safe releases:
-
-1. Add/update fixture(s) in `tests/contracts/*.json` for the scenario.
-2. Run `go test ./internal/app -run TestContractFixtures -v`.
-3. Treat fixture failures as contract breaks unless intentionally migrated.
-4. Run `scripts/release-check.sh` before tagging a release.

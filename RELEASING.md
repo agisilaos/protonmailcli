@@ -13,7 +13,7 @@ Releases are prepared by an agent, reviewed by a human, and published from a cle
 
 Run `make verify` while developing with Python 3.9 or newer. It checks the
 pinned local helper bundle, module metadata, formatting, vet, Go tests,
-executable contract fixtures, help-generation fixtures, docs/help and the
+executable contract fixtures, help and session script fixtures, docs checks and the
 isolated local-state agent smoke.
 Module validation leaves `go.mod` and `go.sum` unchanged on failure. The smoke
 uses a send dry run; real Bridge/email integration remains an explicit opt-in.
@@ -39,17 +39,25 @@ Use commit messages, changed-file evidence, and PR metadata to understand impact
 
 ## Validate and publish
 
-Run these commands in order:
+Run both checks on the reviewed release commit. An earlier CI result applies
+to the commit it tested. Verify the current version, release notes, both macOS
+archives, checksums and Homebrew formula before approving publication.
 
 ```bash
 make release-check VERSION=vX.Y.Z
 make release-dry-run VERSION=vX.Y.Z
-make release VERSION=vX.Y.Z
 ```
 
 `release-check` validates the clean worktree, version and changelog, runs `make verify`, then checks the version-stamped binary. `release-dry-run` builds both macOS archives and checksums, extracts the approved changelog section as release notes, and renders and syntax-checks the Homebrew formula without remote writes. Publication requires the `master` branch and validates the selected existing tap branch before creating a tag.
 
-The final command creates and pushes the tag, publishes the GitHub Release with the approved changelog section, and updates the configured Homebrew tap.
+After approval, publish from the same commit.
+
+```bash
+make release VERSION=vX.Y.Z
+```
+
+This creates and pushes the tag, publishes the GitHub Release with the approved
+changelog section and updates the configured Homebrew tap.
 
 If publication stops, follow [release recovery](docs/release-recovery.md) using
 the retained original artifacts and reported phase outcomes. Inspect remote

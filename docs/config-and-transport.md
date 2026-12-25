@@ -1,28 +1,7 @@
-# Configuration and Bridge transport behavior
+# Bridge transport
 
-Configuration uses TOML parsing and writing. Inline comments do not change values,
-quoted `#` characters and escaped strings are preserved, and malformed values
-(including quoted or misspelled booleans) fail configuration loading. Keep safety
-settings as TOML booleans, for example:
-
-```toml
-[safety]
-require_confirm_send_non_tty = true # require explicit confirmation
-allow_force_send = false
-```
-
-Runtime defaults use this precedence, from highest to lowest:
-
-1. Explicit CLI output/profile flags.
-2. Nonempty `PMAIL_OUTPUT`, `PMAIL_PROFILE`, and `PMAIL_TIMEOUT` environment values.
-3. Values in the configuration file.
-4. Built-in defaults (`human`, `default`, and `30s`).
-
-`PMAIL_OUTPUT` accepts `human`, `json`, or `plain`. `PMAIL_TIMEOUT` requires a
-positive Go duration such as `100ms` or `30s`. Invalid nonempty output modes and
-durations fail configuration loading. An empty environment variable leaves its
-configured value unchanged. Environment defaults are applied when configuration
-is loaded; they do not alter defaults persisted by initial setup.
+See [settings and precedence](config-and-security.md#settings-and-precedence)
+for TOML syntax, environment variables and defaults.
 
 ## Trusting a Bridge IMAP or SMTP certificate
 

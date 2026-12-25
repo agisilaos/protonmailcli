@@ -1,5 +1,12 @@
 # IMAP workflow behavior
 
+If a command stopped after dispatch, keep the state file and original keys.
+Start with [draft recovery](#draft-creation-and-recovery) or
+[interrupted sends](#interrupted-sends). For a batch, also check
+[which keys were reserved](#batch-retry-keys) before retrying any rows.
+
+## Mailbox and message IDs
+
 Message IDs include their mailbox: `imap:Archive:41` addresses UID 41 in
 Archive. The last colon separates the UID, so `imap:Project:2026:41` also
 round-trips. Bare numeric message IDs use INBOX. Draft commands resolve the
@@ -24,6 +31,8 @@ protonmailcli --json --config '/mail/config.toml' --state '/mail/state.json' --p
 protonmailcli --json --config '/mail/config.toml' --state '/mail/state.json' --profile 'work' message get --message-id 'imap:Entwuerfe:41'
 ```
 
+### Inspect ambiguous receipts
+
 The ambiguity error lists an exact read command for each candidate, including
 multiple special-use Drafts mailboxes and case variants of `Drafts`. Each
 command includes the config path, state path, and profile from the original
@@ -42,6 +51,9 @@ ambiguous, resolve the server's Drafts mailbox configuration before retrying.
 IDs qualified with an unrelated mailbox are rejected before a draft is accessed.
 `mailbox resolve` rejects a generated mailbox ID shared by multiple mailboxes;
 use an exact mailbox name to disambiguate.
+
+### Discover the Drafts mailbox
+
 Discovery counts every distinct special-use Drafts mailbox and every listed
 case variant of `Drafts` when resolving a legacy ID. Without a special-use
 role, a unique listed spelling such as `DRAFTS` supplies the exact folder
@@ -58,6 +70,9 @@ updates such as `EXISTS` for the command’s reply. IMAP commands recognize
 the exact command tag and status token. Fresh create, create-many and follow-up
 previews open the resolved destination read-only with IMAP EXAMINE. An unavailable
 destination produces a creation error for each fresh item. Keyed replay and pending-receipt checks precede this preview check.
+
+### Resolve mailbox names
+
 Mailbox listing preserves the server's special-use `\Drafts` flag: a localized
 Drafts mailbox receives `id: drafts` and `kind: system`, whether its LIST name is
 an atom, a quoted string, or a length-prefixed literal. Repeated rows for the
@@ -79,10 +94,15 @@ the resolved server name in its selection, response, and message IDs. Search acc
 `--mailbox`, message search uses INBOX. An explicitly empty mailbox returns
 exit 2 before connecting.
 
-Tag add/remove respects the mailbox in a message ID. With `--dry-run`, neither
+## Search and tags
+
+Bridge `tag create` returns the proposed keyword with `changed: false`. Use
+`tag add` to apply it to a message. Tag add/remove respects the mailbox in a message ID. With `--dry-run`, neither
 operation issues a flag change. Search treats `--since-id N` as an inclusive
 lower bound, even when N is larger than the server's highest UID. Search text
 quotes and backslashes are escaped; control characters are rejected.
+
+## Headers and threading
 
 Outgoing messages start with `From`, `To` and `Subject` in that order.
 IMAP draft construction adds a UTC `Date` before the MIME headers. SMTP
@@ -102,6 +122,8 @@ and appends the source ID only if absent. Without a subject override, it
 keeps an existing `Re:` prefix in any capitalization or adds one if missing.
 Updates and sends preserve `In-Reply-To` and
 `References` from the draft.
+
+## Send receipts and source verification
 
 For `message send-many --idempotency-key`, a matching completed command receipt
 replays the entire stored result before the CLI checks any item keys. The
@@ -128,6 +150,8 @@ Saved source IDs and older raw item receipt IDs accept surrounding whitespace
 consistently with command ID parsing. Mailbox-name whitespace inside an ID and
 the original request payload used for conflict detection remain unchanged.
 
+## Follow-up replay
+
 For a new follow-up key, the CLI still fetches the source and validates
 the reply and its thread headers. It builds the receipt payload when
 reserving the draft. A retry verifies the source ID, ordered recipients,
@@ -144,6 +168,13 @@ saved hash. Missing or conflicting source names return `idempotency_conflict`
 New follow-up receipts record the exact source
 identity and never use this compatibility lookup. Neither compatibility replay
 nor its dry-run rewrites state or creates another draft.
+
+## Draft creation and recovery
+
+A successful APPEND needs a single valid `APPENDUID` to identify the draft.
+An accepted append without that UID leaves the result uncertain. The CLI
+does not guess the last UID or retry over SMTP. Inspect the original mailbox
+before creating another draft.
 
 Draft updates append and confirm the replacement before deleting the original.
 Deletion requires UIDPLUS or IMAP4rev2 and uses UID EXPUNGE for the selected draft. If an
@@ -184,6 +215,9 @@ including receipts for bodies containing invalid UTF-8 bytes.
 
 ## Batch retry keys
 
+For examples, see the [batch manifest guide](agent-manifest-schemas.md).
+For partial results, check the [batch exit status](#batch-exit-status) and each row’s error.
+
 `draft create-many` and `message send-many` honor each item's
 `idempotency_key`. Repeating an item with the same key and payload reuses its
 recorded outcome; changing the payload with that key reports a conflict.
@@ -205,6 +239,8 @@ key belongs to another operation, or equals the command key, leaves its body
 file or stdin unread. The command receipt remembers which rows skipped their
 bodies. On replay the next eligible row receives the same stdin bytes.
 
+### Draft body snapshots
+
 A command-level `draft create-many` key covers the manifest and the contents of
 readable `body_file` inputs on rows with recipients and a single body source. Rows
 without recipients skip their irrelevant bodies and retain the per-item
@@ -222,6 +258,8 @@ one private temporary file and load one body at a time for dispatch. Preparation
 therefore does not hold the entire batch's file contents in memory. Temporary
 disk space grows with the captured bytes, with one stored copy for repeated
 references to each regular-file path.
+
+### Draft batch checkpoint failures
 
 If a receipt write fails during `draft create-many`, `data.results` and the
 counts cover the processed rows. A reservation failure (`state_save_failed`,
@@ -245,6 +283,8 @@ failure reports that the batch receipt is visible but not confirmed durable;
 keep the original command key and manifest, since a matching retry can replay it
 and changed input can conflict. A write failure before publication reports that
 the new command key was not recorded.
+
+### Temporary storage and cleanup
 
 On Unix the temporary file has permissions `0600`, and its name must be removed
 before any draft contents are written; a failed unlink stops preparation with
@@ -283,7 +323,9 @@ partial failure, when the manifest and body contents still match. It does not re
 unfinished rows. Reconcile dispatched, pending, or uncertain items before
 changing keys or retrying them.
 
-Draft items and keyed follow-ups persist intent before dispatch and preserve
+## Delivery and recovery
+
+Keyed draft items and keyed follow-ups persist intent before dispatch and preserve
 completed or uncertain outcomes. Keyed single sends, send batches, and batch
 items also persist intent before SMTP. An unavailable state store therefore
 prevents dispatch, including on the first run. Successful sends checkpoint their
@@ -312,6 +354,8 @@ with CRLF: an EOF fragment or a bare LF cannot confirm acceptance or rejection.
 An incomplete challenge stops before the body is sent. This follows
 [RFC 5321 section 4.2](https://www.rfc-editor.org/rfc/rfc5321.html#section-4.2).
 
+### Send batch checkpoint failures
+
 If an item intent checkpoint fails in `message send-many`, the command returns
 `state_save_failed` with earlier processed outcomes in `data.results`. The error
 names the zero-based index and exact draft ID of the current row and says it was
@@ -327,6 +371,8 @@ identifies the batch receipt failure. Returned success counts describe confirmed
 SMTP acceptance, even when the corresponding receipt could not be persisted.
 Other errors that stop the item loop, including an unreadable cached outcome,
 also retain earlier processed results while keeping their original error code.
+
+### Interrupted sends
 
 If a send is interrupted, SMTP completion is unconfirmed, or a receipt cannot be
 saved, its durable pending key blocks replay with `imap_send_uncertain` and
@@ -356,6 +402,15 @@ compatible receipts before opening a Bridge connection, even when its writer
 lock is available. A missing body file remains a per-item validation error beside
 recovered IDs. If a fresh item needs an unavailable writer, the command returns
 the state error. Changed payloads still conflict.
+
+### Read-only state and replay
+
+For a Bridge batch without a command key that mixes unkeyed rows and fresh item keys,
+the CLI checkpoints its unchanged state before dispatching any row. This checks
+receipt storage even when an existing sidecar remains lockable in a read-only
+directory. A failed preflight dispatches no rows; successful local receipt and
+validation results can still be reported. Entirely unkeyed batches, batches with
+only existing terminal keys, and dry-runs do not perform this checkpoint.
 
 A new command-level key must be saved even when all item outcomes are already
 known. If it cannot be recorded, the command returns `state_save_failed` (exit 1)
@@ -392,19 +447,17 @@ manual reconciliation. It never authorizes another dispatch automatically.
 Unkeyed sends cannot provide replay protection. Reads and dry-runs do not
 initialize the state store or reserve keys.
 
-Replaying a completed command-level send batch preserves its failure exit
-status: 10 for mixed success and failure, 1 when every item failed. Pending
+### Batch exit status
+
+A completed batch with both successful and failed rows exits 10. When every
+row fails, an IMAP draft batch exits 4 and a send batch exits 1. Replaying a
+completed command receipt preserves the batch status. A command that stops
+early can report a different error and only the rows processed so far. Pending
 send recovery uses exit 4 and is checked before backend access. Failed command-level
 batches are persisted even when no message was sent. Dry-run never records a
 new send receipt.
 
-All SMTP paths, including draft fallback, use the configured operation timeout
-and explicit `bridge.tls_cert_file` trust file when provided.
-IMAP connections use the same trust file and verify the server certificate and
-configured hostname before login, including draft reads performed by send
-previews. Loopback connections require valid certificate trust too; see
-[Bridge transport behavior](config-and-transport.md) for PEM configuration.
-
+### Published receipts and failed sync
 
 If a completed send receipt is published but its directory sync fails, the CLI
 reports the publication and retains the original key. A matching single-send or

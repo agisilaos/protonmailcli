@@ -3,8 +3,7 @@
 Use one branch and worktree per implementation chat in a standard clone with
 trusted Git hooks and a trusted `origin` that uses a standard Git transport.
 Landing requires the resolved fetch and push URLs for `origin` to match.
-The primary checkout is
-the place to start or list sessions. Read-only investigations can use an
+Start or list sessions from the primary checkout. Read-only investigations can use an
 existing checkout.
 
 ## Start a chat
@@ -117,33 +116,28 @@ against disposable local Git remotes.
 
 ## Archived sessions
 
-Abandoned session checkouts are removed with `git worktree remove`, but their
-commits are kept under the `refs/archive/` namespace so nothing is lost to
-garbage collection. Two prefixes are used:
+The session commands preserve different forms of recovery data.
 
-- `refs/archive/worktree/<checkout-name>` — the HEAD of a removed session
-  checkout. Uncommitted work found in the checkout was committed first as
-  `archive(session): Capture uncommitted <checkout-name> work`.
-- `refs/archive/branch/<branch-name>` — a deleted local session branch.
+- `scripts/session end` retains the local branch and prints the path to the
+  archived checkout files.
+- `scripts/session prune --apply` records each clean landed checkout’s HEAD
+  under `refs/archive/worktree/<checkout-name>` before removal. A missing
+  checkout has no working directory to archive.
+- Older archives may include `refs/archive/branch/<branch-name>` or explicit
+  commits capturing abandoned work. Pruning never commits dirty files.
 
-These refs stay out of `git branch` and `git log` by default. List and inspect
-them with:
-
-```bash
-git for-each-ref refs/archive
-```
-
-To recover one into a working checkout:
+List archived commits with `git for-each-ref refs/archive`. To inspect one,
+replace the example checkout name below with a name from that listing and
+choose an unused destination.
 
 ```bash
-git worktree add /tmp/<name> refs/archive/worktree/<name>
+name=protonmailcli-example
+git worktree add --detach "/tmp/$name" "refs/archive/worktree/$name"
 ```
 
-Delete an archive ref once its work is confirmed landed or unwanted:
-
-```bash
-git update-ref -d refs/archive/worktree/<name>
-```
+Only delete a ref once its work is confirmed landed or unwanted. Check the
+exact ref first. For example, `git update-ref -d refs/archive/worktree/protonmailcli-example`
+deletes that one archived reference.
 
 ## Hooks
 
@@ -189,10 +183,7 @@ scripts/session prune           # propose
 scripts/session prune --apply   # carry it out
 ```
 
-`prune` removes only clean, landed worktrees. Before each removal it records
-that HEAD under `refs/archive/worktree/<name>`, so the commits survive garbage
-collection even though nothing else references them. A dirty or unlanded
-worktree is reported and kept: removing it would drop the only ref holding its
-commits, and whether that work matters is not a decision a cleanup command
-should make. Review those by hand, as [Archived sessions](#archived-sessions)
-describes.
+Review the proposal before using `--apply`. It removes clean landed
+worktrees and clears missing registrations. It keeps dirty and unlanded
+checkouts for manual review. See [Archived sessions](#archived-sessions)
+for recovery instructions.

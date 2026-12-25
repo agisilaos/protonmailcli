@@ -4,8 +4,8 @@ Use these schema files to validate batch manifests before executing CLI commands
 
 ## Files
 
-- `docs/schemas/draft-create-many.schema.json`
-- `docs/schemas/message-send-many.schema.json`
+- [Draft creation schema](schemas/draft-create-many.schema.json)
+- [Send schema](schemas/message-send-many.schema.json)
 
 ## Command syntax
 
@@ -14,6 +14,7 @@ Use these schema files to validate batch manifests before executing CLI commands
 - `cat manifest.json | protonmailcli draft create-many --stdin`
 - `cat manifest.json | protonmailcli message send-many --stdin`
 
+These forms execute the batch. Put `--dry-run` before the resource for a preview.
 Choose exactly one manifest source. Both `--stdin` and `--file -` read the
 entire manifest from standard input. Use a regular manifest file when a
 draft row needs to read its body from stdin. Both commands decode the
@@ -44,6 +45,10 @@ before it reads drafts, replays a receipt, or dispatches a row.
 Use different keys for each draft or send batch and its individual rows. Both preview and
 execution flag a row that reuses the command key.
 
+### Choosing a retry key
+
+A pending Bridge command key for the same operation triggers recovery before
+manifest validation.
 For retrying corrected rows, use item-level keys alone and omit command-level
 `--idempotency-key`. In Bridge mode, a command-level key caches the whole result,
 including partial failures. Matching input replays that result. Changing a
@@ -57,7 +62,9 @@ every successful row. If a send batch used only a command key, reconcile it and
 submit only rows confirmed unsent. For draft creation, submit only drafts
 confirmed missing. New keys cannot identify earlier successes.
 
-Build an item-only send retry manifest from the original results:
+### Building a retry manifest
+
+Build an item-only send retry manifest from the original results.
 
 - For an undispatched send row with no saved intent, retain its original item key.
 - A pending item key stops the whole retry before dispatch, even if SMTP explicitly
@@ -72,6 +79,8 @@ For send rows confirmed unsent, preview the retry manifest with
 After reviewing the preview, run
 `./protonmailcli --json --no-input --config "${BATCH_CONFIG:?}" --state "${BATCH_STATE:?}" --profile "${BATCH_PROFILE:?}" --expect-account "${BATCH_ACCOUNT:?}" message send-many --file sends-to-retry.json`.
 
+### Draft recovery and body sources
+
 For draft creation failures after dispatch, retain the state and keys and
 reconcile the outcome before retrying. If SMTP fallback was attempted, inspect
 both INBOX and Drafts: accepted delivery can remain in INBOX when the move fails.
@@ -80,7 +89,7 @@ in the error or saved recovery guidance, even if the Drafts role has moved.
 An empty current Drafts folder alone is not proof of absence. Use a fresh item key only
 for a draft confirmed missing from all those locations, and reconcile any existing
 copy without dispatching another. See the [IMAP draft recovery
-procedure](../README.md#imap-draft-identity-and-diagnostics).
+procedure](imap-workflows.md#draft-creation-and-recovery).
 
 In an item-keyed draft batch, a row whose key belongs to a different operation
 reports `idempotency_conflict` before opening its file or consuming stdin.

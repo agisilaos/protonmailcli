@@ -35,6 +35,80 @@ require_confirm_send_non_tty = true
 allow_force_send = true
 ```
 
+## Setup
+
+For an interactive session run `protonmailcli setup --interactive`.
+Setup starts from defaults and the supplied flags. Review any existing file
+before replacing it, especially custom certificate paths and safety settings.
+
+Combining `setup --interactive` with global `--no-input` or setup's
+`--non-interactive` exits 2 before reading input or writing configuration.
+
+The prompts cover profile, host, SMTP port and mode, IMAP port, username
+and password file path, in that order. Setup writes prompts to stderr. Press Enter after each answer or to accept a
+default. Only the final password-file path can end with EOF after a nonempty
+answer. Earlier EOF, a missing final answer, or a prompt or input read failure
+exits with status 1 and preserves the existing configuration.
+
+Both setup modes require SMTP and IMAP ports from 1 to 65535. An invalid port
+flag exits with status 2 before any prompts or configuration writes. In
+interactive setup, `--profile`, `--bridge-smtp-port`, and `--bridge-imap-port`
+set the defaults displayed at their prompts. Press Enter to keep a default or
+enter a decimal port in that range. Invalid port or mode answers exit 2 and
+preserve the existing configuration.
+For SMTP the number may be followed by `starttls` or `implicit`.
+See [SMTP security mode](config-and-transport.md#smtp-security-mode) to match Bridge.
+
+For unattended setup, supply the Bridge username and the path to a private
+file containing the Bridge password. Add `--smtp-implicit-tls` when Bridge
+uses SSL/TLS. Replace the sample username, file and ports with your own.
+
+```bash
+protonmailcli --json --no-input setup --non-interactive \
+  --profile default \
+  --bridge-host 127.0.0.1 \
+  --bridge-smtp-port 1025 \
+  --bridge-imap-port 1143 \
+  --username you@proton.me \
+  --smtp-password-file ~/.config/protonmailcli/bridge.pass
+```
+
+Configuration updates are written to a private temporary file beside the target,
+then replace it only after writing, syncing, and closing succeed. A failed staging
+write leaves the previous configuration readable. Saved configs use permissions
+0600. Atomic replacement does not serialize concurrent writers or guarantee
+recovery after power loss.
+
+## Settings and precedence
+
+Configuration uses TOML parsing and writing. Inline comments do not change values,
+quoted `#` characters and escaped strings are preserved, and malformed values
+(including quoted or misspelled booleans) fail configuration loading. Keep safety
+settings as TOML booleans, for example:
+
+```toml
+[safety]
+require_confirm_send_non_tty = true # require explicit confirmation
+allow_force_send = false
+```
+
+Runtime defaults use this precedence, from highest to lowest:
+
+1. Explicit CLI output/profile flags.
+2. Nonempty `PMAIL_OUTPUT`, `PMAIL_PROFILE`, and `PMAIL_TIMEOUT` environment values.
+3. Values in the configuration file.
+4. Built-in defaults (`human`, `default`, and `30s`).
+
+`PMAIL_OUTPUT` accepts `human`, `json`, or `plain`. `PMAIL_TIMEOUT` requires a
+positive Go duration such as `100ms` or `30s`. Invalid nonempty output modes and
+durations fail configuration loading. An empty environment variable leaves its
+configured value unchanged. Environment defaults are applied when configuration
+is loaded; they do not alter defaults persisted by initial setup.
+
+Invalid TOML or defaults return `config_error`. A missing file returns
+`config_missing`. For certificate trust and SMTP mode, see
+[Bridge transport](config-and-transport.md).
+
 ## Runtime credential sources
 
 Bridge credentials are resolved in this order:
@@ -50,26 +124,31 @@ only configured password source, including for `--dry-run`. A nonempty
 Username is resolved from the selected Bridge account, then auth state, then
 config. Doctor uses the same precedence.
 
-## Environment variables in active use
+Login records local session details. It checks that the password file is
+regular, readable, at most 64 KiB and nonempty after trimming. It rejects
+named pipes and devices without waiting. `doctor` uses the same reader.
+Neither command verifies the password with the server. `auth logout` marks
+the session logged out. It leaves the username and password file path in state.
+A configured credential source can still allow mail access.
 
-- `PMAIL_SMTP_PASSWORD`
-- `PMAIL_PROFILE`
-- `PMAIL_OUTPUT`
-- `PMAIL_TIMEOUT`
-- `PMAIL_USE_LOCAL_STATE` (test/local backend mode)
+Record a session and check its status.
 
-Nonempty profile/output/timeout environment values override file defaults;
-explicit CLI profile/output flags override those values. `PMAIL_TIMEOUT` must be
-a positive duration and applies to SMTP as well as IMAP. Invalid TOML or defaults
-return `config_error`, while a missing file returns `config_missing`. TOML inline
-comments do not alter boolean safety settings. See
-[configuration and Bridge transport behavior](config-and-transport.md) for certificate trust
-and accepted-send handling.
+```bash
+protonmailcli --json --no-input auth login \
+  --username you@proton.me \
+  --password-file ~/.config/protonmailcli/bridge.pass
+protonmailcli --json auth status
+```
 
-Local-state mode simulates single and bulk sends entirely in the local store.
-Login validates that a password file is regular, readable, no larger than 64 KiB,
-and contains nonempty content. Named pipes and devices are rejected without
-waiting for their contents. Credential resolution and doctor use the same reader.
+List accounts and select the intended username.
+
+```bash
+protonmailcli --json bridge account list
+protonmailcli --json bridge account use --username you@proton.me
+```
+
+Interactive login writes prompts to stderr. If a prompt cannot be written,
+login exits 1 before reading the answer or saving state.
 
 ## Secrets policy
 
@@ -77,14 +156,23 @@ waiting for their contents. Credential resolution and doctor use the same reader
 - Use password files (`--password-file`, `--smtp-password-file`) or `PMAIL_SMTP_PASSWORD` in controlled environments.
 - Never commit password files, private keys, or token material.
 
+IMAP debug logging (`PMAIL_IMAP_DEBUG=1`) omits the login exchange, including
+server text that could echo credentials. Other protocol details can still be sensitive.
+
 ## Safety policy
 
 - Redirecting stdin from a pipe, file, or `/dev/null` makes a send non-interactive.
-- Non-interactive `message send` requires `--confirm-send` unless `--force`.
+- With the default `require_confirm_send_non_tty = true`, non-interactive `message send` requires `--confirm-send` unless `--force`.
 - `--force` is allowed only when `allow_force_send = true`.
 - Use `--dry-run` in automations before mutating commands.
 - Setup previews preserve existing config, and read/preview commands do not
   initialize absent state files or directories.
+
+## State files and writer locks
+
+A new state file uses `0600`. Saves stage a replacement beside the destination.
+A failed staging write leaves the old state readable. Use the same CLI version
+for every writer to preserve locking and recovery behavior.
 
 State writes require an operating system with a Unix or Windows lock backend. Commands that update the same state file take an exclusive writer lock before loading it. If another writer is active, the second command returns exit 6 with `state_busy` and can be retried. The adjacent `.lock` file may remain after the process releases the lock. Read-only commands and dry runs can run alongside a writer.
 
@@ -105,6 +193,33 @@ preserves the previous state. An already matching group needs no reassignment. N
 rejected.
 Read-access checks retry a state inode replaced by a concurrent checkpoint;
 continued replacement returns `state_busy` rather than a permanent state error.
+### Sharing a state file on Unix
+
+A new lock is published only after its permissions are set. On macOS and
+Linux, publication can fall back to atomic no-replace rename when hard links
+are unavailable. Other Unix systems require hard links. Replacing an active
+lock could let two writers proceed, so publication fails if neither safe
+method is available.
+
+Existing locks open read/write when possible. A read-only descriptor can
+work on filesystems that permit exclusive locking that way. Otherwise the
+original permission error remains available for read-only receipt recovery.
+
+For shared state, keep the directory, state, and lock in the same shared group
+(use a setgid directory where group inheritance requires it). When changing state
+permissions or upgrading from an owner-only lock, have the lock's owner run
+a mutating command once to update its permissions before another group user writes.
+Lock files must be empty regular files without symbolic links. An abandoned
+`.state-lock-*` staging name can remain after interruption; it does not prevent
+locking the published file. Multiply linked locks are accepted only when their
+permissions already match, so permission updates cannot change another alias.
+Remove abandoned staging aliases before the lock owner changes shared permissions.
+Leave published lock files in place: deleting or replacing one while a writer is active can
+allow two writers to use different locks. Process exit releases the advisory
+lock; an existing lock file alone does not mean a writer is still active.
+
+### Other locking requirements
+
 Shared writers on AIX and Solaris need write access to the sidecar for an exclusive
 record lock. These platforms keep the compatible record lock in a subprocess of
 the same executable, so reading a body file cannot release the writer lock. The
@@ -120,6 +235,7 @@ Use the registered state filename for writes. An alternate 8.3 filename is
 rejected with the registered name in the error. The writer opens the sidecar
 without following a symbolic link and requires an empty regular file.
 
+A write-protected Windows volume still permits read-only receipt checks.
 Windows readers share the state file for replacement. On filesystems that
 support POSIX replacement, such as modern NTFS, a reader can finish on the old
 snapshot while a checkpoint publishes the next one. If the directory cannot
@@ -180,24 +296,14 @@ Keep the key and state when recovering from a checkpoint error. After a remote
 operation has completed, failure to save its result still requires reconciliation
 using the reported outcomes rather than repeating the operation.
 
-## Idempotency
+## Retry receipts
 
-Mutating IMAP/send commands support `--idempotency-key`.
+Use a distinct key for each intended operation. A matching completed receipt
+can replay the saved outcome. A changed payload conflicts. A pending Bridge
+operation requires recovery, even when its manifest is unavailable. Keep the
+original state and account when reconciling a command.
 
-Behavior:
-
-- Same key + same payload -> returns cached response.
-- Same key + different payload -> conflict response (`exit 6`).
-
-Batch manifests also honor item-level keys. An item conflict is reported in that
-item's result; mixed batches exit 10. See [IMAP workflow behavior](imap-workflows.md)
-for durable receipt handling and its limits, and
-[local command behavior](local-command-behavior.md) for offline simulation.
-
-## Release safety
-
-Before tagging a release, run:
-
-```bash
-scripts/release-check.sh
-```
+See [Bridge recovery](imap-workflows.md#batch-retry-keys),
+[manifest examples](agent-manifest-schemas.md) and
+[local replay](local-command-behavior.md) for the differences between
+command and item keys.

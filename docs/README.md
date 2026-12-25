@@ -3,26 +3,25 @@
 ## Core
 
 - [CLI specification](cli-spec.md) — commands, flags, exit codes and the JSON envelope.
-- [Current implementation state](current-state.md) — what is built, what is not, and what comes next.
-- [Config and security](config-and-security.md) — configuration files, secret handling and permissions.
-- [Testing strategy](testing-strategy.md) — test layers, invariants and gates.
+- [Capabilities and limitations](current-state.md) — which commands use Bridge and where local state matters.
+- [Config and security](config-and-security.md) — setup, configuration precedence, credentials and state permissions.
+- [Testing and verification](testing-strategy.md) — local checks, CI, live test precautions and benchmarks.
 
 ## Behavior reference
 
 - [IMAP workflows](imap-workflows.md) — draft, send, follow-up and batch flows over Bridge.
 - [IMAP safety and message decoding](imap-behavior.md) — UID validation, scoped expunge and MIME decoding.
-- [Configuration and Bridge transport behavior](config-and-transport.md) — TOML precedence and certificate trust.
+- [Bridge transport](config-and-transport.md) — certificate trust, SMTP modes and delivery acknowledgement.
 - [Local command behavior](local-command-behavior.md) — `PMAIL_USE_LOCAL_STATE` parity and preview semantics.
 
 ## Agent and schema docs
 
 - [Agent manifests and contract schemas](agent-manifest-schemas.md)
-- JSON schemas: `schemas/`
+- JSON schemas for [drafts](schemas/draft-create-many.schema.json) and [sends](schemas/message-send-many.schema.json)
 
 ## Agent configuration
 
-What the engineering skills read to find this repo's conventions. `AGENTS.md`
-summarizes each one under "Agent skills".
+See [AGENTS.md](../AGENTS.md) for the development workflow and conventions.
 
 - [Issue tracker](agents/issue-tracker.md) — issues live as GitHub issues, via `gh`.
 - [Triage labels](agents/triage-labels.md) — the five canonical triage roles.
@@ -30,10 +29,8 @@ summarizes each one under "Agent skills".
 
 ## Help snapshots
 
-- Command help snapshots: `help/`
-- `scripts/help-snapshots.txt` retains the public help topics; it is the single
-  source for which snapshots exist, so add a topic there rather than adding a
-  file by hand.
+- [Command help snapshots](help/) capture both stdout and stderr in local-state mode.
+- Add new snapshot topics to [the help manifest](../scripts/help-snapshots.txt).
 - `make update-help` explicitly refreshes stdout/stderr snapshots from a
   temporary binary, cache, config and local state.
 - `make help-script-test` checks stream capture, drift detection and cleanup.
@@ -44,8 +41,7 @@ summarizes each one under "Agent skills".
   direct landing, hooks, pruning and archived session refs.
 - `python3 -B scripts/install-hooks.py` installs the pre-commit and commit-msg
   hooks for the clone. Run it once; every worktree shares them.
-- `make verify` runs the full local gate, including executable contract
-  fixtures and the isolated local-state send dry run.
+- [Verification commands](testing-strategy.md) cover the full local gate and focused checks.
 - `python3 -B scripts/docs-reality-check.py` checks that backticked paths, Make
   targets and `PMAIL_*` variables in the docs still name something real.
   `make docs-check` runs it.
@@ -54,6 +50,6 @@ summarizes each one under "Agent skills".
 
 ## Release
 
-- Unified release workflow commands and scripts: `../README.md#release`
-- Release history: `../CHANGELOG.md`
+- [Release runbook](../RELEASING.md) covers changelog preparation, checks and publication.
+- [Release history](../CHANGELOG.md) records published changes.
 - [Interrupted release recovery](release-recovery.md) explains reported phases and retained artifacts.

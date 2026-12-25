@@ -1,14 +1,6 @@
-# protonmailcli CLI Specification (Current)
+# CLI reference
 
-## 1. Name
-
-`protonmailcli`
-
-## 2. One-liner
-
-Bridge-first Proton Mail automation CLI for humans and agents.
-
-## 3. Usage
+## Usage
 
 ```text
 protonmailcli [global flags] <resource> <action> [args]
@@ -17,7 +9,7 @@ protonmailcli doctor
 protonmailcli completion <bash|zsh|fish>
 ```
 
-## 4. Global flags
+## Global flags
 
 - `-h, --help`
 - `--version`
@@ -30,22 +22,31 @@ protonmailcli completion <bash|zsh|fish>
 - `--state <path>`
 - `--expect-account <username>` requires an exact match with the effective Bridge username for draft, message, search, mailbox, and tag commands. A mismatch exits 2 before Bridge access or receipt replay. Local-state mode rejects this option.
 
+Place global flags before the resource. Unknown flags and unexpected positional
+arguments on known leaf commands exit 2 before configuration or state access.
+A value beginning with a dash remains a value, as in `--body --json`.
+
 Command help is available before configuration, state loading or Bridge
 access. For example, `draft create --help` shows usage. In
 `draft create --subject --help`, the parser consumes `--help` as the subject
-value. A `--` terminator also ends flag parsing. Commands without a possible
-help flag skip the preliminary help parse and still validate their arguments.
-Help and validation use the longest matching command path and the flags for
-the active mode. When a possible help flag is a value, validation reuses
-the parse result, including any errors that follow the value.
+value. A `--` terminator also ends flag parsing. Offline help uses explicit output
+and profile flags or human output by default.
+It does not load saved preferences. Machine help includes `help` and `usage`.
 
-For commands such as `search messages` with no trailing arguments, the CLI
-skips an empty flag parse. Command handlers still check required options.
-For example, `draft create` still requires a recipient and a body source.
+### Shell completion
 
-## 5. Command tree
+Generate the script for your shell with `protonmailcli completion bash`,
+`protonmailcli completion zsh` or `protonmailcli completion fish`.
+Regenerate installed scripts after upgrading. Bash suggests subcommands at
+group positions, skips global flag values and stops at leaf arguments or `--`.
+It does not suggest leaf flags or dynamic IDs.
+
+## Command tree
 
 ```text
+setup
+doctor
+
 auth
   login
   status
@@ -96,7 +97,7 @@ bridge
   account use
 ```
 
-## 6. Key subcommand contracts
+## Key subcommand contracts
 
 New receipts for the literal `Drafts` mailbox use `imap-v2:Drafts:<uid>` to
 distinguish exact names from the older `imap:Drafts:<uid>` draft alias. Other
@@ -104,6 +105,9 @@ mailbox names keep `imap:<mailbox>:<uid>`. All ID flags and manifest fields acce
 both formats; reuse the returned ID unchanged.
 
 ### `setup`
+
+Non-interactive setup requires `--username`. The two mode flags are mutually
+exclusive. Global `--no-input` also conflicts with `--interactive`.
 
 - `--interactive`
 - `--non-interactive`
@@ -114,6 +118,14 @@ both formats; reuse the returned ID unchanged.
 - `--username <email>`
 - `--smtp-password-file <path>`
 - `--profile <name>`
+
+See [setup](config-and-security.md#setup) for prompt order, defaults and file handling.
+
+### `auth login|status|logout`
+
+Login accepts `--username` and `--password-file`. It saves local session details.
+See [credential sources](config-and-security.md#runtime-credential-sources)
+for account selection and password precedence.
 
 ### `bridge account list`
 
@@ -136,11 +148,20 @@ both formats; reuse the returned ID unchanged.
     either `version` or a failure `detail`. Both handshakes must succeed for
     `summary.bridge` to pass. No login or delivery is attempted.
 
-Exit behavior:
+On failure, JSON retains `data.summary`, `data.checks` and `data.doctor`.
+An invalid local trust file appears in `data.doctor.config.tlsCertFileError`
+even when TCP checks fail. See [Bridge transport](config-and-transport.md).
 
 - `0`: all groups pass
 - `3`: config/auth prerequisite failure (`doctor_prereq_failed`)
 - `4`: bridge connectivity or TLS failure (`bridge_unreachable`)
+
+### `draft list|get|delete`
+
+- Bridge `draft list` supports `--query`, `--from`, `--to`, `--after`, `--before`,
+  `--limit` and `--cursor`. Local `draft list` takes no flags.
+- Both `get` and `delete` require `--draft-id <id>`. See
+  [scoped deletion](imap-behavior.md#scoped-deletion) for server requirements.
 
 ### `draft create`
 
@@ -152,12 +173,17 @@ Exit behavior:
   - `--stdin`
 - `--idempotency-key <string>`
 
+Local `draft create` accepts repeatable `--tag`. Only Bridge accepts
+`--idempotency-key` for this command.
+
 ### `draft create-many`
 
 - exactly one of:
   - `--file <path|->`
   - `--stdin`
 - `--idempotency-key <string>`
+
+See [manifest formats and key scope](agent-manifest-schemas.md) for both batch commands. Command-level keys require Bridge mode.
 
 ### `draft update`
 
@@ -177,12 +203,18 @@ Exit behavior:
 ### `message send`
 
 - `--draft-id <id>` required
-- `--confirm-send <token>` required in non-interactive mode unless `--force`
+- `--confirm-send <token>` required by default in non-interactive mode unless policy permits and you supply `--force`
 - `--force` (subject to safety policy)
 - `--smtp-password-file <path>`
 - `--idempotency-key <string>`
 
+The local send simulation accepts no single-send key. Use item keys in
+a local batch for replay protection.
+
 ### `message send-many`
+
+Local mode accepts only the manifest source flags. Bridge also accepts the
+password file and command key below.
 
 - exactly one of:
   - `--file <path|->`
@@ -198,14 +230,20 @@ Exit behavior:
   - default recipient resolution:
     - received message: original `From`
     - sent message: original `To`
-- optional `--subject <text>` override (default: `Re: <original subject>`)
+- optional `--subject <text>` override. The default retains an existing `Re:` prefix or adds one.
 - body via exactly one of:
   - `--body <text>`
   - `--body-file <path|->`
   - `--stdin`
 - `--idempotency-key <string>`
 
+Bridge requires a source Message-ID for threading. See
+[headers and threading](imap-workflows.md#headers-and-threading).
+
 ### `search messages|drafts`
+
+The options below apply to Bridge. Local search supports `--query` only.
+See [validation order and pagination](imap-behavior.md#search-validation-order).
 
 - `--query <text>`
 - `--from <email>`
@@ -246,7 +284,21 @@ Bridge mailbox discovery accepts both unquoted and quoted names, including the m
 
 Ambiguous mailbox lookups include shell-quoted exact names for a subsequent lookup.
 
-## 7. I/O contract
+### Tags and filters
+
+| Command | Arguments |
+| --- | --- |
+| `tag list`, `filter list` | None |
+| `tag create` | `--name <name>` |
+| `tag add`, `tag remove` | `--message-id <id> --tag <name>` |
+| `filter create` | `--name <name> --contains <text> --add-tag <name>` |
+| `filter test`, `filter apply`, `filter delete` | `--filter-id <id>` |
+
+Bridge `tag list` collects user keywords from INBOX. See
+[Bridge tags](imap-workflows.md#search-and-tags) and
+[local filters](local-command-behavior.md#local-search-and-filters).
+
+## I/O contract
 
 ### stdout
 
@@ -277,13 +329,21 @@ Ambiguous mailbox lookups include shell-quoted exact names for a subsequent look
   `\n`. When a result is available, the final `data` value is compact JSON.
   For an uncertain send batch it identifies the processed rows, including
   confirmed draft IDs and the row whose delivery needs reconciliation.
-- `--json`: exactly one JSON envelope object.
+- `--json` emits one envelope for command results and command-specific help.
+  Top-level `--help` and `--version` print text even with `--json`.
 
 ### stderr
 
 - diagnostics, warnings, and hints.
 
-## 8. JSON contract
+### Output delivery failures
+
+For command results, a short or failed stdout write turns success into exit 1. An existing command
+failure keeps its status. The CLI reports the output failure on stderr and
+does not repeat the operation. If a reader closed the pipe early, a change may
+already have taken effect. Inspect the result before retrying.
+
+## JSON contract
 
 Success:
 
@@ -300,7 +360,9 @@ Success:
 }
 ```
 
-Command-specific telemetry fields for agents:
+Unset optional timestamps such as an unsent draft’s `sentAt` are omitted.
+Bridge creation paths are `imap_append` and `smtp_move_fallback`. Bridge sends
+use `smtp`. Local operations use `local_state`. Look for these fields in results.
 
 - `draft create`: `data.createPath`
 - `draft create-many`: `data.results[].createPath`
@@ -328,7 +390,11 @@ Error:
 }
 ```
 
-## 9. Exit codes
+Check `error.code` and `error.retryable` before retrying. A command error
+can also carry `data` with diagnostics or confirmed results. For an uncertain
+delivery, [reconcile the original attempt](imap-workflows.md#interrupted-sends).
+
+## Exit codes
 
 - `0` success
 - `1` runtime failure
