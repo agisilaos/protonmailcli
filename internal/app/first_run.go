@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
@@ -208,17 +209,30 @@ func (s configurationSnapshot) checkFileAuth(source, path string, lock *store.Co
 	return nil
 }
 
-// Resolve the existing prefix without creating directories during a preview.
-func prospectivePath(path string) string {
+// Keep each directory required during provisioning, even when a later
+// ".." backs out of it. Resolve existing symlinks before joining the rest.
+type setupDestination struct {
+	file string
+	dirs []string
+}
+
+func prospectiveDestination(path string) setupDestination {
 	parent, name := filepath.Split(path)
 	if parent == "" {
 		parent = "."
 	}
-	tail := name
+	var missing []string
 	for {
 		if resolved, err := filepath.EvalSymlinks(parent); err == nil {
 			if absolute, err := filepath.Abs(resolved); err == nil {
-				return filepath.Join(absolute, tail)
+				key := pathComparisonKey(absolute)
+				result := setupDestination{}
+				for i := len(missing) - 1; i >= 0; i-- {
+					absolute = filepath.Join(absolute, missing[i])
+					result.dirs = append(result.dirs, key(absolute))
+				}
+				result.file = key(filepath.Join(absolute, name))
+				return result
 			}
 		}
 		clean := parent
@@ -227,12 +241,12 @@ func prospectivePath(path string) string {
 		}
 		next, part := filepath.Split(clean)
 		if part == "" || parent == next || parent == "." {
-			return filepath.Clean(path)
+			return setupDestination{file: filepath.Clean(path)}
 		}
 		if next == "" {
 			next = "."
 		}
-		tail = filepath.Join(part, tail)
+		missing = append(missing, part)
 		parent = next
 	}
 }
@@ -242,10 +256,11 @@ func setupPathsOverlap(configPath, statePath string) bool {
 	if configPath == statePath {
 		return true
 	}
-	cfgTarget, stateTarget := prospectivePath(configPath), prospectivePath(statePath)
-	for _, c := range []string{cfgTarget, cfgTarget + ".credentials.lock"} {
-		for _, s := range []string{stateTarget, stateTarget + ".lock"} {
-			if c == s || strings.HasPrefix(c, s+string(os.PathSeparator)) || strings.HasPrefix(s, c+string(os.PathSeparator)) {
+	cfgDest, stateDest := prospectiveDestination(configPath), prospectiveDestination(statePath)
+	for _, c := range []string{cfgDest.file, cfgDest.file + ".credentials.lock"} {
+		for _, s := range []string{stateDest.file, stateDest.file + ".lock"} {
+			if c == s || strings.HasPrefix(c, s+string(os.PathSeparator)) || strings.HasPrefix(s, c+string(os.PathSeparator)) ||
+				slices.Contains(cfgDest.dirs, s) || slices.Contains(stateDest.dirs, c) {
 				return true
 			}
 		}

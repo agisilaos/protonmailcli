@@ -1058,7 +1058,7 @@ func TestFileAuthRechecksLockAlias(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(dir, "CONFIG.TOML")); err != nil {
 		t.Skip("case-sensitive volume")
 	}
-	runAuthFixture(t, []string{"--json", "--config", path, "--state", state}, 6, "auth", "logout")
+	runAuthFixture(t, []string{"--json", "--config", path, "--state", state}, 2, "auth", "logout")
 	info, err := os.Stat(path + ".credentials.lock")
 	if !os.IsNotExist(err) {
 		t.Fatalf("unexpected credential lock: %v %v", info, err)
@@ -1100,7 +1100,7 @@ func TestStateWriterRejectsLockAlias(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(dir, "CONFIG.TOML")); err != nil {
 		t.Skip("case-sensitive volume")
 	}
-	runAuthFixture(t, []string{"--json", "--config", path, "--state", state}, 6, "bridge", "account", "use", "--username", "a")
+	runAuthFixture(t, []string{"--json", "--config", path, "--state", state}, 2, "bridge", "account", "use", "--username", "a")
 	if _, err := os.Stat(state); !os.IsNotExist(err) {
 		t.Fatal("wrote state at credential lock")
 	}
@@ -1151,5 +1151,17 @@ func TestSetupRejectsAncestorDestinationsBeforeProvisioning(t *testing.T) {
 		if err != nil || len(entries) != 0 {
 			t.Fatal("created conflicting setup paths")
 		}
+	}
+}
+
+func TestSetupRejectsTemporaryAncestorCollisions(t *testing.T) {
+	dir := t.TempDir()
+	state := filepath.Join(dir, "profile")
+	for _, component := range []string{"profile", "profile.lock"} {
+		path := filepath.Join(dir, component) + "/../config.toml"
+		runAuthFixture(t, []string{"--json", "--config", path, "--state", state}, 2, "setup", "--non-interactive", "--username", "user@example.invalid")
+	}
+	if entries, err := os.ReadDir(dir); err != nil || len(entries) != 0 {
+		t.Fatal("created an intermediate directory")
 	}
 }
