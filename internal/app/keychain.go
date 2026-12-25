@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"time"
@@ -272,6 +273,17 @@ func keychainAuth(action string, args []string, g globalOptions, cfg config.Conf
 	if !vault.Supported() {
 		return nil, false, credentialError(keychain.ErrUnavailable)
 	}
+	path, err := filepath.EvalSymlinks(config.Expand(g.config))
+	if err != nil {
+		return nil, false, configurationChanged()
+	}
+	check := func() error {
+		current, err := filepath.EvalSymlinks(config.Expand(g.config))
+		if err != nil || current != path {
+			return configurationChanged()
+		}
+		return checkBridgeConfig(path, cfg.Bridge)
+	}
 	now := time.Now().UTC()
 	if action == "logout" {
 		fs, yes := logoutFlags()
@@ -295,12 +307,12 @@ func keychainAuth(action string, args []string, g globalOptions, cfg config.Conf
 				return nil, false, cliError{exit: 7, code: "confirmation_required", msg: fmt.Sprintf("Keychain logout for %q was not confirmed", user), hint: "Review --dry-run auth logout before using auth logout --yes."}
 			}
 		}
-		lock, err := lockConfiguration(g.config)
+		lock, err := lockConfiguration(path)
 		if err != nil {
 			return nil, false, err
 		}
 		defer lock.Close()
-		if err := checkBridgeConfig(g.config, cfg.Bridge); err != nil {
+		if err := check(); err != nil {
 			return nil, false, err
 		}
 		err = vault.Delete(credentialItem(cfg, user), cfg.AllowKeychainUI)
@@ -322,12 +334,11 @@ func keychainAuth(action string, args []string, g globalOptions, cfg config.Conf
 	if err != nil {
 		return nil, false, err
 	}
-	lock, err := lockConfiguration(g.config)
+	lock, err := lockConfiguration(path)
 	if err != nil {
 		return nil, false, err
 	}
 	defer lock.Close()
-	check := func() error { return checkBridgeConfig(g.config, cfg.Bridge) }
 	if err = check(); err != nil {
 		return nil, false, err
 	}
@@ -342,8 +353,7 @@ func keychainAuth(action string, args []string, g globalOptions, cfg config.Conf
 }
 
 func rememberKeychainUser(st *model.State, user string) {
-	user = strings.TrimSpace(user)
-	if user != "" && !slices.Contains(st.Bridge.KeychainUsernames, user) {
+	if strings.TrimSpace(user) != "" && !slices.Contains(st.Bridge.KeychainUsernames, user) {
 		st.Bridge.KeychainUsernames = append(st.Bridge.KeychainUsernames, user)
 	}
 }

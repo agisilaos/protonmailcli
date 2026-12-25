@@ -561,10 +561,34 @@ func TestKeychainLogoutRemembersSelectedAccount(t *testing.T) {
 		t.Fatal(err)
 	}
 	prefix := []string{"--config", path, "--state", filepath.Join(dir, "state.json"), "--json"}
-	runAuthFixture(t, prefix, 0, "bridge", "account", "use", "--username", "b@example.invalid")
+	runAuthFixture(t, prefix, 0, "bridge", "account", "use", "--username", " b@example.invalid ")
 	runAuthFixture(t, prefix, 0, "auth", "logout", "--yes")
 	runAuthFixture(t, prefix, 0, "bridge", "account", "use", "--username", cfg.Bridge.Username)
-	if out := runAuthFixture(t, prefix, 0, "bridge", "account", "list"); !strings.Contains(out, "b@example.invalid") {
+	if out := runAuthFixture(t, prefix, 0, "bridge", "account", "list"); !strings.Contains(out, " b@example.invalid ") {
 		t.Fatal(out)
+	}
+}
+
+func TestFileAuthPrivateSidecar(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "config.toml")
+	cfg := config.Default()
+	cfg.Bridge.Username = "user@example.invalid"
+	cfg.Bridge.PasswordFile = filepath.Join(dir, "password")
+	if err := os.WriteFile(cfg.Bridge.PasswordFile, []byte("fixture"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := config.Save(path, cfg); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(path, 0644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path+".credentials.lock", nil, 0000); err != nil {
+		t.Fatal(err)
+	}
+	prefix := []string{"--config", path, "--state", filepath.Join(dir, "state.json"), "--json"}
+	for _, action := range []string{"login", "logout"} {
+		runAuthFixture(t, prefix, 0, "auth", action)
 	}
 }

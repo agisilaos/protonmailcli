@@ -141,7 +141,7 @@ An unavailable Keychain cannot silently switch the account to a different source
 Setup, login, logout and migration coordinate writes with a `.credentials.lock` file beside the
 configuration file, even with separate state paths. On Unix the lock follows
 the configuration file’s read and write permissions. File login and logout can
-still save user state if the directory is read-only and no lock file exists.
+still save user state when a read-only directory or a private lock prevents locking.
 They recheck the configuration immediately before saving. Keychain setup also locks the account
 selection until the configuration has been saved. Setup exits 6 if the file changed during
 the prompts. Credential changes recheck the selected Bridge settings under the lock immediately before writing or deleting an item. Migration requires a build with native Keychain support, including
@@ -153,6 +153,8 @@ returns `auth_missing` (exit 3) with a recovery hint.
 
 Migration removes the password-file setting regardless of TOML key casing and
 checks the rewritten Bridge settings, defaults and send safety policy before replacing the configuration.
+Login and logout resolve configuration symlinks and recheck the target.
+Keychain account selection and history preserve exact usernames, including spaces.
 Use the real file path for setup and migration. Migration rejects symlinks
 even in preview and creates items atomically so concurrent imports cannot
 replace an existing password.

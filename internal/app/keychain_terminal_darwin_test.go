@@ -66,6 +66,10 @@ func TestKeychainTerminal(t *testing.T) {
 				if code := Run(append([]string{"--config", path, "--state", prefix[3]}, cmd...), os.Stdin, os.Stdout, os.Stderr); code != 0 || v.writes != 1 {
 					t.Fatal("reuse failed")
 				}
+				if err := os.Symlink(path, path+".link"); err != nil {
+					t.Fatal(err)
+				}
+				path += ".link"
 			} else if cmd[1] == "login" && v.items[credentialItem(cfg, cfg.Bridge.Username)] != "next-fixture" {
 				t.Fatal("rotation failed")
 			}
