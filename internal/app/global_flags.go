@@ -12,6 +12,7 @@ import (
 
 type globalOptions struct {
 	authWriter    *store.Writer
+	authOutcome   *string
 	mode          output.Mode
 	noInput       bool
 	profile       string

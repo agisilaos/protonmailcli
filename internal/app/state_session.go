@@ -23,7 +23,7 @@ type stateSession struct {
 
 func (a App) dispatchWithState(route commandRoute, g globalOptions, cfg config.Config) (any, error) {
 	access := route.stateAccess()
-	if access != readState && (!g.dryRun || route.resource == "auth") {
+	if route.resource == "auth" || (access != readState && !g.dryRun) {
 		resolved, err := filepath.EvalSymlinks(config.Expand(g.config))
 		if setupPathsOverlap(g.config, g.statePath) || (err == nil && setupPathsOverlap(resolved, g.statePath)) {
 			return nil, authUsage("use separate paths for configuration, state and their locks")
@@ -49,7 +49,9 @@ func (a App) dispatchWithState(route commandRoute, g globalOptions, cfg config.C
 	if s.writeErr != nil && route.resource == "auth" && (cfg.Bridge.CredentialStore == "keychain" || route.action == "migrate") {
 		return nil, s.writeErr
 	}
+	var outcome string
 	if route.resource == "auth" {
+		g.authOutcome = &outcome
 		g.authWriter = s.writer
 	}
 	fileAuth := route.resource == "auth" && (route.action == "login" || route.action == "logout") && cfg.Bridge.CredentialStore != "keychain" && !g.dryRun
@@ -90,10 +92,10 @@ func (a App) dispatchWithState(route commandRoute, g globalOptions, cfg config.C
 		}
 	}
 	if err := g.checkAuthSelection(cfg, &before); err != nil {
-		return nil, err
+		return nil, authStateFailure(err, outcome)
 	}
 	if err := s.save(); err != nil {
-		return nil, err
+		return nil, authStateFailure(err, outcome)
 	}
 	return data, nil
 }

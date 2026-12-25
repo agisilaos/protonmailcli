@@ -123,6 +123,7 @@ func TestKeychainMigrationAndLogout(t *testing.T) {
 	overlap := append([]string{}, prefix...)
 	overlap[4] = prefix[2] + ".credentials.lock"
 	runAuthFixture(t, overlap, 2, "--dry-run", "auth", "migrate", "--to", "keychain")
+	runAuthFixture(t, overlap, 2, "--dry-run", "auth", "status")
 	if _, err := os.Stat(overlap[4]); !os.IsNotExist(err) || v.reads != 0 {
 		t.Fatal("invalid preview touched locks or credentials")
 	}
@@ -999,27 +1000,48 @@ func (v stateChangeOnDelete) Delete(i keychain.Item, ui bool) error {
 	return v.memoryVault.Delete(i, ui)
 }
 
+type editOnUnlock struct{ stateChangeOnDelete }
+type editCloser func()
+
+func (edit editCloser) Close() error { edit(); return nil }
+
+func (v editOnUnlock) Lock(keychain.Item) (io.Closer, error) {
+	return editCloser(v.edit), nil
+}
+
+func (v editOnUnlock) Delete(i keychain.Item, ui bool) error {
+	return v.memoryVault.Delete(i, ui)
+}
+
 func TestKeychainLogoutRechecksAfterAuthorization(t *testing.T) {
-	v := useMemoryVault(t)
-	dir := t.TempDir()
-	path := filepath.Join(dir, "config.toml")
-	state := filepath.Join(dir, "state.json")
-	cfg := config.Default()
-	cfg.Bridge.CredentialStore = "keychain"
-	cfg.Bridge.Username = "a"
-	if err := config.Save(path, cfg); err != nil {
-		t.Fatal(err)
-	}
-	v.items[credentialItem(cfg, "a")] = "fixture-password"
-	vault = stateChangeOnDelete{v, func() {
-		if err := os.WriteFile(state, []byte(`{"bridge":{"activeUsername":"b"}}`), 0600); err != nil {
-			t.Fatal(err)
-		}
-	}}
-	out := runAuthFixture(t, []string{"--json", "--config", path, "--state", state}, 6, "auth", "logout", "--yes")
-	saved, err := store.New(state).Load()
-	if err != nil || saved.Bridge.ActiveUsername != "b" || !strings.Contains(out, "Keychain password removed") {
-		t.Fatal(out, err)
+	for _, late := range []bool{false, true} {
+		t.Run(map[bool]string{false: "during deletion", true: "before save"}[late], func(t *testing.T) {
+			v := useMemoryVault(t)
+			dir := t.TempDir()
+			path := filepath.Join(dir, "config.toml")
+			state := filepath.Join(dir, "state.json")
+			cfg := config.Default()
+			cfg.Bridge.CredentialStore = "keychain"
+			cfg.Bridge.Username = "a"
+			if err := config.Save(path, cfg); err != nil {
+				t.Fatal(err)
+			}
+			v.items[credentialItem(cfg, "a")] = "fixture-password"
+			change := stateChangeOnDelete{v, func() {
+				if err := os.WriteFile(state, []byte(`{"bridge":{"activeUsername":"b"}}`), 0600); err != nil {
+					t.Fatal(err)
+				}
+			}}
+			vault = change
+			if late {
+				vault = editOnUnlock{change}
+			}
+			out := runAuthFixture(t, []string{"--json", "--config", path, "--state", state}, 6, "auth", "logout", "--yes")
+			saved, err := store.New(state).Load()
+			if err != nil || saved.Bridge.ActiveUsername != "b" || !strings.Contains(out, "Keychain password removed") {
+				t.Fatal(out, err)
+			}
+		})
 	}
 }
 

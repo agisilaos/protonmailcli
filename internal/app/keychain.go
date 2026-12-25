@@ -320,6 +320,16 @@ func (g globalOptions) checkAuthSelection(cfg config.Config, selected *model.Sta
 	return nil
 }
 
+func authStateFailure(err error, outcome string) error {
+	var failure cliError
+	if outcome == "" || !errors.As(err, &failure) {
+		return err
+	}
+	failure.msg = outcome + ". " + failure.msg
+	failure.hint = "Local session state was not saved. Check the selected account and auth status before retrying."
+	return failure
+}
+
 func (a App) keychainAuth(action string, args []string, g globalOptions, cfg config.Config, st *model.State) (any, bool, error) {
 	user := effectiveBridgeUsername(cfg, st)
 	if useLocalStateMode() {
@@ -379,16 +389,11 @@ func (a App) keychainAuth(action string, args []string, g globalOptions, cfg con
 		return checkBridgeConfig(path, cfg.Bridge)
 	}
 	afterAuthorization := func(outcome string) error {
-		if err := check(); err != nil {
-			var conflict cliError
-			if !errors.As(err, &conflict) {
-				return err
-			}
-			conflict.msg = outcome + " for " + credentialTarget(cfg, user) + ". " + conflict.msg
-			conflict.hint = "Local session state was not saved. Check the selected account and auth status before retrying."
-			return conflict
+		detail := outcome + " for " + credentialTarget(cfg, user)
+		if g.authOutcome != nil {
+			*g.authOutcome = detail
 		}
-		return nil
+		return authStateFailure(check(), detail)
 	}
 	now := time.Now().UTC()
 	if action == "logout" {
@@ -577,6 +582,9 @@ func migrateCredentials(args []string, g globalOptions, cfg config.Config, st *m
 			return nil, false, failure(configurationChanged())
 		}
 		return nil, false, failure(err)
+	}
+	if g.authOutcome != nil {
+		*g.authOutcome = "Configuration migrated to Keychain for " + credentialTarget(cfg, user)
 	}
 	rememberKeychainUser(st, user)
 	now := time.Now().UTC()

@@ -202,7 +202,7 @@ with a different password stops migration. If the config write fails after
 the Keychain write, the saved item may already exist. Check the original file
 and retry migration. A failure to save CLI state after a Keychain change
 does not undo that change. Check `auth status` and the selected account.
-Login and logout recheck the selected account after Keychain authorization.
+Login and logout recheck the selected account after Keychain authorization and again before saving state.
 On conflict, exit 6 reports the Keychain outcome and leaves session state untouched.
 Logout removes only the selected entry and preserves other accounts’ session metadata. Any original password file, other
 accounts and Bridge sessions outside the CLI remain intact.
