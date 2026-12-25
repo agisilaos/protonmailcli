@@ -15,7 +15,7 @@ func TestResolveBridgeCredentialsPrefersActiveBridgeAccount(t *testing.T) {
 		Auth:   model.AuthState{Username: "auth@example.com"},
 		Bridge: model.BridgeState{ActiveUsername: "active@example.com"},
 	}
-	user, _, err := resolveBridgeCredentials(cfg, st, "")
+	user, _, err := (App{}).resolveBridgeCredentials(cfg, st, "")
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}

@@ -55,7 +55,7 @@ type draftIntentError struct{ cause error }
 func (e *draftIntentError) Error() string { return e.cause.Error() }
 func (e *draftIntentError) Unwrap() error { return e.cause }
 
-func (m mailTransport) saveDraftWithFallback(c imapDraftClient, cfg config.Config, st *model.State, username string, to []string, subject, body, raw string, extraHeaders map[string]string, reserve func(string) error) (draftRecord, string, error) {
+func (a App) saveDraftWithFallback(c imapDraftClient, cfg config.Config, st *model.State, username string, to []string, subject, body, raw string, extraHeaders map[string]string, reserve func(string) error) (draftRecord, string, error) {
 	mailbox, err := c.DraftMailboxName()
 	if err != nil {
 		return draftRecord{}, "", err
@@ -78,15 +78,15 @@ func (m mailTransport) saveDraftWithFallback(c imapDraftClient, cfg config.Confi
 	if err := c.ExamineDraftDestination(); err != nil {
 		return draftRecord{}, "", err
 	}
-	draft, err := m.createDraftViaMoveFallback(cfg, st, c.TLSPolicy(), mailbox, username, to, subject, body, strings.TrimSpace(os.Getenv("PMAIL_SMTP_PASSWORD")), extraHeaders)
+	draft, err := a.createDraftViaMoveFallback(cfg, st, c.TLSPolicy(), mailbox, username, to, subject, body, strings.TrimSpace(os.Getenv("PMAIL_SMTP_PASSWORD")), extraHeaders)
 	if err != nil {
 		return draftRecord{}, "", err
 	}
 	return draft, "smtp_move_fallback", nil
 }
 
-func (m mailTransport) createDraftViaMoveFallback(cfg config.Config, st *model.State, policy *bridge.TLSPolicy, draftsMailbox, username string, to []string, subject, body, envPassword string, extraHeaders map[string]string) (draftRecord, error) {
-	_, password, err := resolveBridgeCredentials(cfg, st, "")
+func (a App) createDraftViaMoveFallback(cfg config.Config, st *model.State, policy *bridge.TLSPolicy, draftsMailbox, username string, to []string, subject, body, envPassword string, extraHeaders map[string]string) (draftRecord, error) {
+	_, password, err := a.resolveBridgeCredentials(cfg, st, "")
 	if err != nil {
 		if cfg.Bridge.CredentialStore == "keychain" || strings.TrimSpace(envPassword) == "" {
 			return draftRecord{}, err
@@ -98,7 +98,7 @@ func (m mailTransport) createDraftViaMoveFallback(cfg config.Config, st *model.S
 	for k, v := range extraHeaders {
 		headers[k] = v
 	}
-	if err := m.sendSMTP(bridgeSMTPConfig(cfg, username, password, policy), bridge.SendInput{
+	if err := a.transport.sendSMTP(bridgeSMTPConfig(cfg, username, password, policy), bridge.SendInput{
 		From:         username,
 		To:           to,
 		EnvelopeTo:   []string{username},
@@ -108,7 +108,7 @@ func (m mailTransport) createDraftViaMoveFallback(cfg config.Config, st *model.S
 	}); err != nil {
 		return draftRecord{}, err
 	}
-	c2, err := m.reopenDraftClient(cfg, st, policy)
+	c2, err := a.reopenDraftClient(cfg, st, policy)
 	if err != nil {
 		return draftRecord{}, fmt.Errorf("%w: SMTP accepted fallback; %v", bridge.ErrAppendUncertain, err)
 	}

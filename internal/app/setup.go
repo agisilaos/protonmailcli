@@ -129,7 +129,7 @@ func (a App) finishSetup(g globalOptions, cfgPath string, cfg config.Config, ori
 		var outcome string
 		failure := func(err error) error { return credentialOutcome(err, outcome, cfg, cfg.Bridge.Username) }
 		if useKeychain {
-			itemLock, err := lockCredential(cfg, cfg.Bridge.Username)
+			itemLock, err := a.lockCredential(cfg, cfg.Bridge.Username)
 			if err != nil {
 				return err
 			}

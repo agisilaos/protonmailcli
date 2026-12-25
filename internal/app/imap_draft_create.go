@@ -20,7 +20,7 @@ func (a App) createIMAPDraft(c *bridge.IMAPClient, cfg config.Config, st *model.
 	reserve := func(destination string) error {
 		return reserveDraft(st, req.key, req.operation, req.payload, destination, a.checkpoint)
 	}
-	saved, path, err := a.transport.saveDraftWithFallback(c, cfg, st, m.From, m.To, m.Subject, m.Body, raw, m.ExtraHeaders, reserve)
+	saved, path, err := a.saveDraftWithFallback(c, cfg, st, m.From, m.To, m.Subject, m.Body, raw, m.ExtraHeaders, reserve)
 	var intentErr *draftIntentError
 	if errors.As(err, &intentErr) {
 		return draftResponse{}, intentErr.cause

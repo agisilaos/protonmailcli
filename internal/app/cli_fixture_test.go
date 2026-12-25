@@ -17,13 +17,23 @@ func runWorkflow(t *testing.T, args []string, input string) (int, string) {
 }
 
 func (m mailTransport) runCLI(args []string, in io.Reader, out, errw io.Writer) int {
-	return (App{transport: m, Stdin: in, Stdout: out, Stderr: errw}).run(args)
+	return (App{transport: m}).runCLI(args, in, out, errw)
+}
+
+func (a App) runCLI(args []string, in io.Reader, out, errw io.Writer) int {
+	a.Stdin, a.Stdout, a.Stderr = in, out, errw
+	return a.run(args)
 }
 
 func (m mailTransport) runWorkflow(t *testing.T, args []string, input string) (int, string) {
 	t.Helper()
+	return (App{transport: m}).runWorkflow(t, args, input)
+}
+
+func (a App) runWorkflow(t *testing.T, args []string, input string) (int, string) {
+	t.Helper()
 	var out, stderr bytes.Buffer
-	code := m.runCLI(args, strings.NewReader(input), &out, &stderr)
+	code := a.runCLI(args, strings.NewReader(input), &out, &stderr)
 	return code, out.String()
 }
 

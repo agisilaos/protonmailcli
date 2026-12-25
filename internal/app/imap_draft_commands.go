@@ -13,7 +13,7 @@ import (
 func (a App) cmdDraftIMAP(action string, args []string, g globalOptions, cfg config.Config, st *model.State) (any, bool, error) {
 	switch action {
 	case "list":
-		return listIMAPDrafts(args, cfg, st)
+		return a.listIMAPDrafts(args, cfg, st)
 	case "create":
 		return a.cmdIMAPDraftCreate(args, g, cfg, st)
 	case "create-many":
@@ -23,7 +23,7 @@ func (a App) cmdDraftIMAP(action string, args []string, g globalOptions, cfg con
 	if err != nil {
 		return nil, false, err
 	}
-	c, username, _, err := bridgeClient(cfg, st, "")
+	c, username, _, err := a.bridgeClient(cfg, st, "")
 	if err != nil {
 		return nil, false, err
 	}
@@ -51,7 +51,7 @@ func (a App) cmdDraftIMAP(action string, args []string, g globalOptions, cfg con
 	}, false, nil
 }
 
-func listIMAPDrafts(args []string, cfg config.Config, st *model.State) (any, bool, error) {
+func (a App) listIMAPDrafts(args []string, cfg config.Config, st *model.State) (any, bool, error) {
 	fs, opts := newIMAPDraftListFlags()
 	if err := fs.Parse(args); err != nil {
 		return nil, false, cliError{exit: 2, code: "usage_error", msg: err.Error()}
@@ -60,7 +60,7 @@ func listIMAPDrafts(args []string, cfg config.Config, st *model.State) (any, boo
 	if err != nil {
 		return nil, false, cliError{exit: 2, code: "validation_error", msg: err.Error()}
 	}
-	c, _, _, err := bridgeClient(cfg, st, "")
+	c, _, _, err := a.bridgeClient(cfg, st, "")
 	if err != nil {
 		return nil, false, err
 	}
@@ -100,7 +100,7 @@ func (a App) cmdIMAPDraftCreate(args []string, g globalOptions, cfg config.Confi
 	if err := a.checkStateWrite(); err != nil {
 		return nil, false, err
 	}
-	c, username, _, err := bridgeClient(cfg, st, "")
+	c, username, _, err := a.bridgeClient(cfg, st, "")
 	if err != nil {
 		return nil, false, err
 	}

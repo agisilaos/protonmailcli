@@ -10,7 +10,7 @@ import (
 	"protonmailcli/internal/model"
 )
 
-func (r commandRoute) mailbox(cfg config.Config, st *model.State) (any, bool, error) {
+func (a App) mailbox(r commandRoute, cfg config.Config, st *model.State) (any, bool, error) {
 	var name string
 	switch r.action {
 	case "resolve":
@@ -27,7 +27,7 @@ func (r commandRoute) mailbox(cfg config.Config, st *model.State) (any, bool, er
 		}
 		return mailboxAction(r.action, name, boxes, "local")
 	}
-	boxes, err := listIMAPMailboxes(cfg, st)
+	boxes, err := a.listIMAPMailboxes(cfg, st)
 	if err != nil {
 		return nil, false, err
 	}

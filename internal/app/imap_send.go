@@ -28,7 +28,7 @@ func (a App) cmdSendIMAP(args []string, g globalOptions, cfg config.Config, st *
 	if err := a.checkStateWriteForReplay(st, "message.send", opts.idempotencyKey); err != nil {
 		return nil, false, err
 	}
-	c, username, password, err := bridgeClient(cfg, st, opts.passwordFile)
+	c, username, password, err := a.bridgeClient(cfg, st, opts.passwordFile)
 	if err != nil {
 		return nil, false, err
 	}

@@ -27,7 +27,7 @@ func (a App) cmdFollowUpIMAP(args []string, g globalOptions, cfg config.Config, 
 	if err := a.checkStateWriteForReplay(st, "message.follow-up", opts.idempotencyKey); err != nil {
 		return nil, false, err
 	}
-	c, username, _, err := bridgeClient(cfg, st, "")
+	c, username, _, err := a.bridgeClient(cfg, st, "")
 	if err != nil {
 		return nil, false, err
 	}

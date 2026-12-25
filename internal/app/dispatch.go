@@ -38,13 +38,13 @@ func (a App) dispatch(route commandRoute, g globalOptions, cfg config.Config, st
 		if action != "" {
 			return nil, false, cliError{exit: 2, code: "usage_error", msg: "doctor does not take an action"}
 		}
-		return cmdDoctor(cfg, state)
+		return a.cmdDoctor(cfg, state)
 	case "auth":
 		return a.cmdAuth(action, args, g, cfg, state)
 	case "bridge":
 		return cmdBridge(action, args, cfg, state)
 	case "mailbox":
-		return route.mailbox(cfg, state)
+		return a.mailbox(route, cfg, state)
 	case "draft":
 		if route.local {
 			return a.cmdDraft(action, args, g, state)
@@ -64,7 +64,7 @@ func (a App) dispatch(route commandRoute, g globalOptions, cfg config.Config, st
 		if route.local {
 			return route.localTag(g, state)
 		}
-		return route.imapTag(g, cfg, state)
+		return a.imapTag(route, g, cfg, state)
 	case "filter":
 		return a.cmdFilter(action, args, g, state)
 	default:

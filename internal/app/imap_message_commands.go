@@ -35,7 +35,7 @@ func (a App) cmdMessageGetIMAP(args []string, cfg config.Config, st *model.State
 	if err := a.loadState(false, ""); err != nil {
 		return nil, false, err
 	}
-	c, _, _, err := bridgeClient(cfg, st, opts.passwordFile)
+	c, _, _, err := a.bridgeClient(cfg, st, opts.passwordFile)
 	if err != nil {
 		return nil, false, err
 	}

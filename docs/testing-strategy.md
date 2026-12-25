@@ -75,6 +75,13 @@ cases. Run an individual case by its original name.
 python3 tests/session-script-test.py SessionTests.test_end_refuses_a_matching_worktree_created_manually
 ```
 
+For Keychain workflows, `newKeychainApp` returns an application and its own
+in-memory credential store. Use that application for every command in a
+scenario, including retries. Set up environment variables before starting
+concurrent commands. [Keychain isolation tests](../internal/app/keychain_isolation_test.go)
+cover overlapping status reads and loss of credential access after SMTP
+accepts a fallback draft.
+
 ## Contract fixtures
 
 Run `go test ./internal/app -run TestContractFixtures -v`. The matcher checks

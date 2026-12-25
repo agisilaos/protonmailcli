@@ -26,7 +26,7 @@ func TestDraftDiscoveryFailureStopsBeforeFallback(t *testing.T) {
 	}
 	cfg := config.Default()
 	cfg.Bridge.Username = "fixture@example.invalid"
-	_, _, err := transport.saveDraftWithFallback(&unresolvedDraftClient{}, cfg, &model.State{}, cfg.Bridge.Username, nil, "", "", "", nil, nil)
+	_, _, err := (App{transport: transport}).saveDraftWithFallback(&unresolvedDraftClient{}, cfg, &model.State{}, cfg.Bridge.Username, nil, "", "", "", nil, nil)
 	if err == nil || err.Error() != "incomplete listing" {
 		t.Fatalf("discovery error=%v", err)
 	}

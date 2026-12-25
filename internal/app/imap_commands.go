@@ -9,8 +9,8 @@ import (
 	"protonmailcli/internal/model"
 )
 
-func listIMAPMailboxes(cfg config.Config, st *model.State) ([]mailboxInfo, error) {
-	c, _, _, err := bridgeClient(cfg, st, "")
+func (a App) listIMAPMailboxes(cfg config.Config, st *model.State) ([]mailboxInfo, error) {
+	c, _, _, err := a.bridgeClient(cfg, st, "")
 	if err != nil {
 		return nil, err
 	}
@@ -27,7 +27,7 @@ func listIMAPMailboxes(cfg config.Config, st *model.State) ([]mailboxInfo, error
 	return res, nil
 }
 
-func (r commandRoute) imapTag(g globalOptions, cfg config.Config, st *model.State) (any, bool, error) {
+func (a App) imapTag(r commandRoute, g globalOptions, cfg config.Config, st *model.State) (any, bool, error) {
 	switch r.action {
 	case "create":
 		name := r.stringFlag("name")
@@ -39,7 +39,7 @@ func (r commandRoute) imapTag(g globalOptions, cfg config.Config, st *model.Stat
 	default:
 		return nil, false, cliError{exit: 2, code: "usage_error", msg: "unknown tag action: " + r.action}
 	}
-	c, _, _, err := bridgeClient(cfg, st, "")
+	c, _, _, err := a.bridgeClient(cfg, st, "")
 	if err != nil {
 		return nil, false, err
 	}

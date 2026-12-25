@@ -9,11 +9,13 @@ import (
 	"golang.org/x/term"
 
 	"protonmailcli/internal/config"
+	"protonmailcli/internal/keychain"
 	"protonmailcli/internal/model"
 	"protonmailcli/internal/output"
 )
 
 type App struct {
+	vault           keychain.Store
 	transport       mailTransport
 	loadState       func(write bool, operation string, keys ...string) error
 	stateWriteError func() error

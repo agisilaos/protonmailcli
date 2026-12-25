@@ -29,7 +29,7 @@ func (g globalOptions) checkExpectedAccount(cfg config.Config, st *model.State) 
 	return nil
 }
 
-func resolveBridgeCredentials(cfg config.Config, st *model.State, passwordFileOverride string) (string, string, error) {
+func (a App) resolveBridgeCredentials(cfg config.Config, st *model.State, passwordFileOverride string) (string, string, error) {
 	username := effectiveBridgeUsername(cfg, st)
 	if username == "" {
 		return "", "", cliError{exit: 3, code: "config_error", msg: "bridge username is missing", hint: "Run setup or auth login"}
@@ -42,7 +42,7 @@ func resolveBridgeCredentials(cfg config.Config, st *model.State, passwordFileOv
 			}
 			return username, pass, nil
 		}
-		pass, err := vault.Read(credentialItem(cfg, username), cfg.AllowKeychainUI)
+		pass, err := a.credentialStore().Read(credentialItem(cfg, username), cfg.AllowKeychainUI)
 		if err != nil {
 			return "", "", credentialError(err)
 		}
@@ -63,12 +63,12 @@ func resolveBridgeCredentials(cfg config.Config, st *model.State, passwordFileOv
 	return username, password, nil
 }
 
-func bridgeClient(cfg config.Config, st *model.State, passwordFileOverride string) (*bridge.IMAPClient, string, string, error) {
-	return bridgeClientWithPolicy(cfg, st, passwordFileOverride, nil)
+func (a App) bridgeClient(cfg config.Config, st *model.State, passwordFileOverride string) (*bridge.IMAPClient, string, string, error) {
+	return a.bridgeClientWithPolicy(cfg, st, passwordFileOverride, nil)
 }
 
-func bridgeClientWithPolicy(cfg config.Config, st *model.State, passwordFileOverride string, policy *bridge.TLSPolicy) (*bridge.IMAPClient, string, string, error) {
-	username, password, err := resolveBridgeCredentials(cfg, st, passwordFileOverride)
+func (a App) bridgeClientWithPolicy(cfg config.Config, st *model.State, passwordFileOverride string, policy *bridge.TLSPolicy) (*bridge.IMAPClient, string, string, error) {
+	username, password, err := a.resolveBridgeCredentials(cfg, st, passwordFileOverride)
 	if err != nil {
 		return nil, "", "", err
 	}

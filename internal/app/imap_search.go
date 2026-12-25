@@ -25,7 +25,7 @@ func (a App) cmdSearchIMAP(action string, args []string, g globalOptions, cfg co
 			return nil, false, cliError{exit: 2, code: "validation_error", msg: "--mailbox requires a mailbox name"}
 		}
 	}
-	c, _, _, err := bridgeClient(cfg, st, "")
+	c, _, _, err := a.bridgeClient(cfg, st, "")
 	if err != nil {
 		return nil, false, err
 	}

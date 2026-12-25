@@ -186,7 +186,7 @@ func (r *draftBatchRun) dispatchDraft(i int, it draftCreateItem, payload draftCr
 		r.dispatched = true
 		return nil
 	}
-	saved, createPath, err := r.app.transport.saveDraftWithFallback(r.client, r.cfg, st, r.username, it.To, it.Subject, payload.Body, raw, nil, reserve)
+	saved, createPath, err := r.app.saveDraftWithFallback(r.client, r.cfg, st, r.username, it.To, it.Subject, payload.Body, raw, nil, reserve)
 	var intentErr *draftIntentError
 	if errors.As(err, &intentErr) {
 		message := fmt.Sprintf("could not save draft intent for batch row %d. This row was not dispatched", i)

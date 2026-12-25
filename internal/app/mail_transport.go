@@ -19,10 +19,10 @@ func (m mailTransport) sendSMTP(cfg bridge.SMTPConfig, in bridge.SendInput) erro
 	return bridge.Send(cfg, in)
 }
 
-func (m mailTransport) reopenDraftClient(cfg config.Config, st *model.State, policy *bridge.TLSPolicy) (imapDraftClient, error) {
-	if m.reconnect != nil {
-		return m.reconnect(cfg, st, policy)
+func (a App) reopenDraftClient(cfg config.Config, st *model.State, policy *bridge.TLSPolicy) (imapDraftClient, error) {
+	if a.transport.reconnect != nil {
+		return a.transport.reconnect(cfg, st, policy)
 	}
-	client, _, _, err := bridgeClientWithPolicy(cfg, st, "", policy)
+	client, _, _, err := a.bridgeClientWithPolicy(cfg, st, "", policy)
 	return client, err
 }

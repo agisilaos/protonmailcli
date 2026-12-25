@@ -68,7 +68,7 @@ func BenchmarkIMAPDraftFallback(b *testing.B) {
 			b.ReportAllocs()
 			for b.Loop() {
 				sends, secondary.moved = 0, false
-				draft, path, err := transport.saveDraftWithFallback(primary, cfg, st, cfg.Bridge.Username, to, "s", "b", "raw", nil, nil)
+				draft, path, err := (App{transport: transport}).saveDraftWithFallback(primary, cfg, st, cfg.Bridge.Username, to, "s", "b", "raw", nil, nil)
 				if draft.UID != tc.uid || path != tc.path || !errors.Is(err, tc.wantErr) || secondary.moved != (tc.appendErr == bridge.ErrAppendRejected) || sends != tc.sends {
 					b.Fatalf("uid=%q path=%q sends=%d moved=%v err=%v", draft.UID, path, sends, secondary.moved, err)
 				}

@@ -31,7 +31,7 @@ func (b *imapBatch) connect(passwordFile string) error {
 	if b.client != nil {
 		return nil
 	}
-	client, user, pass, err := bridgeClient(b.cfg, b.state, passwordFile)
+	client, user, pass, err := b.app.bridgeClient(b.cfg, b.state, passwordFile)
 	if err != nil {
 		return err
 	}

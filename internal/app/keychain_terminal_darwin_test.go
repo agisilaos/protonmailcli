@@ -37,7 +37,7 @@ func (v setupLockProbe) Add(i keychain.Item, password string, ui bool) error {
 // only synthetic credentials, a loopback TLS peer and an in-memory store.
 func TestKeychainTerminal(t *testing.T) {
 	if os.Getenv("PMAIL_TEST_TERMINAL_CHILD") == "1" {
-		v := useMemoryVault(t)
+		app, v := newKeychainApp(t)
 		peer := &workflowServer{}
 		args := imapCommandArgs(t, newWorkflowServer(t, peer))
 		cfg, err := config.Load(args[2])
@@ -47,7 +47,7 @@ func TestKeychainTerminal(t *testing.T) {
 		cfg.Bridge.SMTPPort = cfg.Bridge.IMAPPort
 		cfg.Bridge.Username = " synthetic@example.invalid "
 		dir := t.TempDir()
-		vault = setupLockProbe{v, filepath.Join(dir, "state.json"), t}
+		app.vault = setupLockProbe{v, filepath.Join(dir, "state.json"), t}
 		path := filepath.Join(dir, "config.toml")
 		for _, cmd := range [][]string{
 			{"setup", "--username", cfg.Bridge.Username, "--bridge-imap-port", fmt.Sprint(cfg.Bridge.IMAPPort), "--bridge-smtp-port", fmt.Sprint(cfg.Bridge.IMAPPort), "--tls-cert-file", cfg.Bridge.TLSCertFile},
@@ -57,12 +57,12 @@ func TestKeychainTerminal(t *testing.T) {
 			prefix := []string{"--config", path, "--state", filepath.Join(dir, "state.json")}
 			if cmd[0] == "setup" {
 				for range 2 {
-					if code := Run(append(prefix, cmd...), os.Stdin, os.Stdout, os.Stderr); code != 1 || v.writes != 0 {
+					if code := app.runCLI(append(prefix, cmd...), os.Stdin, os.Stdout, os.Stderr); code != 1 || v.writes != 0 {
 						t.Fatalf("interrupted setup exit %d", code)
 					}
 				}
 			}
-			if code := Run(append(prefix, cmd...), os.Stdin, os.Stdout, os.Stderr); code != 0 {
+			if code := app.runCLI(append(prefix, cmd...), os.Stdin, os.Stdout, os.Stderr); code != 0 {
 				t.Fatalf("%v exit %d", cmd, code)
 			}
 			if cmd[0] == "setup" {
@@ -71,7 +71,7 @@ func TestKeychainTerminal(t *testing.T) {
 					t.Fatal("setup failed")
 				}
 				path = filepath.Join(dir, "second.toml")
-				if code := Run(append([]string{"--config", path, "--state", prefix[3]}, cmd...), os.Stdin, os.Stdout, os.Stderr); code != 0 || v.writes != 1 {
+				if code := app.runCLI(append([]string{"--config", path, "--state", prefix[3]}, cmd...), os.Stdin, os.Stdout, os.Stderr); code != 0 || v.writes != 1 {
 					t.Fatal("reuse failed")
 				}
 				if err := os.Symlink(path, path+".link"); err != nil {

@@ -17,9 +17,9 @@ import (
 )
 
 type memoryVault struct {
-	items                  map[keychain.Item]string
-	denied, corrupt, ui    bool
-	reads, writes, deletes int
+	items                            map[keychain.Item]string
+	denied, corrupt, ui, unsupported bool
+	reads, writes, deletes           int
 }
 
 func (*memoryVault) Lock(keychain.Item) (io.Closer, error) {
@@ -31,7 +31,7 @@ func (v *memoryVault) Replace(i keychain.Item, password string, ui bool) error {
 	}
 	return v.Save(i, password, ui)
 }
-func (*memoryVault) Supported() bool { return true }
+func (v *memoryVault) Supported() bool { return !v.unsupported }
 
 func (v *memoryVault) Read(i keychain.Item, ui bool) (string, error) {
 	v.ui = v.ui || ui
@@ -69,19 +69,29 @@ func (v *memoryVault) Delete(i keychain.Item, ui bool) error {
 	delete(v.items, i)
 	return nil
 }
-func useMemoryVault(t *testing.T) *memoryVault {
+
+func newKeychainApp(t *testing.T) (App, *memoryVault) {
 	t.Helper()
-	prev := vault
-	v := &memoryVault{items: map[keychain.Item]string{}}
-	vault = v
-	t.Cleanup(func() { vault = prev })
 	t.Setenv("PMAIL_USE_LOCAL_STATE", "0")
-	return v
+	v := &memoryVault{items: map[keychain.Item]string{}}
+	return App{vault: v}, v
 }
-func runAuthFixture(t *testing.T, prefix []string, want int, args ...string) string {
+
+func fileAuthApp(t *testing.T) App {
+	t.Helper()
+	v := &memoryVault{items: map[keychain.Item]string{}}
+	t.Cleanup(func() {
+		if v.reads != 0 || v.writes != 0 || v.deletes != 0 {
+			t.Error("file authentication accessed Keychain")
+		}
+	})
+	return App{vault: v}
+}
+
+func (a App) runAuthFixture(t *testing.T, prefix []string, want int, args ...string) string {
 	t.Helper()
 	var out, diag bytes.Buffer
-	code := Run(append(append([]string{}, prefix...), args...), strings.NewReader(""), &out, &diag)
+	code := a.runCLI(append(append([]string{}, prefix...), args...), strings.NewReader(""), &out, &diag)
 	if code != want || strings.Contains(out.String()+diag.String(), "fixture-password") {
 		t.Fatalf("unexpected result for %q: exit %d %s %s", args, code, &out, &diag)
 	}
@@ -89,7 +99,7 @@ func runAuthFixture(t *testing.T, prefix []string, want int, args ...string) str
 }
 
 func TestKeychainMigrationAndLogout(t *testing.T) {
-	v := useMemoryVault(t)
+	app, v := newKeychainApp(t)
 	peer := &workflowServer{}
 	prefix := imapCommandArgs(t, newWorkflowServer(t, peer))
 	cfg, err := config.Load(prefix[2])
@@ -115,25 +125,25 @@ func TestKeychainMigrationAndLogout(t *testing.T) {
 	t.Setenv("PMAIL_PROFILE", "temporary")
 	user := cfg.Bridge.Username
 	item := credentialItem(cfg, user)
-	runAuthFixture(t, prefix, 0, "--dry-run", "auth", "migrate", "--to", "keychain")
-	runAuthFixture(t, prefix, 2, "--expect-account", "wrong", "auth", "migrate", "--to", "keychain")
+	app.runAuthFixture(t, prefix, 0, "--dry-run", "auth", "migrate", "--to", "keychain")
+	app.runAuthFixture(t, prefix, 2, "--expect-account", "wrong", "auth", "migrate", "--to", "keychain")
 	if cmds, _ := peer.snapshot(); len(cmds) > 0 || v.reads != 0 || v.writes != 0 {
 		t.Fatal("preview or mismatch accessed credentials")
 	}
 	overlap := append([]string{}, prefix...)
 	overlap[4] = prefix[2] + ".credentials.lock"
-	runAuthFixture(t, overlap, 2, "--dry-run", "auth", "migrate", "--to", "keychain")
-	runAuthFixture(t, overlap, 2, "--dry-run", "auth", "status")
+	app.runAuthFixture(t, overlap, 2, "--dry-run", "auth", "migrate", "--to", "keychain")
+	app.runAuthFixture(t, overlap, 2, "--dry-run", "auth", "status")
 	if _, err := os.Stat(overlap[4]); !os.IsNotExist(err) || v.reads != 0 {
 		t.Fatal("invalid preview touched locks or credentials")
 	}
 	v.corrupt = true
-	runAuthFixture(t, prefix, 3, "auth", "migrate", "--to", "keychain")
+	app.runAuthFixture(t, prefix, 3, "auth", "migrate", "--to", "keychain")
 	if c, e := config.Load(prefix[2]); e != nil || c.Bridge.PasswordFile != file || c.Bridge.CredentialStore != "" {
 		t.Fatal("premature configuration switch")
 	}
 	v.corrupt = false
-	runAuthFixture(t, prefix, 0, "--no-input", "auth", "migrate", "--to", "keychain")
+	app.runAuthFixture(t, prefix, 0, "--no-input", "auth", "migrate", "--to", "keychain")
 	if v.items[item] != "fixture-password" || v.ui {
 		t.Fatal("wrong credential or interaction")
 	}
@@ -149,7 +159,7 @@ func TestKeychainMigrationAndLogout(t *testing.T) {
 			t.Fatal("lost custom settings or persisted environment")
 		}
 	}
-	runAuthFixture(t, prefix, 0, "mailbox", "list")
+	app.runAuthFixture(t, prefix, 0, "mailbox", "list")
 	cmds, _ := peer.snapshot()
 	if !strings.Contains(strings.Join(cmds, "\n"), "fixture-password") || strings.Contains(strings.Join(cmds, "\n"), "synthetic-only") {
 		t.Fatal("wrong IMAP credential")
@@ -157,27 +167,27 @@ func TestKeychainMigrationAndLogout(t *testing.T) {
 	other := "other@example.invalid"
 	otherItem := credentialItem(cfg, other)
 	v.items[otherItem] = "second"
-	runAuthFixture(t, prefix, 0, "bridge", "account", "use", "--username", other)
-	if out := runAuthFixture(t, prefix, 0, "auth", "status"); !strings.Contains(out, other) || !strings.Contains(out, "available") {
+	app.runAuthFixture(t, prefix, 0, "bridge", "account", "use", "--username", other)
+	if out := app.runAuthFixture(t, prefix, 0, "auth", "status"); !strings.Contains(out, other) || !strings.Contains(out, "available") {
 		t.Fatal(out)
 	}
-	runAuthFixture(t, prefix, 0, "--dry-run", "auth", "logout")
-	runAuthFixture(t, prefix, 7, "--no-input", "auth", "logout")
-	runAuthFixture(t, prefix, 2, "--expect-account", user, "auth", "logout", "--yes")
+	app.runAuthFixture(t, prefix, 0, "--dry-run", "auth", "logout")
+	app.runAuthFixture(t, prefix, 7, "--no-input", "auth", "logout")
+	app.runAuthFixture(t, prefix, 2, "--expect-account", user, "auth", "logout", "--yes")
 	if v.deletes != 0 {
 		t.Fatal("unconfirmed deletion")
 	}
-	runAuthFixture(t, prefix, 0, "--expect-account", other, "--no-input", "auth", "logout", "--yes")
+	app.runAuthFixture(t, prefix, 0, "--expect-account", other, "--no-input", "auth", "logout", "--yes")
 	if v.deletes != 1 || v.items[item] == "" || v.items[otherItem] != "" || v.ui {
 		t.Fatal("wrong Keychain deletion")
 	}
-	runAuthFixture(t, prefix, 3, "mailbox", "list")
-	runAuthFixture(t, prefix, 0, "bridge", "account", "use", "--username", user)
-	runAuthFixture(t, prefix, 0, "mailbox", "list")
+	app.runAuthFixture(t, prefix, 3, "mailbox", "list")
+	app.runAuthFixture(t, prefix, 0, "bridge", "account", "use", "--username", user)
+	app.runAuthFixture(t, prefix, 0, "mailbox", "list")
 }
 
 func TestKeychainFailureAndIsolation(t *testing.T) {
-	v := useMemoryVault(t)
+	app, v := newKeychainApp(t)
 	cfg := config.Default()
 	cfg.Bridge.CredentialStore = "keychain"
 	cfg.Bridge.Username = "user@example.invalid"
@@ -193,55 +203,53 @@ func TestKeychainFailureAndIsolation(t *testing.T) {
 	} {
 		c := cfg
 		change(&c.Bridge)
-		if _, p, err := resolveBridgeCredentials(c, st, ""); err == nil || p != "" {
+		if _, p, err := app.resolveBridgeCredentials(c, st, ""); err == nil || p != "" {
 			t.Fatal("cross-account or cross-endpoint leak")
 		}
 	}
 	v.denied = true
 	cfg.AllowKeychainUI = true
-	if keychainStatus(cfg, id.Username).Status != "authorization required" || v.ui {
+	if app.keychainStatus(cfg, id.Username).Status != "authorization required" || v.ui {
 		t.Fatal("interactive status")
 	}
-	if _, ok := doctorAuthPrereqs(cfg, st); ok || v.ui {
+	if _, ok := app.doctorAuthPrereqs(cfg, st); ok || v.ui {
 		t.Fatal("interactive doctor")
 	}
 	cfg.AllowKeychainUI = false
-	if _, _, err := resolveBridgeCredentials(cfg, st, ""); err == nil || v.ui {
+	if _, _, err := app.resolveBridgeCredentials(cfg, st, ""); err == nil || v.ui {
 		t.Fatal("used environment fallback")
 	}
 
-	var transport mailTransport
-	transport.send = func(bridge.SMTPConfig, bridge.SendInput) error { t.Fatal("unexpected SMTP send"); return nil }
-	if _, err := transport.createDraftViaMoveFallback(cfg, st, nil, "Drafts", id.Username, nil, "", "", "inherited", nil); err == nil || !strings.Contains(err.Error(), "Keychain") {
+	app.transport.send = func(bridge.SMTPConfig, bridge.SendInput) error { t.Fatal("unexpected SMTP send"); return nil }
+	if _, err := app.createDraftViaMoveFallback(cfg, st, nil, "Drafts", id.Username, nil, "", "", "inherited", nil); err == nil || !strings.Contains(err.Error(), "Keychain") {
 		t.Fatal("draft fallback ignored Keychain error")
 	}
 	cfg.Bridge.TLSCertFile = filepath.Join(t.TempDir(), "missing")
 	v.denied = false
-	if err := persistCredential(cfg, id.Username, "new", false, true, func() error { return nil }); err == nil || v.writes != 0 || v.items[id] != "fixture-password" {
+	if err := app.persistCredential(cfg, id.Username, "new", false, true, func() error { return nil }); err == nil || v.writes != 0 || v.items[id] != "fixture-password" {
 		t.Fatal("unverified replacement")
 	}
 }
 
 func TestKeychainSetupPreview(t *testing.T) {
-	v := useMemoryVault(t)
+	app, v := newKeychainApp(t)
 	path := filepath.Join(t.TempDir(), "config.toml")
 	args := []string{"--config", path, "--dry-run", "setup", "--username", "user@example.invalid", "--credential-store", "keychain"}
-	want := 0
-	if !keychain.Supported {
-		want = 3
-	}
-	out := runAuthFixture(t, nil, want, args...)
-	if want == 0 && !strings.Contains(out, "macOS Keychain") {
+	v.unsupported = true
+	app.runAuthFixture(t, nil, 3, args...)
+	v.unsupported = false
+	out := app.runAuthFixture(t, nil, 0, args...)
+	if !strings.Contains(out, "macOS Keychain") {
 		t.Fatal(out)
 	}
 	if _, err := os.Stat(path); !os.IsNotExist(err) || v.writes != 0 || v.reads != 0 {
 		t.Fatal("setup preview changed credentials")
 	}
-	runAuthFixture(t, args, 2, "--smtp-password-file", "unused")
+	app.runAuthFixture(t, args, 2, "--smtp-password-file", "unused")
 }
 
 func TestSetupCannotDowngradeUnreadableStore(t *testing.T) {
-	useMemoryVault(t)
+	app, _ := newKeychainApp(t)
 	for _, tc := range []struct{ env, value, config string }{
 		{"PMAIL_TIMEOUT", "invalid", "credential_store = 'keychain'"},
 		{"PMAIL_OUTPUT", "invalid", "credential_store = 'keychain'"},
@@ -254,7 +262,7 @@ func TestSetupCannotDowngradeUnreadableStore(t *testing.T) {
 			if err := os.WriteFile(path, []byte(before), 0600); err != nil {
 				t.Fatal(err)
 			}
-			runAuthFixture(t, nil, 3, "--config", path, "--no-input", "setup", "--username", "user@example.invalid")
+			app.runAuthFixture(t, nil, 3, "--config", path, "--no-input", "setup", "--username", "user@example.invalid")
 			if b, err := os.ReadFile(path); err != nil || string(b) != before {
 				t.Fatal("configuration overwritten")
 			}
@@ -270,8 +278,8 @@ func (v competingVault) Add(i keychain.Item, password string, ui bool) error {
 }
 
 func TestMigrationPreservesConcurrentCredential(t *testing.T) {
-	v := useMemoryVault(t)
-	vault = competingVault{v}
+	app, v := newKeychainApp(t)
+	app.vault = competingVault{v}
 	args := imapCommandArgs(t, newWorkflowServer(t, &workflowServer{}))
 	cfg, err := config.Load(args[2])
 	if err != nil {
@@ -284,7 +292,7 @@ func TestMigrationPreservesConcurrentCredential(t *testing.T) {
 	if err := config.Save(args[2], cfg); err != nil {
 		t.Fatal(err)
 	}
-	runAuthFixture(t, args, 2, "auth", "migrate", "--to", "keychain")
+	app.runAuthFixture(t, args, 2, "auth", "migrate", "--to", "keychain")
 	if v.writes != 0 || v.items[credentialItem(cfg, cfg.Bridge.Username)] != "concurrent" {
 		t.Fatal("replaced concurrent credential")
 	}
@@ -294,14 +302,14 @@ func TestMigrationPreservesConcurrentCredential(t *testing.T) {
 }
 
 func TestMigrationRejectsSymlinkBeforeCredentialAccess(t *testing.T) {
-	v := useMemoryVault(t)
+	app, v := newKeychainApp(t)
 	dir := t.TempDir()
 	link := filepath.Join(dir, "link")
 	if err := os.Symlink(filepath.Join(dir, "missing"), link); err != nil {
 		t.Skip(err)
 	}
 	for _, args := range [][]string{{"--dry-run"}, nil} {
-		runAuthFixture(t, args, 3, "--config", link, "--state", filepath.Join(dir, "state"), "auth", "migrate", "--to", "keychain")
+		app.runAuthFixture(t, args, 3, "--config", link, "--state", filepath.Join(dir, "state"), "auth", "migrate", "--to", "keychain")
 	}
 	if v.reads != 0 || v.writes != 0 {
 		t.Fatal("accessed Keychain")
@@ -321,7 +329,7 @@ func (r *editDuringSetup) Read(p []byte) (int, error) {
 	return r.Reader.Read(p)
 }
 func TestSetupRejectsConcurrentMigration(t *testing.T) {
-	useMemoryVault(t)
+	app, _ := newKeychainApp(t)
 	path := filepath.Join(t.TempDir(), "config.toml")
 	cfg := config.Default()
 	if err := config.Save(path, cfg); err != nil {
@@ -333,7 +341,7 @@ func TestSetupRejectsConcurrentMigration(t *testing.T) {
 		}
 	}}
 	var out, diag bytes.Buffer
-	if code := Run([]string{"--config", path, "setup", "--interactive"}, input, &out, &diag); code != 6 || !strings.Contains(out.String(), "config_changed") {
+	if code := app.runCLI([]string{"--config", path, "setup", "--interactive"}, input, &out, &diag); code != 6 || !strings.Contains(out.String(), "config_changed") {
 		t.Fatalf("exit %d: %s %s", code, &out, &diag)
 	}
 	if got, e := config.Load(path); e != nil || got.Bridge.CredentialStore != "keychain" {
@@ -341,13 +349,13 @@ func TestSetupRejectsConcurrentMigration(t *testing.T) {
 	}
 }
 func TestLogoutEOFIsNotConfirmation(t *testing.T) {
-	v := useMemoryVault(t)
+	app, v := newKeychainApp(t)
 	cfg := config.Default()
 	cfg.Bridge.Username = "user@example.invalid"
 	cfg.AllowKeychainUI = true
 	for _, answer := range []string{"", "y"} {
-		a := App{Stdin: strings.NewReader(answer), Stderr: &bytes.Buffer{}}
-		_, _, err := a.keychainAuth("logout", nil, globalOptions{}, cfg, &model.State{})
+		app.Stdin, app.Stderr = strings.NewReader(answer), &bytes.Buffer{}
+		_, _, err := app.keychainAuth("logout", nil, globalOptions{}, cfg, &model.State{})
 		if ce, ok := err.(cliError); !ok || ce.exit != 7 || v.deletes != 0 {
 			t.Fatalf("EOF: %v", err)
 		}
@@ -361,7 +369,7 @@ func TestUnsupportedMigrationDoesNotPreviewOrReadFile(t *testing.T) {
 	cfg.Bridge.Username = "user@example.invalid"
 	cfg.Bridge.PasswordFile = filepath.Join(t.TempDir(), "does-not-exist")
 	for _, preview := range []bool{true, false} {
-		_, _, err := migrateCredentials([]string{"--to", "keychain"}, globalOptions{dryRun: preview}, cfg, &model.State{})
+		_, _, err := (App{}).migrateCredentials([]string{"--to", "keychain"}, globalOptions{dryRun: preview}, cfg, &model.State{})
 		if ce, ok := err.(cliError); !ok || ce.exit != 3 || ce.msg != keychain.ErrUnavailable.Error() {
 			t.Fatalf("preview %t: %v", preview, err)
 		}
@@ -369,7 +377,7 @@ func TestUnsupportedMigrationDoesNotPreviewOrReadFile(t *testing.T) {
 }
 
 func TestLogoutRechecksConfirmedEndpoint(t *testing.T) {
-	v := useMemoryVault(t)
+	app, v := newKeychainApp(t)
 	cfg := config.Default()
 	cfg.Bridge.Username = "user@example.invalid"
 	cfg.Bridge.CredentialStore = "keychain"
@@ -378,7 +386,7 @@ func TestLogoutRechecksConfirmedEndpoint(t *testing.T) {
 	if err := config.Save(path, cfg); err != nil {
 		t.Fatal(err)
 	}
-	out := runAuthFixture(t, []string{"--config", path, "--state", path + ".state", "--json"}, 0, "--dry-run", "auth", "logout")
+	out := app.runAuthFixture(t, []string{"--config", path, "--state", path + ".state", "--json"}, 0, "--dry-run", "auth", "logout")
 	for _, field := range []string{`"host":"127.0.0.1"`, `"imapPort":1143`, `"smtpPort":1025`, cfg.Bridge.Username} {
 		if !strings.Contains(out, field) {
 			t.Fatal(out)
@@ -392,14 +400,14 @@ func TestLogoutRechecksConfirmedEndpoint(t *testing.T) {
 		}
 	}}
 	var prompt bytes.Buffer
-	a := App{Stdin: input, Stderr: &prompt}
-	_, _, err := a.keychainAuth("logout", nil, globalOptions{config: path}, cfg, &model.State{})
+	app.Stdin, app.Stderr = input, &prompt
+	_, _, err := app.keychainAuth("logout", nil, globalOptions{config: path}, cfg, &model.State{})
 	if ce, ok := err.(cliError); !ok || ce.exit != 6 || v.deletes != 0 || !strings.Contains(prompt.String(), "IMAP 1143, SMTP 1025") {
 		t.Fatalf("err %v prompt %s", err, &prompt)
 	}
 }
 func TestKeychainWriteRechecksAfterVerification(t *testing.T) {
-	v := useMemoryVault(t)
+	app, v := newKeychainApp(t)
 	peer := &workflowServer{}
 	args := imapCommandArgs(t, newWorkflowServer(t, peer))
 	cfg, err := config.Load(args[2])
@@ -407,7 +415,7 @@ func TestKeychainWriteRechecksAfterVerification(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, replace := range []bool{false, true} {
-		err := persistCredential(cfg, cfg.Bridge.Username, "fixture-password", false, replace, func() error {
+		err := app.persistCredential(cfg, cfg.Bridge.Username, "fixture-password", false, replace, func() error {
 			cmds, _ := peer.snapshot()
 			if !strings.Contains(strings.Join(cmds, " "), "LOGIN") {
 				t.Fatal("expected verification before check")
@@ -421,7 +429,7 @@ func TestKeychainWriteRechecksAfterVerification(t *testing.T) {
 }
 
 func TestKeychainStatusPreviewAndLogoutNotice(t *testing.T) {
-	v := useMemoryVault(t)
+	app, v := newKeychainApp(t)
 	cfg := config.Default()
 	cfg.Bridge.CredentialStore = "keychain"
 	cfg.Bridge.Username = "user@example.invalid"
@@ -431,12 +439,12 @@ func TestKeychainStatusPreviewAndLogoutNotice(t *testing.T) {
 		t.Fatal(err)
 	}
 	prefix := []string{"--json", "--config", path, "--state", filepath.Join(dir, "state.json")}
-	out := runAuthFixture(t, prefix, 0, "--dry-run", "auth", "status")
+	out := app.runAuthFixture(t, prefix, 0, "--dry-run", "auth", "status")
 	if !strings.Contains(out, `"action":"status"`) || v.reads != 0 {
 		t.Fatal(out)
 	}
 	var result, diag bytes.Buffer
-	code := Run(append(prefix, "--no-input", "auth", "logout", "--yes"), strings.NewReader(""), &result, &diag)
+	code := app.runCLI(append(prefix, "--no-input", "auth", "logout", "--yes"), strings.NewReader(""), &result, &diag)
 	if code != 0 || v.deletes != 1 || !strings.Contains(diag.String(), credentialTarget(cfg, cfg.Bridge.Username)) {
 		t.Fatalf("exit %d, diagnostics %s", code, &diag)
 	}
@@ -458,7 +466,7 @@ func TestFileAuthRejectsConcurrentMigration(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, action := range []string{"login", "logout"} {
-		_, err := (App{}).dispatchWithState(commandRoute{resource: "auth", action: action}, g, cfg)
+		_, err := fileAuthApp(t).dispatchWithState(commandRoute{resource: "auth", action: action}, g, cfg)
 		if e, ok := err.(cliError); !ok || e.code != "config_changed" {
 			t.Fatalf("%s: %v", action, err)
 		}
@@ -469,11 +477,12 @@ func TestFileAuthRejectsConcurrentMigration(t *testing.T) {
 }
 
 func TestKeychainDraftFallbackAuthError(t *testing.T) {
-	useMemoryVault(t).denied = true
+	app, v := newKeychainApp(t)
+	v.denied = true
 	cfg := config.Default()
 	cfg.Bridge.CredentialStore = "keychain"
 	cfg.Bridge.Username = "user@example.invalid"
-	_, err := mailTransport{}.createDraftViaMoveFallback(cfg, &model.State{}, nil, "Drafts", cfg.Bridge.Username, nil, "", "", "", nil)
+	_, err := app.createDraftViaMoveFallback(cfg, &model.State{}, nil, "Drafts", cfg.Bridge.Username, nil, "", "", "", nil)
 	if err == nil {
 		t.Fatal("expected credential failure")
 	}
@@ -516,7 +525,7 @@ func TestFileAuthReadOnlyConfigDirectory(t *testing.T) {
 	defer os.Chmod(dir, 0700)
 	prefix := []string{"--config", path, "--state", filepath.Join(t.TempDir(), "state.json"), "--json"}
 	for _, action := range []string{"login", "logout"} {
-		runAuthFixture(t, prefix, 0, "auth", action)
+		fileAuthApp(t).runAuthFixture(t, prefix, 0, "auth", action)
 	}
 }
 
@@ -557,18 +566,18 @@ func TestFileAuthHardLinkedConfig(t *testing.T) {
 	}
 	prefix := []string{"--config", path, "--state", filepath.Join(dir, "state.json"), "--json"}
 	for _, action := range []string{"login", "logout"} {
-		runAuthFixture(t, prefix, 0, "auth", action)
+		fileAuthApp(t).runAuthFixture(t, prefix, 0, "auth", action)
 	}
 	lock, err := lockConfiguration(path)
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer lock.Close()
-	runAuthFixture(t, prefix, 6, "auth", "logout")
+	fileAuthApp(t).runAuthFixture(t, prefix, 6, "auth", "logout")
 }
 
 func TestKeychainLogoutRemembersSelectedAccount(t *testing.T) {
-	useMemoryVault(t)
+	app, _ := newKeychainApp(t)
 	dir := t.TempDir()
 	path := filepath.Join(dir, "config.toml")
 	cfg := config.Default()
@@ -578,10 +587,10 @@ func TestKeychainLogoutRemembersSelectedAccount(t *testing.T) {
 		t.Fatal(err)
 	}
 	prefix := []string{"--config", path, "--state", filepath.Join(dir, "state.json"), "--json"}
-	runAuthFixture(t, prefix, 0, "bridge", "account", "use", "--username", " b@example.invalid ")
-	runAuthFixture(t, prefix, 0, "auth", "logout", "--yes")
-	runAuthFixture(t, prefix, 0, "bridge", "account", "use", "--username", cfg.Bridge.Username)
-	if out := runAuthFixture(t, prefix, 0, "bridge", "account", "list"); !strings.Contains(out, " b@example.invalid ") {
+	app.runAuthFixture(t, prefix, 0, "bridge", "account", "use", "--username", " b@example.invalid ")
+	app.runAuthFixture(t, prefix, 0, "auth", "logout", "--yes")
+	app.runAuthFixture(t, prefix, 0, "bridge", "account", "use", "--username", cfg.Bridge.Username)
+	if out := app.runAuthFixture(t, prefix, 0, "bridge", "account", "list"); !strings.Contains(out, " b@example.invalid ") {
 		t.Fatal(out)
 	}
 }
@@ -606,18 +615,18 @@ func TestFileAuthPrivateSidecar(t *testing.T) {
 	}
 	prefix := []string{"--config", path, "--state", filepath.Join(dir, "state.json"), "--json"}
 	for _, action := range []string{"login", "logout"} {
-		runAuthFixture(t, prefix, 0, "auth", action)
+		fileAuthApp(t).runAuthFixture(t, prefix, 0, "auth", action)
 	}
 }
 
 func TestKeychainSMTPPasswordPreserved(t *testing.T) {
-	v := useMemoryVault(t)
+	app, v := newKeychainApp(t)
 	args := imapCommandArgs(t, newWorkflowServer(t, &workflowServer{}))
 	cfg, err := config.Load(args[2])
 	if err != nil {
 		t.Fatal(err)
 	}
-	out := runAuthFixture(t, args, 0, "bridge", "account", "list")
+	out := app.runAuthFixture(t, args, 0, "bridge", "account", "list")
 	if !strings.Contains(out, `"active":"`+cfg.Bridge.Username+`"`) {
 		t.Fatal(out)
 	}
@@ -629,15 +638,14 @@ func TestKeychainSMTPPasswordPreserved(t *testing.T) {
 	v.items[credentialItem(cfg, cfg.Bridge.Username)] = password
 
 	called := false
-	var transport mailTransport
-	transport.send = func(got bridge.SMTPConfig, _ bridge.SendInput) error {
+	app.transport.send = func(got bridge.SMTPConfig, _ bridge.SendInput) error {
 		called = true
 		if got.Password != password {
 			t.Fatal("SMTP password changed")
 		}
 		return nil
 	}
-	code, _ := transport.runWorkflow(t, append(args, "message", "send-many", "--stdin"), `[{"draft_id":"41","confirm_send":"41"}]`)
+	code, _ := app.runWorkflow(t, append(args, "message", "send-many", "--stdin"), `[{"draft_id":"41","confirm_send":"41"}]`)
 	if code != 0 || !called {
 		t.Fatalf("SMTP fixture exit %d", code)
 	}
@@ -776,7 +784,7 @@ func TestFileAuthGuardedLogoutRejectsDifferentSession(t *testing.T) {
 	st.Bridge.ActiveUsername = "b"
 	st.Auth.Username = "a"
 	st.Auth.LoggedIn = true
-	_, changed, err := (App{}).cmdAuth("logout", nil, globalOptions{expectAccount: "b"}, cfg, st)
+	_, changed, err := fileAuthApp(t).cmdAuth("logout", nil, globalOptions{expectAccount: "b"}, cfg, st)
 	if e, ok := err.(cliError); !ok || e.exit != 2 || changed || !st.Auth.LoggedIn {
 		t.Fatal("wrong session logged out")
 	}
@@ -824,7 +832,7 @@ func (v migrationEditVault) Add(i keychain.Item, password string, ui bool) error
 func TestMigrationRechecksBothSourceFiles(t *testing.T) {
 	for _, kind := range []string{"password", "replacement", "safety", "whitespace"} {
 		t.Run(kind, func(t *testing.T) {
-			v := useMemoryVault(t)
+			app, v := newKeychainApp(t)
 			args := imapCommandArgs(t, newWorkflowServer(t, &workflowServer{}))
 			cfg, err := config.Load(args[2])
 			if err != nil {
@@ -838,7 +846,7 @@ func TestMigrationRechecksBothSourceFiles(t *testing.T) {
 			if err := config.Save(args[2], cfg); err != nil {
 				t.Fatal(err)
 			}
-			vault = migrationEditVault{v, func() {
+			app.vault = migrationEditVault{v, func() {
 				switch kind {
 				case "safety":
 					cfg.Safety.AllowForceSend = false
@@ -856,7 +864,7 @@ func TestMigrationRechecksBothSourceFiles(t *testing.T) {
 					t.Fatal(err)
 				}
 			}}
-			runAuthFixture(t, args, 6, "auth", "migrate", "--to", "keychain")
+			app.runAuthFixture(t, args, 6, "auth", "migrate", "--to", "keychain")
 			got, err := config.Load(args[2])
 			if err != nil || got.Bridge != cfg.Bridge || got.Safety != cfg.Safety {
 				t.Fatal("overwrote changed source")
@@ -867,7 +875,7 @@ func TestMigrationRechecksBothSourceFiles(t *testing.T) {
 
 func TestKeychainReuseRechecksSharedItem(t *testing.T) {
 	for _, remove := range []bool{false, true} {
-		v := useMemoryVault(t)
+		app, v := newKeychainApp(t)
 		args := imapCommandArgs(t, newWorkflowServer(t, &workflowServer{}))
 		cfg, err := config.Load(args[2])
 		if err != nil {
@@ -883,8 +891,8 @@ func TestKeychainReuseRechecksSharedItem(t *testing.T) {
 				v.items[item] = "rotated"
 			}
 		}}
-		a := App{Stdin: input, Stderr: &bytes.Buffer{}}
-		check, outcome, err := a.setupKeychain(cfg, func() error { return nil })
+		app.Stdin, app.Stderr = input, &bytes.Buffer{}
+		check, outcome, err := app.setupKeychain(cfg, func() error { return nil })
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -897,7 +905,7 @@ func TestKeychainReuseRechecksSharedItem(t *testing.T) {
 func TestKeychainReplacementRechecksOriginal(t *testing.T) {
 	for _, interactive := range []bool{false, true} {
 		for _, remove := range []bool{true, false} {
-			v := useMemoryVault(t)
+			app, v := newKeychainApp(t)
 			args := imapCommandArgs(t, newWorkflowServer(t, &workflowServer{}))
 			cfg, err := config.Load(args[2])
 			if err != nil {
@@ -907,8 +915,8 @@ func TestKeychainReplacementRechecksOriginal(t *testing.T) {
 			if !remove {
 				v.items[item] = "rotated"
 			}
-			check := func() error { return verifyCredential(item, "original", interactive, func() error { return nil }) }
-			err = persistCredential(cfg, cfg.Bridge.Username, "fixture-password", interactive, true, check)
+			check := func() error { return app.verifyCredential(item, "original", interactive, func() error { return nil }) }
+			err = app.persistCredential(cfg, cfg.Bridge.Username, "fixture-password", interactive, true, check)
 			if err == nil || v.writes != 0 || v.ui != interactive || v.reads != 1 {
 				t.Fatalf("replacement check failed: %v", err)
 			}
@@ -924,7 +932,7 @@ func TestSetupRejectsCoincidentPaths(t *testing.T) {
 		t.Skip(err)
 	}
 	for _, state := range []string{path, filepath.Join(link, "shared"), path + ".credentials.lock"} {
-		runAuthFixture(t, []string{"--config", path, "--state", state, "--json"}, 2, "setup", "--non-interactive", "--username", "user@example.invalid")
+		fileAuthApp(t).runAuthFixture(t, []string{"--config", path, "--state", state, "--json"}, 2, "setup", "--non-interactive", "--username", "user@example.invalid")
 		if _, err := os.Stat(path); !os.IsNotExist(err) {
 			t.Fatal("published conflicting setup")
 		}
@@ -932,7 +940,7 @@ func TestSetupRejectsCoincidentPaths(t *testing.T) {
 }
 
 func TestKeychainLogoutPreservesOtherSession(t *testing.T) {
-	useMemoryVault(t)
+	app, _ := newKeychainApp(t)
 	path := filepath.Join(t.TempDir(), "config.toml")
 	cfg := config.Default()
 	cfg.Bridge.CredentialStore = "keychain"
@@ -943,8 +951,8 @@ func TestKeychainLogoutPreservesOtherSession(t *testing.T) {
 	st.Auth.Username = "a"
 	st.Auth.LoggedIn = true
 	st.Bridge.ActiveUsername = "b"
-	a := App{Stderr: &bytes.Buffer{}}
-	_, _, err := a.keychainAuth("logout", []string{"--yes"}, globalOptions{config: path}, cfg, st)
+	app.Stderr = &bytes.Buffer{}
+	_, _, err := app.keychainAuth("logout", []string{"--yes"}, globalOptions{config: path}, cfg, st)
 	if err != nil || !st.Auth.LoggedIn || st.Auth.LastLogoutAt != nil {
 		t.Fatalf("unrelated session changed: %v", err)
 	}
@@ -966,7 +974,7 @@ func TestSetupPathCaseMatchesFilesystem(t *testing.T) {
 }
 
 func TestKeychainHumanMigrationSummary(t *testing.T) {
-	useMemoryVault(t)
+	app, _ := newKeychainApp(t)
 	args := imapCommandArgs(t, newWorkflowServer(t, &workflowServer{}))
 	cfg, err := config.Load(args[2])
 	if err != nil {
@@ -980,11 +988,11 @@ func TestKeychainHumanMigrationSummary(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Setenv("PMAIL_OUTPUT", "human")
-	out := runAuthFixture(t, args[1:], 0, "auth", "migrate", "--to", "keychain")
+	out := app.runAuthFixture(t, args[1:], 0, "auth", "migrate", "--to", "keychain")
 	if !strings.Contains(out, credentialTarget(cfg, cfg.Bridge.Username)) || !strings.Contains(out, "password file was retained") {
 		t.Fatal(out)
 	}
-	out = runAuthFixture(t, args[1:], 0, "auth", "logout", "--yes")
+	out = app.runAuthFixture(t, args[1:], 0, "auth", "logout", "--yes")
 	if !strings.Contains(out, "Signed out") || !strings.Contains(out, cfg.Bridge.Username) {
 		t.Fatal(out)
 	}
@@ -1033,7 +1041,7 @@ func (v editBeforeSave) Delete(i keychain.Item, ui bool) error {
 func TestKeychainLogoutRechecksAfterAuthorization(t *testing.T) {
 	for _, late := range []bool{false, true} {
 		t.Run(map[bool]string{false: "during deletion", true: "before save"}[late], func(t *testing.T) {
-			v := useMemoryVault(t)
+			app, v := newKeychainApp(t)
 			dir := t.TempDir()
 			path := filepath.Join(dir, "config.toml")
 			state := filepath.Join(dir, "state.json")
@@ -1049,11 +1057,11 @@ func TestKeychainLogoutRechecksAfterAuthorization(t *testing.T) {
 					t.Fatal(err)
 				}
 			}}
-			vault = change
+			app.vault = change
 			if late {
-				vault = editBeforeSave{change}
+				app.vault = editBeforeSave{change}
 			}
-			out := runAuthFixture(t, []string{"--json", "--config", path, "--state", state}, 6, "auth", "logout", "--yes")
+			out := app.runAuthFixture(t, []string{"--json", "--config", path, "--state", state}, 6, "auth", "logout", "--yes")
 			saved, err := store.New(state).Load()
 			if err != nil || saved.Bridge.ActiveUsername != "b" || !strings.Contains(out, "Keychain password removed") {
 				t.Fatal(out, err)
@@ -1084,7 +1092,7 @@ func TestFileAuthRejectsStateAtConfigurationLock(t *testing.T) {
 	}
 	state := path + ".credentials.lock"
 	for _, action := range []string{"login", "logout"} {
-		runAuthFixture(t, []string{"--json", "--config", path, "--state", state}, 2, "auth", action)
+		fileAuthApp(t).runAuthFixture(t, []string{"--json", "--config", path, "--state", state}, 2, "auth", action)
 		for _, p := range []string{state, state + ".lock"} {
 			if _, err := os.Stat(p); !os.IsNotExist(err) {
 				t.Fatal("created lock before overlap check")
@@ -1103,7 +1111,7 @@ func TestFileAuthRechecksLockAlias(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(dir, "CONFIG.TOML")); err != nil {
 		t.Skip("case-sensitive volume")
 	}
-	runAuthFixture(t, []string{"--json", "--config", path, "--state", state}, 2, "auth", "logout")
+	fileAuthApp(t).runAuthFixture(t, []string{"--json", "--config", path, "--state", state}, 2, "auth", "logout")
 	info, err := os.Stat(path + ".credentials.lock")
 	if !os.IsNotExist(err) {
 		t.Fatalf("unexpected credential lock: %v %v", info, err)
@@ -1145,14 +1153,14 @@ func TestStateWriterRejectsLockAlias(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(dir, "CONFIG.TOML")); err != nil {
 		t.Skip("case-sensitive volume")
 	}
-	runAuthFixture(t, []string{"--json", "--config", path, "--state", state}, 2, "bridge", "account", "use", "--username", "a")
+	fileAuthApp(t).runAuthFixture(t, []string{"--json", "--config", path, "--state", state}, 2, "bridge", "account", "use", "--username", "a")
 	if _, err := os.Stat(state); !os.IsNotExist(err) {
 		t.Fatal("wrote state at credential lock")
 	}
 }
 
 func TestKeychainLogoutPreservesConcurrentHistory(t *testing.T) {
-	v := useMemoryVault(t)
+	app, v := newKeychainApp(t)
 	dir := t.TempDir()
 	path := filepath.Join(dir, "config.toml")
 	state := filepath.Join(dir, "state.json")
@@ -1162,12 +1170,12 @@ func TestKeychainLogoutPreservesConcurrentHistory(t *testing.T) {
 	if err := config.Save(path, cfg); err != nil {
 		t.Fatal(err)
 	}
-	vault = stateChangeOnDelete{v, func() {
+	app.vault = stateChangeOnDelete{v, func() {
 		if err := os.WriteFile(state, []byte(`{"bridge":{"keychainUsernames":["new"]}}`), 0600); err != nil {
 			t.Fatal(err)
 		}
 	}}
-	runAuthFixture(t, []string{"--json", "--config", path, "--state", state}, 6, "auth", "logout", "--yes")
+	app.runAuthFixture(t, []string{"--json", "--config", path, "--state", state}, 6, "auth", "logout", "--yes")
 	saved, err := store.New(state).Load()
 	if err != nil || len(saved.Bridge.KeychainUsernames) != 1 || saved.Bridge.KeychainUsernames[0] != "new" {
 		t.Fatal("lost account history")
@@ -1183,12 +1191,12 @@ func TestSetupRejectsDanglingStateSymlink(t *testing.T) {
 	}
 	for _, prefix := range [][]string{{}, {"--dry-run"}} {
 		via := filepath.Join(dir, "new") + "/../state.json"
-		runAuthFixture(t, append(prefix, "--json", "--config", cfg, "--state", via), 2, "setup", "--non-interactive", "--username", "user@example.invalid")
+		fileAuthApp(t).runAuthFixture(t, append(prefix, "--json", "--config", cfg, "--state", via), 2, "setup", "--non-interactive", "--username", "user@example.invalid")
 		if _, err := os.Stat(filepath.Join(dir, "new")); !os.IsNotExist(err) {
 			t.Fatal("setup created intermediate directory")
 		}
 	}
-	runAuthFixture(t, []string{"--json", "--config", cfg, "--state", state}, 2, "setup", "--non-interactive", "--username", "user@example.invalid")
+	fileAuthApp(t).runAuthFixture(t, []string{"--json", "--config", cfg, "--state", state}, 2, "setup", "--non-interactive", "--username", "user@example.invalid")
 	if _, err := os.Stat(cfg); !os.IsNotExist(err) {
 		t.Fatal("setup populated a dangling state alias")
 	}
@@ -1198,7 +1206,7 @@ func TestSetupRejectsAncestorDestinationsBeforeProvisioning(t *testing.T) {
 	for _, pair := range [][2]string{{"profile", "profile/state"}, {"profile/config", "profile"}, {"profile", "profile.credentials.lock/state"}, {"profile.lock/config", "profile"}} {
 		dir := t.TempDir()
 		cfg, state := filepath.Join(dir, pair[0]), filepath.Join(dir, pair[1])
-		runAuthFixture(t, []string{"--json", "--config", cfg, "--state", state}, 2, "setup", "--non-interactive", "--username", "user@example.invalid")
+		fileAuthApp(t).runAuthFixture(t, []string{"--json", "--config", cfg, "--state", state}, 2, "setup", "--non-interactive", "--username", "user@example.invalid")
 		entries, err := os.ReadDir(dir)
 		if err != nil || len(entries) != 0 {
 			t.Fatal("created conflicting setup paths")
@@ -1211,7 +1219,7 @@ func TestSetupRejectsTemporaryAncestorCollisions(t *testing.T) {
 	state := filepath.Join(dir, "profile")
 	for _, component := range []string{"profile", "profile.lock"} {
 		path := filepath.Join(dir, component) + "/../config.toml"
-		runAuthFixture(t, []string{"--json", "--config", path, "--state", state}, 2, "setup", "--non-interactive", "--username", "user@example.invalid")
+		fileAuthApp(t).runAuthFixture(t, []string{"--json", "--config", path, "--state", state}, 2, "setup", "--non-interactive", "--username", "user@example.invalid")
 	}
 	if entries, err := os.ReadDir(dir); err != nil || len(entries) != 0 {
 		t.Fatal("created an intermediate directory")
@@ -1229,7 +1237,7 @@ func TestSetupResolvesSymlinksAfterParentTraversal(t *testing.T) {
 	}
 	state := filepath.Join(dir, "missing") + "/../alias/profile"
 	cfg := filepath.Join(real, "profile", "config.toml")
-	runAuthFixture(t, []string{"--json", "--config", cfg, "--state", state}, 2, "setup", "--non-interactive", "--username", "user@example.invalid")
+	fileAuthApp(t).runAuthFixture(t, []string{"--json", "--config", cfg, "--state", state}, 2, "setup", "--non-interactive", "--username", "user@example.invalid")
 	for _, p := range []string{filepath.Join(dir, "missing"), filepath.Join(real, "profile")} {
 		if _, err := os.Stat(p); !os.IsNotExist(err) {
 			t.Fatal("created conflicting directory")
@@ -1254,7 +1262,7 @@ func TestSetupRejectsHardLinkedLocksAcrossDirectories(t *testing.T) {
 	if err := os.Link(cfg+".credentials.lock", state+".lock"); err != nil {
 		t.Skip(err)
 	}
-	runAuthFixture(t, []string{"--json", "--config", cfg, "--state", state}, 2, "setup", "--non-interactive", "--username", "user@example.invalid")
+	fileAuthApp(t).runAuthFixture(t, []string{"--json", "--config", cfg, "--state", state}, 2, "setup", "--non-interactive", "--username", "user@example.invalid")
 }
 
 func TestSetupKeepsExistingAliasAfterParentTraversal(t *testing.T) {
@@ -1264,7 +1272,7 @@ func TestSetupKeepsExistingAliasAfterParentTraversal(t *testing.T) {
 		t.Skip(err)
 	}
 	cfg := filepath.Join(dir, "missing") + "/../alias/config.toml"
-	runAuthFixture(t, []string{"--json", "--config", cfg, "--state", filepath.Join(dir, "state")}, 0, "setup", "--non-interactive", "--username", "user@example.invalid")
+	fileAuthApp(t).runAuthFixture(t, []string{"--json", "--config", cfg, "--state", filepath.Join(dir, "state")}, 0, "setup", "--non-interactive", "--username", "user@example.invalid")
 	if _, err := config.Load(filepath.Join(target, "config.toml")); err != nil {
 		t.Fatal(err)
 	}
@@ -1279,8 +1287,8 @@ func (v removedAfterReadVault) Read(i keychain.Item, ui bool) (string, error) {
 }
 
 func TestMigrationDoesNotRestoreDeletedItem(t *testing.T) {
-	v := useMemoryVault(t)
-	vault = removedAfterReadVault{v}
+	app, v := newKeychainApp(t)
+	app.vault = removedAfterReadVault{v}
 	args := imapCommandArgs(t, newWorkflowServer(t, &workflowServer{}))
 	cfg, err := config.Load(args[2])
 	if err != nil {
@@ -1294,7 +1302,7 @@ func TestMigrationDoesNotRestoreDeletedItem(t *testing.T) {
 		t.Fatal(err)
 	}
 	v.items[credentialItem(cfg, cfg.Bridge.Username)] = "fixture-password"
-	runAuthFixture(t, args, 3, "auth", "migrate", "--to", "keychain")
+	app.runAuthFixture(t, args, 3, "auth", "migrate", "--to", "keychain")
 	current, err := config.Load(args[2])
 	if err != nil || current.Bridge != cfg.Bridge || v.writes != 0 {
 		t.Fatal("migration restored deleted password or changed configuration")
@@ -1316,7 +1324,7 @@ type observeUnlock struct {
 func (v observeUnlock) Lock(keychain.Item) (io.Closer, error) { return editCloser(v.onClose), nil }
 
 func TestKeychainLocksThroughMigrationPublication(t *testing.T) {
-	v := useMemoryVault(t)
+	app, v := newKeychainApp(t)
 	args := imapCommandArgs(t, newWorkflowServer(t, &workflowServer{}))
 	cfg, err := config.Load(args[2])
 	if err != nil {
@@ -1330,7 +1338,7 @@ func TestKeychainLocksThroughMigrationPublication(t *testing.T) {
 		t.Fatal(err)
 	}
 	released := false
-	vault = observeUnlock{v, func() {
+	app.vault = observeUnlock{v, func() {
 		released = true
 		saved, err := store.New(args[4]).Load()
 		if err != nil || !saved.Auth.LoggedIn || saved.Auth.Username != cfg.Bridge.Username {
@@ -1341,7 +1349,7 @@ func TestKeychainLocksThroughMigrationPublication(t *testing.T) {
 			t.Error("configuration unlocked early")
 		}
 	}}
-	runAuthFixture(t, args, 0, "auth", "migrate", "--to", "keychain")
+	app.runAuthFixture(t, args, 0, "auth", "migrate", "--to", "keychain")
 	if !released {
 		t.Fatal("credential lock leaked")
 	}

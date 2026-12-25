@@ -12,7 +12,7 @@ import (
 
 func (a App) cmdAuth(action string, args []string, g globalOptions, cfg config.Config, st *model.State) (any, bool, error) {
 	if action == "migrate" {
-		return migrateCredentials(args, g, cfg, st)
+		return a.migrateCredentials(args, g, cfg, st)
 	}
 	if cfg.Bridge.CredentialStore == "keychain" {
 		return a.keychainAuth(action, args, g, cfg, st)

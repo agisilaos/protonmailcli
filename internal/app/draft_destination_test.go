@@ -143,7 +143,7 @@ func TestDraftFallbackChecksDestinationAfterAppendRejection(t *testing.T) {
 	cfg := config.Default()
 	cfg.Bridge.Username = "user@example.invalid"
 	client := &vanishedDraftMailbox{fakeIMAPDraftClient{appendErr: bridge.ErrAppendRejected}}
-	_, _, err := transport.saveDraftWithFallback(client, cfg, &model.State{}, cfg.Bridge.Username, nil, "", "", "", nil, nil)
+	_, _, err := (App{transport: transport}).saveDraftWithFallback(client, cfg, &model.State{}, cfg.Bridge.Username, nil, "", "", "", nil, nil)
 	if smtpCalls != 0 || err == nil || !strings.Contains(err.Error(), "draft mailbox has disappeared") {
 		t.Fatalf("smtp=%d err=%v", smtpCalls, err)
 	}

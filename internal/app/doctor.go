@@ -10,12 +10,12 @@ import (
 	"protonmailcli/internal/model"
 )
 
-func cmdDoctor(cfg config.Config, st *model.State) (any, bool, error) {
+func (a App) cmdDoctor(cfg config.Config, st *model.State) (any, bool, error) {
 	timeout := 3 * time.Second
 	certFile := config.Expand(cfg.Bridge.TLSCertFile)
 	checks, handshakes, certErr := bridge.CheckTransports(cfg.Bridge.Host, cfg.Bridge.SMTPPort, cfg.Bridge.IMAPPort, timeout, certFile, cfg.Bridge.SMTPImplicitTLS)
 	bridgeOK := handshakes[0].OK && handshakes[1].OK
-	authDetails, authOK := doctorAuthPrereqs(cfg, st)
+	authDetails, authOK := a.doctorAuthPrereqs(cfg, st)
 	configDetails, configOK := doctorConfigPrereqs(cfg)
 	if certErr != nil {
 		configOK = false
@@ -86,10 +86,10 @@ func doctorConfigPrereqs(cfg config.Config) (map[string]any, bool) {
 	}, len(missing) == 0
 }
 
-func doctorAuthPrereqs(cfg config.Config, st *model.State) (map[string]any, bool) {
+func (a App) doctorAuthPrereqs(cfg config.Config, st *model.State) (map[string]any, bool) {
 	username := effectiveBridgeUsername(cfg, st)
 	if cfg.Bridge.CredentialStore == "keychain" {
-		status := keychainStatus(cfg, username)
+		status := a.keychainStatus(cfg, username)
 		ok := status.Status == "available"
 		return map[string]any{"ok": ok, "usernameConfigured": username != "", "credentialStore": "keychain", "status": status.Status}, ok
 	}

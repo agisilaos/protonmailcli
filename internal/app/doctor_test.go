@@ -61,7 +61,7 @@ func TestDoctorPayloadGroups(t *testing.T) {
 	st := &model.State{Auth: model.AuthState{Username: "me@example.com"}}
 	t.Setenv("PMAIL_SMTP_PASSWORD", "secret")
 
-	data, _, err := cmdDoctor(cfg, st)
+	data, _, err := (App{}).cmdDoctor(cfg, st)
 	if err == nil {
 		t.Fatalf("expected error due to unreachable ports")
 	}
