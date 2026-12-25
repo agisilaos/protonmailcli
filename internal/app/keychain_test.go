@@ -967,3 +967,52 @@ func TestKeychainHumanMigrationSummary(t *testing.T) {
 		t.Fatal(out)
 	}
 }
+
+type stateChangeOnDelete struct {
+	*memoryVault
+	edit func()
+}
+
+func (v stateChangeOnDelete) Delete(i keychain.Item, ui bool) error {
+	v.edit()
+	return v.memoryVault.Delete(i, ui)
+}
+
+func TestKeychainLogoutRechecksAfterAuthorization(t *testing.T) {
+	v := useMemoryVault(t)
+	dir := t.TempDir()
+	path := filepath.Join(dir, "config.toml")
+	state := filepath.Join(dir, "state.json")
+	cfg := config.Default()
+	cfg.Bridge.CredentialStore = "keychain"
+	cfg.Bridge.Username = "a"
+	if err := config.Save(path, cfg); err != nil {
+		t.Fatal(err)
+	}
+	v.items[credentialItem(cfg, "a")] = "fixture-password"
+	vault = stateChangeOnDelete{v, func() {
+		if err := os.WriteFile(state, []byte(`{"bridge":{"activeUsername":"b"}}`), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}}
+	out := runAuthFixture(t, []string{"--json", "--config", path, "--state", state}, 6, "auth", "logout", "--yes")
+	saved, err := store.New(state).Load()
+	if err != nil || saved.Bridge.ActiveUsername != "b" || !strings.Contains(out, "Keychain password removed") {
+		t.Fatal(out, err)
+	}
+}
+
+func TestSetupUnicodeAliasMatchesFilesystem(t *testing.T) {
+	dir := t.TempDir()
+	cfg := filepath.Join(dir, "caf\u00e9")
+	state := filepath.Join(dir, "cafe\u0301")
+	lock, err := lockConfiguration(cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer lock.Close()
+	_, err = os.Stat(state + ".credentials.lock")
+	if setupPathsOverlap(cfg, state) != (err == nil) {
+		t.Fatal("Unicode alias comparison disagrees with filesystem")
+	}
+}

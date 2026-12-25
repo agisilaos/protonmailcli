@@ -237,9 +237,6 @@ func setupPathsOverlap(configPath, statePath string) bool {
 		if a == b {
 			return true
 		}
-		if !strings.EqualFold(a, b) {
-			return false
-		}
 		for _, suffix := range []string{"", ".lock", ".credentials.lock"} {
 			x, ex := os.Stat(cfgDir + string(os.PathSeparator) + a + suffix)
 			y, ey := os.Stat(stateDir + string(os.PathSeparator) + b + suffix)

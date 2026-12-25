@@ -337,6 +337,18 @@ func (a App) keychainAuth(action string, args []string, g globalOptions, cfg con
 		}
 		return checkBridgeConfig(path, cfg.Bridge)
 	}
+	afterAuthorization := func(outcome string) error {
+		if err := check(); err != nil {
+			var conflict cliError
+			if !errors.As(err, &conflict) {
+				return err
+			}
+			conflict.msg = outcome + " for " + credentialTarget(cfg, user) + ". " + conflict.msg
+			conflict.hint = "Local session state was not saved. Check the selected account and auth status before retrying."
+			return conflict
+		}
+		return nil
+	}
 	now := time.Now().UTC()
 	if action == "logout" {
 		fs, yes := logoutFlags()
@@ -372,6 +384,13 @@ func (a App) keychainAuth(action string, args []string, g globalOptions, cfg con
 		if err != nil && !errors.Is(err, keychain.ErrMissing) {
 			return nil, false, credentialError(err)
 		}
+		outcome := "Keychain password removed"
+		if errors.Is(err, keychain.ErrMissing) {
+			outcome = "Keychain password was already absent"
+		}
+		if err := afterAuthorization(outcome); err != nil {
+			return nil, false, err
+		}
 		rememberKeychainUser(st, user)
 		if st.Auth.Username == user {
 			st.Auth.LoggedIn = false
@@ -398,6 +417,9 @@ func (a App) keychainAuth(action string, args []string, g globalOptions, cfg con
 		return nil, false, err
 	}
 	if err = persistCredential(cfg, user, pass, true, true, check); err != nil {
+		return nil, false, err
+	}
+	if err := afterAuthorization("Keychain password saved"); err != nil {
 		return nil, false, err
 	}
 	rememberKeychainUser(st, st.Auth.Username)
