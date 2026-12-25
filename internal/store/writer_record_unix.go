@@ -21,12 +21,16 @@ const recordLockArgument = "--protonmailcli-internal-record-lock"
 // that process releases them. Own the lock in a helper that never opens inputs.
 // The inherited control pipe releases it on Close or abrupt parent exit.
 func lockRecordWriter(statePath string) (io.Closer, error) {
+	return lockRecordTarget(statePath, false)
+}
+
+func lockRecordTarget(statePath string, configuration bool) (io.Closer, error) {
 	var owner *recordWriterLock
 	file, err := lockUnixWriterFileWith(statePath, func(file *os.File) error {
 		var err error
 		owner, err = startRecordWriter(file)
 		return err
-	})
+	}, configuration)
 	if err != nil {
 		if owner != nil {
 			_ = owner.Close()

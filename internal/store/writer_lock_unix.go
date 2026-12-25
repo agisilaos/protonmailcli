@@ -24,11 +24,14 @@ type openedWriterLock struct {
 }
 
 func lockUnixWriterFile(statePath string) (*os.File, error) {
-	return lockUnixWriterFileWith(statePath, tryWriterFileLockFn)
+	return lockUnixWriterFileWith(statePath, tryWriterFileLockFn, false)
 }
 
-func lockUnixWriterFileWith(statePath string, tryLock func(*os.File) error) (*os.File, error) {
-	mode, group, err := readableWriterStateAccess(statePath)
+func lockUnixWriterFileWith(statePath string, tryLock func(*os.File) error, configuration bool) (*os.File, error) {
+	mode, group, err := readableWriterAccess(statePath, configuration)
+	if configuration {
+		statePath += ".credentials"
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -86,7 +89,7 @@ func lockUnixWriterFileWith(statePath string, tryLock func(*os.File) error) (*os
 
 // Check existing receipts before publishing a new sidecar. A cooperating writer
 // may atomically replace the state while this pre-lock probe is in progress.
-func readableWriterStateAccess(statePath string) (os.FileMode, int, error) {
+func readableWriterAccess(statePath string, allowHardLinks bool) (os.FileMode, int, error) {
 	for attempt := 0; attempt < 3; attempt++ {
 		state, err := os.Lstat(statePath)
 		if os.IsNotExist(err) {
@@ -95,7 +98,7 @@ func readableWriterStateAccess(statePath string) (os.FileMode, int, error) {
 		if err != nil {
 			return 0, -1, err
 		}
-		if !state.Mode().IsRegular() || state.Sys().(*syscall.Stat_t).Nlink != 1 {
+		if !state.Mode().IsRegular() || (!allowHardLinks && state.Sys().(*syscall.Stat_t).Nlink != 1) {
 			return 0, -1, fmt.Errorf("state target must be a regular file without hard links: %s", statePath)
 		}
 		// Do not follow a changed symlink or wait on a changed special file.
@@ -112,7 +115,7 @@ func readableWriterStateAccess(statePath string) (os.FileMode, int, error) {
 			return 0, -1, closeErr
 		}
 		links := opened.Sys().(*syscall.Stat_t).Nlink
-		if !opened.Mode().IsRegular() || (links != 0 && links != 1) {
+		if !opened.Mode().IsRegular() || (!allowHardLinks && links != 0 && links != 1) {
 			return 0, -1, fmt.Errorf("state target must be a regular file without hard links: %s", statePath)
 		}
 		if links == 0 || !os.SameFile(state, opened) {

@@ -208,9 +208,10 @@ func EnableKeychain(path string, expected Bridge) error {
 	}
 	expected.CredentialStore = "keychain"
 	expected.PasswordFile = ""
+	parsed.Bridge = expected
 	verified := asFile(Default())
-	if err := toml.Unmarshal(content, &verified); err != nil || verified.Bridge != expected {
-		return fmt.Errorf("cannot verify migrated Bridge configuration")
+	if err := toml.Unmarshal(content, &verified); err != nil || verified != parsed {
+		return fmt.Errorf("cannot verify migrated configuration")
 	}
 	return saveContent(path, content)
 }

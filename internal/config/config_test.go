@@ -210,3 +210,27 @@ func TestEnableKeychainMixedCase(t *testing.T) {
 		t.Fatal(got, err)
 	}
 }
+
+func TestMigrationPreservesEffectiveSafetyAndDefaults(t *testing.T) {
+	for _, section := range []string{"[safety]\nallow_force_send=true\nAllow_Force_Send=false", "[defaults]\nprofile='one'\nProfile='two'"} {
+		path := filepath.Join(t.TempDir(), "config.toml")
+		if err := os.WriteFile(path, []byte(section), 0600); err != nil {
+			t.Fatal(err)
+		}
+		before, err := Load(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := EnableKeychain(path, before.Bridge); err != nil {
+			raw, readErr := os.ReadFile(path)
+			if readErr != nil || string(raw) != section {
+				t.Fatal("failed migration replaced config")
+			}
+			continue
+		}
+		after, err := Load(path)
+		if err != nil || after.Safety != before.Safety || after.Profile != before.Profile {
+			t.Fatalf("changed effective settings: %+v %v", after, err)
+		}
+	}
+}

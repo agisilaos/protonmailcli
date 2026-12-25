@@ -170,3 +170,16 @@ func (s *Store) Save(st model.State) error {
 	}
 	return replaceState(path, b)
 }
+
+// LockConfiguration coordinates credential changes separately from JSON state.
+func LockConfiguration(path string) (io.Closer, error) {
+	path, err := prepareStatePath(path)
+	if err != nil {
+		return nil, err
+	}
+	lock, err := lockConfiguration(path)
+	if err != nil {
+		return nil, err
+	}
+	return lock, nil
+}

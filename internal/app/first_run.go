@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"strings"
 	"time"
@@ -97,14 +98,14 @@ func (a App) printSetupSummary(g globalOptions, path string, cfg config.Config) 
 
 // Setup can wait for answers while another process changes the credential
 // store. Coordinate writers by configuration path, independent of --state.
-func lockConfiguration(path string) (*store.Writer, error) {
+func lockConfiguration(path string) (io.Closer, error) {
 	return configurationWriter(path, false)
 }
 
-func configurationWriter(path string, stateOnly bool) (*store.Writer, error) {
+func configurationWriter(path string, stateOnly bool) (io.Closer, error) {
 	// Coordinate by pathname without treating the TOML file as replaceable JSON state.
 	lockBase := config.Expand(path) + ".credentials"
-	writer, err := store.New(lockBase).LockWriter()
+	writer, err := store.LockConfiguration(config.Expand(path))
 	// File auth saves only user state. A read-only directory without a
 	// lock file cannot host a concurrent migration by this user.
 	if stateOnly && store.IsWritePermissionError(err) {

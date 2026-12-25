@@ -18,3 +18,7 @@ func lockWriter(statePath string) (io.Closer, error) {
 func tryWriterFileLock(file *os.File) error {
 	return tryRecordFileLock(file)
 }
+
+func lockConfiguration(path string) (io.Closer, error) {
+	return lockRecordTarget(path, true)
+}

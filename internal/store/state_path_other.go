@@ -2,7 +2,10 @@
 
 package store
 
-import "path/filepath"
+import (
+	"io"
+	"path/filepath"
+)
 
 func prepareStatePath(path string) (string, error) {
 	// Preserve the platform's existing path and Windows handle/alias rules.
@@ -10,4 +13,8 @@ func prepareStatePath(path string) (string, error) {
 		return "", err
 	}
 	return path, nil
+}
+
+func lockConfiguration(path string) (io.Closer, error) {
+	return lockWriter(path + ".credentials")
 }

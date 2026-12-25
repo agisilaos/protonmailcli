@@ -20,3 +20,7 @@ func lockWriter(statePath string) (io.Closer, error) {
 func tryWriterFileLock(file *os.File) error {
 	return unix.Flock(int(file.Fd()), unix.LOCK_EX|unix.LOCK_NB)
 }
+
+func lockConfiguration(path string) (io.Closer, error) {
+	return lockUnixWriterFileWith(path, tryWriterFileLockFn, true)
+}

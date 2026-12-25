@@ -139,7 +139,8 @@ Status, doctor, non-terminal commands and `--no-input` never request Keychain UI
 An unavailable Keychain cannot silently switch the account to a different source.
 
 Setup, login, logout and migration coordinate writes with a `.credentials.lock` file beside the
-configuration file, even with separate state paths. File login and logout can
+configuration file, even with separate state paths. On Unix the lock follows
+the configuration file’s read and write permissions. File login and logout can
 still save user state if the directory is read-only and no lock file exists.
 They recheck the configuration immediately before saving. Keychain setup also locks the account
 selection until the configuration has been saved. Setup exits 6 if the file changed during
@@ -151,7 +152,7 @@ If Keychain access fails before the SMTP draft fallback starts, draft creation
 returns `auth_missing` (exit 3) with a recovery hint.
 
 Migration removes the password-file setting regardless of TOML key casing and
-checks the rewritten Bridge settings before replacing the configuration.
+checks the rewritten Bridge settings, defaults and send safety policy before replacing the configuration.
 Use the real file path for setup and migration. Migration rejects symlinks
 even in preview and creates items atomically so concurrent imports cannot
 replace an existing password.
