@@ -30,7 +30,7 @@ func TestLocalSearch(t *testing.T) {
 			"messages": localSearchMessagesResponse{Messages: ms, Count: len(ms)},
 			"drafts":   localSearchDraftsResponse{Drafts: ds, Count: len(ds)},
 		} {
-			got, dirty, err := App{}.cmdSearch(action, []string{"--query", tc.query}, globalOptions{}, st)
+			got, dirty, err := runLocalSearch(action, []string{"--query", tc.query}, st)
 			if err != nil || dirty || !reflect.DeepEqual(got, want) {
 				t.Fatalf("%s %q: got %+v, dirty=%v, err=%v, want %+v", action, tc.query, got, dirty, err, want)
 			}
@@ -93,7 +93,7 @@ func BenchmarkLocalSearch(b *testing.B) {
 						b.Fatal(err)
 					}
 				}
-				result, _, err = App{}.cmdSearch(action, args, globalOptions{}, state)
+				result, _, err = runLocalSearch(action, args, state)
 				if err != nil {
 					b.Fatal(err)
 				}
@@ -137,4 +137,12 @@ func FuzzLocalSearch(f *testing.F) {
 			}
 		}
 	})
+}
+
+func runLocalSearch(action string, args []string, st *model.State) (any, bool, error) {
+	fs, opts := newLocalSearchFlags()
+	if err := fs.Parse(args); err != nil {
+		return nil, false, err
+	}
+	return localSearch(action, opts.query, st)
 }

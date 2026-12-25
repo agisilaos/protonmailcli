@@ -31,7 +31,7 @@ func TestLeafArgumentBoundaries(t *testing.T) {
 			{[]string{"search", "messages", "--bad"}, cliError{exit: 2, code: "usage_error", msg: "flag provided but not defined: -bad"}},
 			{[]string{"bridge", "account", "list", "--json"}, cliError{exit: 2, code: "usage_error", msg: "global flag --json must appear before the resource", hint: "Example: protonmailcli --json draft list"}},
 		} {
-			leaf := leafCommand{args: tc.args}
+			leaf := newLeafCommand(tc.args)
 			if got := leaf.validateArguments(); got != tc.want {
 				t.Errorf("mode=%s args=%q got %#v, want %#v", mode, tc.args, got, tc.want)
 			}
@@ -47,7 +47,7 @@ func BenchmarkLeafArguments(b *testing.B) {
 			b.ReportAllocs()
 			var err error
 			for b.Loop() {
-				leaf := leafCommand{args: args}
+				leaf := newLeafCommand(args)
 				err = leaf.validateArguments()
 			}
 			if (err != nil) != (cmd == "draft list extra") {

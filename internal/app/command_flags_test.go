@@ -1,6 +1,7 @@
 package app
 
 import (
+	"flag"
 	"slices"
 	"testing"
 )
@@ -79,4 +80,9 @@ func TestDraftListAndSearchFlagDefaults(t *testing.T) {
 	if messages.from != "sender" || messages.to != "recipient" || messages.limit != 3 || messages.cursor != "6" || drafts.limit != 50 || drafts.cursor != "" {
 		t.Fatalf("list bindings: drafts=%+v messages=%+v", drafts, messages)
 	}
+}
+
+func leafFlags(path string, local bool) *flag.FlagSet {
+	cmd := leafCommand{local: local}
+	return cmd.bindFlags(path)
 }

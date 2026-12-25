@@ -173,7 +173,13 @@ go test ./internal/app -run '^$' -bench '^Benchmark(BatchReceipt|DraftLookup|Bri
 go test ./internal/app -run '^$' -bench '^BenchmarkFollowReceipt$/^full512$' -benchmem -cpu 1
 ```
 
-## IMAP command benchmarks
+## Search and IMAP command benchmarks
+
+Run `go test ./internal/app -run '^$' -bench '^BenchmarkSearchRoute$' -benchmem -cpu 1`
+to measure help detection, argument validation and dispatch together. Local
+search uses empty in-memory state. Bridge cases reject an invalid mailbox
+option before credential lookup. These timings exclude network and message
+fetching costs.
 
 Run `go test ./internal/app -run '^$' -bench '^BenchmarkIMAPCommand$' -benchmem -cpu 1`
 to measure command dispatch and flag parsing through the first offline

@@ -6,14 +6,20 @@ import (
 	"strings"
 )
 
-// Help and validation share one parse per invocation. A flag set is mutable
+// Help, validation and search dispatch share one parse per invocation. A flag set is mutable
 // and must never be reused across commands or local/Bridge modes.
 type leafCommand struct {
 	args     []string
+	local    bool
 	parsed   bool
 	path     string
 	flags    *flag.FlagSet
 	parseErr error
+	search   *imapSearchFlags
+}
+
+func newLeafCommand(args []string) leafCommand {
+	return leafCommand{args: args, local: useLocalStateMode()}
 }
 
 func (cmd *leafCommand) parse() {
@@ -21,11 +27,10 @@ func (cmd *leafCommand) parse() {
 		return
 	}
 	cmd.parsed = true
-	local := useLocalStateMode()
 	// Prefer the longest registered command, including bridge account actions.
 	for n := min(3, len(cmd.args)); n > 0; n-- {
 		path := strings.Join(cmd.args[:n], " ")
-		if fs := leafFlags(path, local); fs != nil {
+		if fs := cmd.bindFlags(path); fs != nil {
 			cmd.path, cmd.flags = path, fs
 			cmd.parseErr = fs.Parse(cmd.args[n:])
 			return
@@ -77,7 +82,7 @@ func (cmd *leafCommand) validateArguments() error {
 	return nil
 }
 
-func leafFlags(path string, local bool) *flag.FlagSet {
+func (cmd *leafCommand) bindFlags(path string) *flag.FlagSet {
 	switch path {
 	case "setup":
 		fs, _ := newSetupFlags()
@@ -86,14 +91,14 @@ func leafFlags(path string, local bool) *flag.FlagSet {
 		fs, _ := newIMAPMessageFollowUpFlags()
 		return fs
 	case "message send-many":
-		if local {
+		if cmd.local {
 			fs, _ := newLocalMessageSendManyFlags()
 			return fs
 		}
 		fs, _ := newIMAPMessageSendManyFlags()
 		return fs
 	case "message send":
-		if local {
+		if cmd.local {
 			fs, _ := newLocalMessageSendFlags()
 			return fs
 		}
@@ -109,21 +114,21 @@ func leafFlags(path string, local bool) *flag.FlagSet {
 		fs, _ := newIMAPDraftUpdateFlags()
 		return fs
 	case "draft create-many":
-		if local {
+		if cmd.local {
 			fs, _ := newLocalDraftCreateManyFlags()
 			return fs
 		}
 		fs, _ := newIMAPDraftCreateManyFlags()
 		return fs
 	case "draft create":
-		if local {
+		if cmd.local {
 			fs, _ := newLocalDraftCreateFlags()
 			return fs
 		}
 		fs, _ := newIMAPDraftCreateFlags()
 		return fs
 	case "draft list":
-		if local {
+		if cmd.local {
 			return newLeafFlagSet(path)
 		}
 		fs, _ := newIMAPDraftListFlags()
@@ -135,11 +140,12 @@ func leafFlags(path string, local bool) *flag.FlagSet {
 	case "tag list":
 		return newLeafFlagSet(path)
 	case "search messages", "search drafts":
-		if local {
+		if cmd.local {
 			fs, _ := newLocalSearchFlags()
 			return fs
 		}
-		fs, _ := newIMAPSearchFlags()
+		fs, opts := newIMAPSearchFlags()
+		cmd.search = opts
 		return fs
 	case "mailbox resolve":
 		return mailboxResolveFlags()

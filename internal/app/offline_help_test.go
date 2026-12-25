@@ -59,7 +59,7 @@ func TestOfflineHelpRespectsValuesAndModeFlags(t *testing.T) {
 	for _, local := range []string{"", "1"} {
 		t.Setenv("PMAIL_USE_LOCAL_STATE", local)
 		for _, args := range [][]string{{"draft", "create", "--subject", "--help"}, {"draft", "create", "--subject=--help"}, {"draft", "create", "--", "--help"}, {"draft", "create", "value", "--help"}, {"draft", "create", "--unknown", "--help"}} {
-			leaf := leafCommand{args: args}
+			leaf := newLeafCommand(args)
 			_, handled, err := leaf.offlineHelp(globalOptions{}, io.Discard)
 			if handled || err != nil {
 				t.Fatalf("%v unexpectedly handled help: %v", args, err)
@@ -76,7 +76,7 @@ func TestOfflineHelpSpellings(t *testing.T) {
 	for _, arg := range []string{"-h", "--h", "-help", "--help", "-h=", "--help=true", "-help=false", "--h=0"} {
 		for _, path := range []string{"setup", "draft create", "bridge account use"} {
 			args := append(strings.Fields(path), arg)
-			leaf := leafCommand{args: args}
+			leaf := newLeafCommand(args)
 			_, handled, err := leaf.offlineHelp(globalOptions{mode: "json"}, io.Discard)
 			if !handled || err != nil {
 				t.Fatalf("%q handled=%v err=%v", args, handled, err)
@@ -104,7 +104,7 @@ func TestHelpAndValidationPrecedence(t *testing.T) {
 			{"unknown leaf --help", false, nil},
 		} {
 			args := strings.Fields(tc.cmd)
-			leaf := leafCommand{args: args}
+			leaf := newLeafCommand(args)
 			_, handled, err := leaf.offlineHelp(globalOptions{mode: "json"}, io.Discard)
 			if !handled && err == nil {
 				err = leaf.validateArguments()
@@ -128,7 +128,7 @@ func FuzzOfflineHelp(f *testing.F) {
 		for _, path := range []string{"draft create", "search messages", "setup", "bridge account use"} {
 			fs := leafFlags(path, useLocalStateMode())
 			want := errors.Is(fs.Parse(args), flag.ErrHelp)
-			leaf := leafCommand{args: append(strings.Fields(path), args...)}
+			leaf := newLeafCommand(append(strings.Fields(path), args...))
 			_, got, err := leaf.offlineHelp(globalOptions{mode: "json"}, io.Discard)
 			if err != nil || got != want {
 				t.Fatalf("%s %q handled=%v err=%v want %v", path, args, got, err, want)
@@ -177,7 +177,7 @@ func BenchmarkOfflineHelp(b *testing.B) {
 					}
 					continue
 				}
-				leaf := leafCommand{args: args}
+				leaf := newLeafCommand(args)
 				_, handled, err := leaf.offlineHelp(g, io.Discard)
 				if err != nil || handled != (tc.name == "help") {
 					b.Fatalf("handled=%v err=%v", handled, err)

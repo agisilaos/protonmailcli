@@ -10,12 +10,15 @@ import (
 	"protonmailcli/internal/model"
 )
 
-func (a App) cmdSearchIMAP(action string, args []string, g globalOptions, cfg config.Config, st *model.State) (any, bool, error) {
-	fs, opts := newIMAPSearchFlags()
-	if helpData, handled, err := parseFlagSetWithHelp(fs, args, g, "search "+action, a.Stdout); err != nil {
-		return nil, false, err
-	} else if handled {
-		return helpData, false, nil
+func (a App) cmdSearchIMAP(route commandRoute, g globalOptions, cfg config.Config, st *model.State) (any, bool, error) {
+	action, fs, opts := route.action, route.flags, route.search
+	if opts == nil {
+		// Bare searches skip validation parsing. Unknown actions also reach
+		// dispatch unparsed and must preserve their late help and error order.
+		fs, opts = newIMAPSearchFlags()
+		if data, handled, err := parseFlagSetWithHelp(fs, route.args, g, "search "+action, a.Stdout); handled || err != nil {
+			return data, false, err
+		}
 	}
 	if flagWasSet(fs, "mailbox") {
 		if action == "drafts" {

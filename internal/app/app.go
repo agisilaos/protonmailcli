@@ -53,7 +53,7 @@ func (a App) runCommand(args []string) int {
 		return 0
 	}
 
-	leaf := leafCommand{args: rest}
+	leaf := newLeafCommand(rest)
 	if data, handled, err := leaf.offlineHelp(g, a.Stdout); handled {
 		if err == nil {
 			err = output.PrintSuccess(a.Stdout, fallbackMode(g.mode), data, g.profile, requestID, start)
@@ -68,8 +68,7 @@ func (a App) runCommand(args []string) int {
 		return a.exitWithError(err, fallbackMode(g.mode), g.profile, requestID, start)
 	}
 
-	local := useLocalStateMode()
-	if err := g.validateAccountScope(rest, local); err != nil {
+	if err := g.validateAccountScope(rest, leaf.local); err != nil {
 		return a.exitWithError(err, fallbackMode(g.mode), g.profile, requestID, start)
 	}
 
@@ -80,10 +79,10 @@ func (a App) runCommand(args []string) int {
 		return 0
 	}
 
-	return a.runConfigured(&leaf, g, local, requestID, start)
+	return a.runConfigured(&leaf, g, requestID, start)
 }
 
-func (a App) runConfigured(leaf *leafCommand, g globalOptions, local bool, requestID string, start time.Time) int {
+func (a App) runConfigured(leaf *leafCommand, g globalOptions, requestID string, start time.Time) int {
 	rest := leaf.args
 	if g.config == "" {
 		g.config = config.DefaultConfigPath()
@@ -115,10 +114,7 @@ func (a App) runConfigured(leaf *leafCommand, g globalOptions, local bool, reque
 		return a.exitWithError(err, fallbackMode(g.mode), g.profile, requestID, start)
 	}
 	cfg.AllowKeychainUI = !g.noInput && !g.dryRun && a.stdinIsTTY()
-	route := commandRoute{resource: rest[0], local: local, flags: leaf.flags}
-	if len(rest) > 1 {
-		route.action, route.args = rest[1], rest[2:]
-	}
+	route := leaf.route()
 	data, err := a.dispatchWithState(route, g, cfg)
 	if err != nil {
 		return a.exitWithError(err, g.mode, g.profile, requestID, start, data)
@@ -147,7 +143,7 @@ func (a App) runConfigured(leaf *leafCommand, g globalOptions, local bool, reque
 	}
 	if rest[0] == "doctor" && g.mode == output.ModeHuman {
 		fmt.Fprintln(a.Stdout, "IMAP and SMTP TLS checks passed. Credential settings are present.")
-		if !useLocalStateMode() {
+		if !leaf.local {
 			fmt.Fprintf(a.Stdout, "To test IMAP login, replace the example username with your Bridge username.\n  %s --expect-account user@example.invalid mailbox list\n", g.setupCLI())
 		}
 		return 0

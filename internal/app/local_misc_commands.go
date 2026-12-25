@@ -7,17 +7,11 @@ import (
 	"protonmailcli/internal/model"
 )
 
-func (a App) cmdSearch(action string, args []string, g globalOptions, st *model.State) (any, bool, error) {
+func localSearch(action, query string, st *model.State) (any, bool, error) {
 	if action != "messages" && action != "drafts" {
 		return nil, false, cliError{exit: 2, code: "usage_error", msg: "search supports messages|drafts"}
 	}
-	fs, opts := newLocalSearchFlags()
-	if helpData, handled, err := parseFlagSetWithHelp(fs, args, g, "search "+action, a.Stdout); err != nil {
-		return nil, false, err
-	} else if handled {
-		return helpData, false, nil
-	}
-	pattern := compilePattern(opts.query)
+	pattern := compilePattern(query)
 	if action == "drafts" {
 		out := []model.Draft{}
 		for _, d := range st.Drafts {

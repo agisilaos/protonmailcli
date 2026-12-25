@@ -12,7 +12,17 @@ type commandRoute struct {
 	resource, action string
 	args             []string
 	flags            *flag.FlagSet
+	search           *imapSearchFlags
 	local            bool
+}
+
+func (leaf *leafCommand) route() commandRoute {
+	rest := leaf.args
+	route := commandRoute{resource: rest[0], local: leaf.local, flags: leaf.flags, search: leaf.search}
+	if len(rest) > 1 {
+		route.action, route.args = rest[1], rest[2:]
+	}
+	return route
 }
 
 // Two-token commands skip flag parsing. Their string defaults are empty.
@@ -57,9 +67,9 @@ func (a App) dispatch(route commandRoute, g globalOptions, cfg config.Config, st
 		return a.cmdMessageIMAP(action, args, g, cfg, state)
 	case "search":
 		if route.local {
-			return a.cmdSearch(action, args, g, state)
+			return localSearch(action, route.stringFlag("query"), state)
 		}
-		return a.cmdSearchIMAP(action, args, g, cfg, state)
+		return a.cmdSearchIMAP(route, g, cfg, state)
 	case "tag":
 		if route.local {
 			return route.localTag(g, state)
