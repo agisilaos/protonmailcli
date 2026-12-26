@@ -45,6 +45,12 @@ If you already have a working configuration, skip to [Check mailbox access](#che
 protonmailcli setup --interactive
 ```
 
+If first-time setup fails because the Bridge certificate is untrusted, export the public certificate in PEM format from the intended Bridge instance. While the configuration is still new, retry with the actual path to that file. Keep the private key out of the CLI.
+
+```sh
+protonmailcli setup --interactive --tls-cert-file "/path/to/bridge-cert.pem"
+```
+
 ### Check mailbox access
 
 Replace `BRIDGE_USERNAME` with the exact username shown in Bridge. The check rejects a different active Bridge username and [offline simulations](docs/local-command-behavior.md). If the username differs, run `protonmailcli bridge account list` to see which account is active. A selected account or saved login can override the configuration file.
@@ -95,12 +101,16 @@ protonmailcli --dry-run draft create \
   --subject "Weekly sync" --body "Status update"
 ```
 
-Preview delivery of an existing draft. Replace both sample IDs with the same ID from `draft list`. This preview may read Bridge. It sends no mail.
+Preview delivery of an existing draft. Run the block in a terminal and paste one complete ID from `draft list` at the prompt. This preview may read Bridge. It sends no mail.
 
 ```sh
-protonmailcli --json --no-input --dry-run message send \
-  --draft-id "imap-v2:Drafts:123" \
-  --confirm-send "imap-v2:Drafts:123"
+(
+  printf 'Paste the draft ID and press Return > ' >&2
+  IFS= read -r draft_id && [ -n "$draft_id" ] &&
+    protonmailcli --json --no-input --dry-run message send \
+      --draft-id "$draft_id" \
+      --confirm-send "$draft_id"
+)
 ```
 
 The default non-interactive policy requires confirmation. Before sending, review the recipients, subject and body. See [Automate safely](#automate-safely) for a separate, account-checked send step.
@@ -112,7 +122,7 @@ If the CLI reports an ambiguous older receipt, use its `message get` command
 for each candidate mailbox. Compare the recipients, subject, and body before
 choosing the intended draft. The listing covers only the selected Drafts folder.
 
-Keep each ID in quotes so mailbox names with spaces stay intact. Preserve the exact mailbox name and UID. Refresh IDs after
+Read each ID as data and pass it in a quoted variable as shown above. This preserves spaces and shell characters in mailbox names. Refresh IDs after
 recreating a mailbox. If creation is uncertain, keep your state and keys,
 inspect the original destination and check both INBOX and Drafts if SMTP fallback
 was attempted. A failed move can leave the copy in INBOX. Confirm absence before
@@ -120,12 +130,16 @@ replacing any draft. See [draft recovery](docs/imap-workflows.md#draft-creation-
 
 ### Create a follow-up
 
-Create a threaded follow-up draft from an existing message. Replace the sample ID with one returned by search. This saves a draft.
+Create a threaded follow-up draft from an existing message. Paste the complete message ID returned by search at the prompt. This saves a draft.
 
 ```sh
-protonmailcli --json --no-input message follow-up \
-  --message-id "imap:Sent:845" \
-  --body "Quick follow-up on this thread."
+(
+  printf 'Paste the message ID and press Return > ' >&2
+  IFS= read -r message_id && [ -n "$message_id" ] &&
+    protonmailcli --json --no-input message follow-up \
+      --message-id "$message_id" \
+      --body "Quick follow-up on this thread."
+)
 ```
 
 ### Move a password file to Keychain
@@ -282,12 +296,16 @@ Generate a unique key for each intended send.
 
 ### 5. Tag-driven triage
 
-Bridge tags are IMAP keywords. Replace the sample ID with the message you reviewed. This command modifies that message.
+Bridge tags are IMAP keywords. Paste the complete ID of the message you reviewed at the prompt. This command modifies that message.
 
 ```bash
-./protonmailcli --json --no-input tag add \
-  --message-id "imap:INBOX:845" \
-  --tag invoices
+(
+  printf 'Paste the message ID and press Return > ' >&2
+  IFS= read -r message_id && [ -n "$message_id" ] &&
+    ./protonmailcli --json --no-input tag add \
+      --message-id "$message_id" \
+      --tag invoices
+)
 ```
 
 ### 6. Contract checks
