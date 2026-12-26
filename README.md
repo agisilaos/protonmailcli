@@ -94,35 +94,17 @@ For paginated Bridge results, put `--json` before the command.
 protonmailcli --expect-account "${BRIDGE_ACCOUNT:?}" --json search messages --query invoice --limit 25
 ```
 
-Pass `data.nextCursor` to `--cursor` with the same search criteria until the cursor is empty or absent. For offline simulations, omit `--expect-account` and use only `--query` for search. The separate [filter commands](docs/local-command-behavior.md#local-search-and-filters) operate on local messages only.
+Pass `data.nextCursor` to `--cursor` with the same search criteria until the cursor is empty or absent.
+
+For offline search, open a separate terminal, set `PMAIL_USE_LOCAL_STATE=1` and use separate `--config` and `--state` paths for the simulation. Local search supports only `--query`. The [filter commands](docs/local-command-behavior.md#local-search-and-filters) operate on local messages only. Keep `--expect-account` on all Bridge searches.
 
 Use `protonmailcli --help` for the command list or `protonmailcli draft create --help` for individual flags. Help works offline.
 
 ### Read IDs for the examples
 
-Even human-readable output can contain JSON escapes. Use `jq` to decode IDs. Each result shows a quoted subject followed by its decoded ID on a separate line. Copy only the complete ID line for the item you reviewed. If a listing fails or you cannot identify a unique item, stop.
+Use the original listing or search page you reviewed. In `--json` output, find the draft under `data.drafts` or the message under `data.messages`. Stop if the command failed or you cannot identify a unique item.
 
-```sh
-(
-  result=$(protonmailcli --json --expect-account "${BRIDGE_ACCOUNT:?}" draft list) || {
-    code=$?
-    printf '%s\n' "$result" >&2
-    exit "$code"
-  }
-  printf '%s\n' "$result" | jq -r '.data.drafts[]? | (.subject | @json), .id'
-)
-```
-
-```sh
-(
-  result=$(protonmailcli --json --expect-account "${BRIDGE_ACCOUNT:?}" search messages --query invoice) || {
-    code=$?
-    printf '%s\n' "$result" >&2
-    exit "$code"
-  }
-  printf '%s\n' "$result" | jq -r '.data.messages[]? | (.subject | @json), .id'
-)
-```
+At each ID prompt below, paste the item's `id` value **including the JSON double quotes and any escapes**, without the trailing comma. The examples use `jq` to decode that string before passing it to the CLI. This works for any mailbox or page without repeating the search.
 
 ### Compose and preview
 
@@ -134,12 +116,15 @@ protonmailcli --expect-account "${BRIDGE_ACCOUNT:?}" --dry-run draft create \
   --subject "Weekly sync" --body "Status update"
 ```
 
-Preview delivery of an existing draft. Run the block in a terminal and paste the [decoded draft ID](#read-ids-for-the-examples) at the prompt. This preview may read Bridge. It sends no mail.
+Preview delivery of an existing draft. Run the block in a terminal and paste the [quoted draft ID](#read-ids-for-the-examples) at the prompt. This preview may read Bridge. It sends no mail.
 
 ```sh
 (
-  printf 'Paste the draft ID and press Return > ' >&2
-  IFS= read -r draft_id && [ -n "$draft_id" ] &&
+  printf 'Paste the quoted JSON draft ID > ' >&2
+  IFS= read -r raw_id &&
+    draft_id=$(printf '%s\n' "$raw_id" | jq -ers '
+      select(length == 1) | .[0] | strings | select(length > 0 and (test("[[:cntrl:]]") | not))') &&
+    [ -n "$draft_id" ] &&
     protonmailcli --json --no-input --expect-account "${BRIDGE_ACCOUNT:?}" --dry-run message send \
       --draft-id "$draft_id" \
       --confirm-send "$draft_id"
@@ -163,12 +148,15 @@ replacing any draft. See [draft recovery](docs/imap-workflows.md#draft-creation-
 
 ### Create a follow-up
 
-Create a threaded follow-up draft from an existing message. Paste the [decoded message ID](#read-ids-for-the-examples) at the prompt. This saves a draft.
+Create a threaded follow-up draft from an existing message. Paste the [quoted message ID](#read-ids-for-the-examples) at the prompt. This saves a draft.
 
 ```sh
 (
-  printf 'Paste the message ID and press Return > ' >&2
-  IFS= read -r message_id && [ -n "$message_id" ] &&
+  printf 'Paste the quoted JSON message ID > ' >&2
+  IFS= read -r raw_id &&
+    message_id=$(printf '%s\n' "$raw_id" | jq -ers '
+      select(length == 1) | .[0] | strings | select(length > 0 and (test("[[:cntrl:]]") | not))') &&
+    [ -n "$message_id" ] &&
     protonmailcli --json --no-input --expect-account "${BRIDGE_ACCOUNT:?}" message follow-up \
       --message-id "$message_id" \
       --body "Quick follow-up on this thread."
@@ -313,25 +301,23 @@ was attempted, check both INBOX and Drafts. Follow the
 
 ### 3. Search with filters and pagination
 
-Use the [reviewed Bridge username](#check-mailbox-access). List mailbox names with `jq`, then paste one complete name at the prompt. Stop if the listing fails.
+Use the [reviewed Bridge username](#check-mailbox-access). Choose the number next to the exact mailbox name. The quotes make trailing spaces visible. The example uses `jq` to read the name from the same listing.
 
-```sh
+```bash
 (
   result=$(./protonmailcli --json --expect-account "${BRIDGE_ACCOUNT:?}" mailbox list) || {
     code=$?
     printf '%s\n' "$result" >&2
     exit "$code"
   }
-  printf '%s\n' "$result" | jq -r '.data.mailboxes[]?.name'
-)
-```
-
-```bash
-(
-  printf 'Mailbox name > ' >&2
-  IFS= read -r mailbox && [ -n "$mailbox" ] &&
-    ./protonmailcli --json --no-input --expect-account "${BRIDGE_ACCOUNT:?}" search messages \
-      --mailbox "$mailbox" --from billing@example.com --limit 100
+  printf '%s\n' "$result" | jq -r '.data.mailboxes | to_entries[] | "\(.key + 1)  \(.value.name | @json)"' || exit 1
+  printf 'Mailbox number > ' >&2
+  IFS= read -r choice || exit 1
+  mailbox=$(printf '%s\n' "$result" | jq -er --arg n "$choice" '
+    .data.mailboxes | to_entries[] | select((.key + 1 | tostring) == $n) | .value.name') || exit 2
+  [ -n "$mailbox" ] || exit 2
+  ./protonmailcli --json --no-input --expect-account "${BRIDGE_ACCOUNT:?}" search messages \
+    --mailbox "$mailbox" --from billing@example.com --limit 100
 )
 ```
 
@@ -344,12 +330,15 @@ Generate a unique key for each intended send.
 
 ### 5. Tag-driven triage
 
-Bridge tags are IMAP keywords. Keep the reviewed `BRIDGE_ACCOUNT` and paste the [decoded ID](#read-ids-for-the-examples) of the message you reviewed at the prompt. This command modifies that message.
+Bridge tags are IMAP keywords. Keep the reviewed `BRIDGE_ACCOUNT` and paste the [quoted ID](#read-ids-for-the-examples) of the message you reviewed at the prompt. This command modifies that message.
 
 ```bash
 (
-  printf 'Paste the message ID and press Return > ' >&2
-  IFS= read -r message_id && [ -n "$message_id" ] &&
+  printf 'Paste the quoted JSON message ID > ' >&2
+  IFS= read -r raw_id &&
+    message_id=$(printf '%s\n' "$raw_id" | jq -ers '
+      select(length == 1) | .[0] | strings | select(length > 0 and (test("[[:cntrl:]]") | not))') &&
+    [ -n "$message_id" ] &&
     ./protonmailcli --json --no-input --expect-account "${BRIDGE_ACCOUNT:?}" tag add \
       --message-id "$message_id" \
       --tag invoices
