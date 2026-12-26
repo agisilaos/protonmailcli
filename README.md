@@ -91,23 +91,43 @@ Pass `data.nextCursor` to `--cursor` with the same search criteria until the cur
 
 Use `protonmailcli --help` for the command list or `protonmailcli draft create --help` for individual flags. Help works offline.
 
+### Read IDs for the examples
+
+Even human-readable output can contain JSON escapes. Use `jq` to decode IDs before copying them into the prompts below. Keep the same Bridge instance, configuration, state and profile throughout. Set `BRIDGE_ACCOUNT` to the exact username you verified above. The two listings below and the examples that prompt for IDs check it again.
+
+```sh
+BRIDGE_ACCOUNT='user@example.invalid'
+```
+
+Replace the example username before running the searches. Each result shows a quoted subject followed by its decoded ID on a separate line. Copy only the complete ID line for the item you reviewed. If a listing fails or you cannot identify a unique item, stop.
+
+```sh
+protonmailcli --json --expect-account "${BRIDGE_ACCOUNT:?}" draft list |
+  jq -r '.data.drafts[]? | (.subject | @json), .id'
+```
+
+```sh
+protonmailcli --json --expect-account "${BRIDGE_ACCOUNT:?}" search messages --query invoice |
+  jq -r '.data.messages[]? | (.subject | @json), .id'
+```
+
 ### Compose and preview
 
 Preview a draft without saving it. Remove `--dry-run` only when you want to create it.
 
 ```sh
-protonmailcli --dry-run draft create \
+protonmailcli --expect-account "${BRIDGE_ACCOUNT:?}" --dry-run draft create \
   --to alice@example.invalid \
   --subject "Weekly sync" --body "Status update"
 ```
 
-Preview delivery of an existing draft. Run the block in a terminal and paste one complete ID from `draft list` at the prompt. This preview may read Bridge. It sends no mail.
+Preview delivery of an existing draft. Run the block in a terminal and paste the [decoded draft ID](#read-ids-for-the-examples) at the prompt. This preview may read Bridge. It sends no mail.
 
 ```sh
 (
   printf 'Paste the draft ID and press Return > ' >&2
   IFS= read -r draft_id && [ -n "$draft_id" ] &&
-    protonmailcli --json --no-input --dry-run message send \
+    protonmailcli --json --no-input --expect-account "${BRIDGE_ACCOUNT:?}" --dry-run message send \
       --draft-id "$draft_id" \
       --confirm-send "$draft_id"
 )
@@ -117,7 +137,7 @@ The default non-interactive policy requires confirmation. Before sending, review
 
 ### IMAP draft identity and diagnostics
 
-Pass the ID from `draft list` directly to `draft get`, `draft delete`, or `message send`.
+Pass the decoded ID from `draft list` unchanged to `draft get`, `draft delete`, or `message send`.
 If the CLI reports an ambiguous older receipt, use its `message get` command
 for each candidate mailbox. Compare the recipients, subject, and body before
 choosing the intended draft. The listing covers only the selected Drafts folder.
@@ -130,13 +150,13 @@ replacing any draft. See [draft recovery](docs/imap-workflows.md#draft-creation-
 
 ### Create a follow-up
 
-Create a threaded follow-up draft from an existing message. Paste the complete message ID returned by search at the prompt. This saves a draft.
+Create a threaded follow-up draft from an existing message. Paste the [decoded message ID](#read-ids-for-the-examples) at the prompt. This saves a draft.
 
 ```sh
 (
   printf 'Paste the message ID and press Return > ' >&2
   IFS= read -r message_id && [ -n "$message_id" ] &&
-    protonmailcli --json --no-input message follow-up \
+    protonmailcli --json --no-input --expect-account "${BRIDGE_ACCOUNT:?}" message follow-up \
       --message-id "$message_id" \
       --body "Quick follow-up on this thread."
 )
@@ -227,10 +247,10 @@ The examples use the checkout binary. For Homebrew, replace `./protonmailcli` wi
 ### 1. File-based draft creation
 
 For long bodies use a file or pipe the text to `draft create --stdin`.
-The following command creates a draft.
+The following command creates a draft. Use the [reviewed Bridge username](#read-ids-for-the-examples).
 
 ```bash
-./protonmailcli --json --no-input draft create \
+./protonmailcli --json --no-input --expect-account "${BRIDGE_ACCOUNT:?}" draft create \
   --to info@example.com \
   --subject "Partnership follow-up" \
   --body-file ./drafts/partnership-followup.md
@@ -280,8 +300,10 @@ was attempted, check both INBOX and Drafts. Follow the
 
 ### 3. Search with filters and pagination
 
+Use the [reviewed Bridge username](#read-ids-for-the-examples) and your exact mailbox name.
+
 ```bash
-./protonmailcli --json --no-input search messages \
+./protonmailcli --json --no-input --expect-account "${BRIDGE_ACCOUNT:?}" search messages \
   --mailbox "All Mail" \
   --from billing@example.com \
   --after 2026-01-01 \
@@ -296,13 +318,13 @@ Generate a unique key for each intended send.
 
 ### 5. Tag-driven triage
 
-Bridge tags are IMAP keywords. Paste the complete ID of the message you reviewed at the prompt. This command modifies that message.
+Bridge tags are IMAP keywords. Keep the reviewed `BRIDGE_ACCOUNT` and paste the [decoded ID](#read-ids-for-the-examples) of the message you reviewed at the prompt. This command modifies that message.
 
 ```bash
 (
   printf 'Paste the message ID and press Return > ' >&2
   IFS= read -r message_id && [ -n "$message_id" ] &&
-    ./protonmailcli --json --no-input tag add \
+    ./protonmailcli --json --no-input --expect-account "${BRIDGE_ACCOUNT:?}" tag add \
       --message-id "$message_id" \
       --tag invoices
 )
