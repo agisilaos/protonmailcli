@@ -47,7 +47,7 @@ protonmailcli setup --interactive
 
 ### Check mailbox access
 
-Replace `BRIDGE_USERNAME` with the exact username shown in Bridge. The account check rejects a different configured username and [offline simulations](docs/local-command-behavior.md).
+Replace `BRIDGE_USERNAME` with the exact username shown in Bridge. The check rejects a different active Bridge username and [offline simulations](docs/local-command-behavior.md). If the username differs, run `protonmailcli bridge account list` to see which account is active. A selected account or saved login can override the configuration file.
 
 ```sh
 protonmailcli doctor
@@ -99,8 +99,8 @@ Preview delivery of an existing draft. Replace both sample IDs with the same ID 
 
 ```sh
 protonmailcli --json --no-input --dry-run message send \
-  --draft-id imap-v2:Drafts:123 \
-  --confirm-send imap-v2:Drafts:123
+  --draft-id "imap-v2:Drafts:123" \
+  --confirm-send "imap-v2:Drafts:123"
 ```
 
 The default non-interactive policy requires confirmation. Before sending, review the recipients, subject and body. See [Automate safely](#automate-safely) for a separate, account-checked send step.
@@ -112,7 +112,7 @@ If the CLI reports an ambiguous older receipt, use its `message get` command
 for each candidate mailbox. Compare the recipients, subject, and body before
 choosing the intended draft. The listing covers only the selected Drafts folder.
 
-Keep the exact mailbox name and UID in each returned ID. Refresh IDs after
+Keep each ID in quotes so mailbox names with spaces stay intact. Preserve the exact mailbox name and UID. Refresh IDs after
 recreating a mailbox. If creation is uncertain, keep your state and keys,
 inspect the original destination and check both INBOX and Drafts if SMTP fallback
 was attempted. A failed move can leave the copy in INBOX. Confirm absence before
@@ -124,7 +124,7 @@ Create a threaded follow-up draft from an existing message. Replace the sample I
 
 ```sh
 protonmailcli --json --no-input message follow-up \
-  --message-id imap:Sent:845 \
+  --message-id "imap:Sent:845" \
   --body "Quick follow-up on this thread."
 ```
 
@@ -286,7 +286,7 @@ Bridge tags are IMAP keywords. Replace the sample ID with the message you review
 
 ```bash
 ./protonmailcli --json --no-input tag add \
-  --message-id imap:INBOX:845 \
+  --message-id "imap:INBOX:845" \
   --tag invoices
 ```
 
