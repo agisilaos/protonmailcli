@@ -11,8 +11,8 @@ Start Bridge on your Mac. Use the username and password it shows for your mailbo
 ### Homebrew
 
 ```sh
-brew install agisilaos/tap/protonmailcli
-protonmailcli --version
+brew install agisilaos/tap/protonmailcli &&
+  protonmailcli --version
 ```
 
 <details>
@@ -21,10 +21,10 @@ protonmailcli --version
 Use the [project’s Go toolchain](RELEASING.md#go-toolchain) and build from the repository root.
 
 ```sh
-git clone https://github.com/agisilaos/protonmailcli.git
-cd protonmailcli
-go build -o protonmailcli ./cmd/protonmailcli
-./protonmailcli --version
+git clone https://github.com/agisilaos/protonmailcli.git &&
+  cd ./protonmailcli &&
+  go build -o protonmailcli ./cmd/protonmailcli &&
+  ./protonmailcli --version
 ```
 
 Run `./protonmailcli` from that directory to use the checkout binary. The quick start uses the installed command.
@@ -96,7 +96,7 @@ protonmailcli --expect-account "${BRIDGE_ACCOUNT:?}" --json search messages --qu
 
 Pass `data.nextCursor` to `--cursor` with the same search criteria until the cursor is empty or absent.
 
-For offline search, open a separate terminal, set `PMAIL_USE_LOCAL_STATE=1` and use separate `--config` and `--state` paths for the simulation. Local search supports only `--query`. The [filter commands](docs/local-command-behavior.md#local-search-and-filters) operate on local messages only. Keep `--expect-account` on all Bridge searches.
+For offline search, open a separate terminal, run `export PMAIL_USE_LOCAL_STATE=1` and use separate `--config` and `--state` paths for the simulation. Local search supports only `--query`. The [filter commands](docs/local-command-behavior.md#local-search-and-filters) operate on local messages only. Keep `--expect-account` on all Bridge searches.
 
 Use `protonmailcli --help` for the command list or `protonmailcli draft create --help` for individual flags. Help works offline.
 
@@ -301,7 +301,7 @@ was attempted, check both INBOX and Drafts. Follow the
 
 ### 3. Search with filters and pagination
 
-Use the [reviewed Bridge username](#check-mailbox-access). Choose the number next to the exact mailbox name. The quotes make trailing spaces visible. The example uses `jq` to read the name from the same listing.
+Use the [reviewed Bridge username](#check-mailbox-access). Choose the number next to the exact mailbox name. The quotes make trailing spaces visible. The example uses `jq` to select the name from the same listing. It prints results only if the returned mailbox still matches.
 
 ```bash
 (
@@ -310,14 +310,23 @@ Use the [reviewed Bridge username](#check-mailbox-access). Choose the number nex
     printf '%s\n' "$result" >&2
     exit "$code"
   }
-  printf '%s\n' "$result" | jq -r '.data.mailboxes | to_entries[] | "\(.key + 1)  \(.value.name | @json)"' || exit 1
+  printf '%s\n' "$result" | jq -r '.data.mailboxes | to_entries[] | "\(.key + 1)  \(.value.name | @json)"' >&2 || exit 1
   printf 'Mailbox number > ' >&2
   IFS= read -r choice || exit 1
   mailbox=$(printf '%s\n' "$result" | jq -er --arg n "$choice" '
     .data.mailboxes | to_entries[] | select((.key + 1 | tostring) == $n) | .value.name') || exit 2
   [ -n "$mailbox" ] || exit 2
-  ./protonmailcli --json --no-input --expect-account "${BRIDGE_ACCOUNT:?}" search messages \
-    --mailbox "$mailbox" --from billing@example.com --limit 100
+  page=$(./protonmailcli --json --no-input --expect-account "${BRIDGE_ACCOUNT:?}" search messages \
+    --mailbox "$mailbox" --from billing@example.com --limit 100) || {
+    code=$?
+    printf '%s\n' "$page" >&2
+    exit "$code"
+  }
+  printf '%s\n' "$page" | jq -e --arg name "$mailbox" '.data.mailbox == $name' >/dev/null || {
+    printf 'Mailbox mismatch. List mailboxes and choose again.\n' >&2
+    exit 2
+  }
+  printf '%s\n' "$page"
 )
 ```
 
