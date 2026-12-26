@@ -53,7 +53,7 @@ protonmailcli setup --interactive --tls-cert-file "/path/to/bridge-cert.pem"
 
 ### Check mailbox access
 
-Run these commands in the same terminal. At the prompt, paste the exact username shown by Bridge for your mailbox. Keep the same configuration, state, profile and Bridge instance for all the examples below.
+Use the same shell for this check and the examples that follow. If you switch from zsh to Bash for a recipe, repeat this check in Bash first. At the prompt, paste the exact username shown by Bridge for your mailbox. Keep the same configuration, state, profile and Bridge instance for all the examples below.
 
 ```sh
 protonmailcli doctor
@@ -104,7 +104,7 @@ Use `protonmailcli --help` for the command list or `protonmailcli draft create -
 
 Use the original listing or search page you reviewed. In `--json` output, find the draft under `data.drafts` or the message under `data.messages`. Stop if the command failed or you cannot identify a unique item.
 
-At each ID prompt below, paste the item's `id` value **including the JSON double quotes and any escapes**, without the trailing comma. The examples use `jq` to decode that string before passing it to the CLI. This works for any mailbox or page without repeating the search.
+Use the full `id` with its mailbox, such as `"imap:Archive:41"` or `"imap-v2:Drafts:41"`. A bare `uid` like `"41"` can select a different message in the default mailbox. At each ID prompt below, paste the `id` value **including the JSON double quotes and any escapes**, without the trailing comma. The examples use `jq` to decode that string before passing it to the CLI. This works for any mailbox or page without repeating the search.
 
 ### Compose and preview
 
@@ -123,7 +123,8 @@ Preview delivery of an existing draft. Run the block in a terminal and paste the
   printf 'Paste the quoted JSON draft ID > ' >&2
   IFS= read -r raw_id &&
     draft_id=$(printf '%s\n' "$raw_id" | jq -ers '
-      select(length == 1) | .[0] | strings | select(length > 0 and (test("[[:cntrl:]]") | not))') &&
+      select(length == 1) | .[0] | strings |
+      select(test("^imap(-v2)?:.+:[0-9]+$") and (test("[[:cntrl:]]") | not))') &&
     [ -n "$draft_id" ] &&
     protonmailcli --json --no-input --expect-account "${BRIDGE_ACCOUNT:?}" --dry-run message send \
       --draft-id "$draft_id" \
@@ -155,7 +156,8 @@ Create a threaded follow-up draft from an existing message. Paste the [quoted me
   printf 'Paste the quoted JSON message ID > ' >&2
   IFS= read -r raw_id &&
     message_id=$(printf '%s\n' "$raw_id" | jq -ers '
-      select(length == 1) | .[0] | strings | select(length > 0 and (test("[[:cntrl:]]") | not))') &&
+      select(length == 1) | .[0] | strings |
+      select(test("^imap(-v2)?:.+:[0-9]+$") and (test("[[:cntrl:]]") | not))') &&
     [ -n "$message_id" ] &&
     protonmailcli --json --no-input --expect-account "${BRIDGE_ACCOUNT:?}" message follow-up \
       --message-id "$message_id" \
@@ -346,7 +348,8 @@ Bridge tags are IMAP keywords. Keep the reviewed `BRIDGE_ACCOUNT` and paste the 
   printf 'Paste the quoted JSON message ID > ' >&2
   IFS= read -r raw_id &&
     message_id=$(printf '%s\n' "$raw_id" | jq -ers '
-      select(length == 1) | .[0] | strings | select(length > 0 and (test("[[:cntrl:]]") | not))') &&
+      select(length == 1) | .[0] | strings |
+      select(test("^imap(-v2)?:.+:[0-9]+$") and (test("[[:cntrl:]]") | not))') &&
     [ -n "$message_id" ] &&
     ./protonmailcli --json --no-input --expect-account "${BRIDGE_ACCOUNT:?}" tag add \
       --message-id "$message_id" \
