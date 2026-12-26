@@ -39,7 +39,7 @@ If you already have a working configuration, skip to [Check mailbox access](#che
 
 1. Open your account’s mailbox details in Bridge. Find the host, IMAP and SMTP ports, and SMTP security mode.
 2. Match the [SMTP mode](docs/config-and-transport.md#smtp-security-mode). The default is STARTTLS. For SSL/TLS, enter the port followed by `implicit` at the SMTP prompt, for example `1025 implicit` if Bridge shows port 1025.
-3. On macOS builds with cgo, interactive setup defaults to Keychain. Enter the Bridge password at the hidden prompt. For file storage, use `--credential-store file` and supply a private password file outside the repository.
+3. For a new configuration on macOS with cgo, interactive Bridge setup defaults to Keychain. Enter the Bridge password at the hidden prompt. For file storage, use `--credential-store file` and supply a private password file outside the repository.
 
 ```sh
 protonmailcli setup --interactive
@@ -47,9 +47,11 @@ protonmailcli setup --interactive
 
 ### Check mailbox access
 
+Replace `BRIDGE_USERNAME` with the exact username shown in Bridge. The account check rejects a different configured username and [offline simulations](docs/local-command-behavior.md).
+
 ```sh
 protonmailcli doctor
-protonmailcli mailbox list
+protonmailcli --expect-account "BRIDGE_USERNAME" mailbox list
 ```
 
 `doctor` checks local prerequisites and tests the IMAP and SMTP connections without logging in. Seeing your mailboxes confirms that Bridge accepted your IMAP credentials. Listing mailboxes reads no messages.
