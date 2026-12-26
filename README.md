@@ -53,12 +53,19 @@ protonmailcli setup --interactive --tls-cert-file "/path/to/bridge-cert.pem"
 
 ### Check mailbox access
 
-Replace `BRIDGE_USERNAME` with the exact username shown in Bridge. The check rejects a different active Bridge username and [offline simulations](docs/local-command-behavior.md). If the username differs, run `protonmailcli bridge account list` to see which account is active. A selected account or saved login can override the configuration file.
+Run these commands in the same terminal. At the prompt, paste the exact username shown by Bridge for your mailbox. Keep the same configuration, state, profile and Bridge instance for all the examples below.
 
 ```sh
 protonmailcli doctor
-protonmailcli --expect-account "BRIDGE_USERNAME" mailbox list
 ```
+
+```sh
+printf 'Bridge username > ' >&2
+IFS= read -r BRIDGE_ACCOUNT && [ -n "$BRIDGE_ACCOUNT" ] &&
+  protonmailcli --expect-account "$BRIDGE_ACCOUNT" mailbox list
+```
+
+Stop if either command fails. The account check rejects a different active username and [offline simulations](docs/local-command-behavior.md). Run `protonmailcli bridge account list` to investigate a mismatch. A selected account or saved login can override the configuration file.
 
 `doctor` checks local prerequisites and tests the IMAP and SMTP connections without logging in. Seeing your mailboxes confirms that Bridge accepted your IMAP credentials. Listing mailboxes reads no messages.
 
@@ -74,41 +81,47 @@ For unattended setup with SSL/TLS, add `--smtp-implicit-tls`. For an existing co
 ### Find mail
 
 ```sh
-protonmailcli search messages --query invoice
-protonmailcli search drafts --query sync
-protonmailcli draft list
+protonmailcli --expect-account "${BRIDGE_ACCOUNT:?}" search messages --query invoice
+protonmailcli --expect-account "${BRIDGE_ACCOUNT:?}" search drafts --query sync
+protonmailcli --expect-account "${BRIDGE_ACCOUNT:?}" draft list
 ```
 
-With Bridge, `search messages` searches INBOX by default. To search another mailbox, add `--mailbox` with a name from `mailbox list`. For example, if you have an All Mail folder, check its name with `protonmailcli mailbox resolve --name "All Mail"`.
+With Bridge, `search messages` searches INBOX by default. To search another mailbox, use the [mailbox prompt](#3-search-with-filters-and-pagination).
 
 For paginated Bridge results, put `--json` before the command.
 
 ```sh
-protonmailcli --json search messages --query invoice --limit 25
+protonmailcli --expect-account "${BRIDGE_ACCOUNT:?}" --json search messages --query invoice --limit 25
 ```
 
-Pass `data.nextCursor` to `--cursor` with the same search criteria until the cursor is empty or absent. Local search supports only `--query`. The separate [filter commands](docs/local-command-behavior.md#local-search-and-filters) operate on local messages only.
+Pass `data.nextCursor` to `--cursor` with the same search criteria until the cursor is empty or absent. For offline simulations, omit `--expect-account` and use only `--query` for search. The separate [filter commands](docs/local-command-behavior.md#local-search-and-filters) operate on local messages only.
 
 Use `protonmailcli --help` for the command list or `protonmailcli draft create --help` for individual flags. Help works offline.
 
 ### Read IDs for the examples
 
-Even human-readable output can contain JSON escapes. Use `jq` to decode IDs before copying them into the prompts below. Keep the same Bridge instance, configuration, state and profile throughout. Set `BRIDGE_ACCOUNT` to the exact username you verified above. The two listings below and the examples that prompt for IDs check it again.
+Even human-readable output can contain JSON escapes. Use `jq` to decode IDs. Each result shows a quoted subject followed by its decoded ID on a separate line. Copy only the complete ID line for the item you reviewed. If a listing fails or you cannot identify a unique item, stop.
 
 ```sh
-BRIDGE_ACCOUNT='user@example.invalid'
+(
+  result=$(protonmailcli --json --expect-account "${BRIDGE_ACCOUNT:?}" draft list) || {
+    code=$?
+    printf '%s\n' "$result" >&2
+    exit "$code"
+  }
+  printf '%s\n' "$result" | jq -r '.data.drafts[]? | (.subject | @json), .id'
+)
 ```
 
-Replace the example username before running the searches. Each result shows a quoted subject followed by its decoded ID on a separate line. Copy only the complete ID line for the item you reviewed. If a listing fails or you cannot identify a unique item, stop.
-
 ```sh
-protonmailcli --json --expect-account "${BRIDGE_ACCOUNT:?}" draft list |
-  jq -r '.data.drafts[]? | (.subject | @json), .id'
-```
-
-```sh
-protonmailcli --json --expect-account "${BRIDGE_ACCOUNT:?}" search messages --query invoice |
-  jq -r '.data.messages[]? | (.subject | @json), .id'
+(
+  result=$(protonmailcli --json --expect-account "${BRIDGE_ACCOUNT:?}" search messages --query invoice) || {
+    code=$?
+    printf '%s\n' "$result" >&2
+    exit "$code"
+  }
+  printf '%s\n' "$result" | jq -r '.data.messages[]? | (.subject | @json), .id'
+)
 ```
 
 ### Compose and preview
@@ -137,7 +150,7 @@ The default non-interactive policy requires confirmation. Before sending, review
 
 ### IMAP draft identity and diagnostics
 
-Pass the decoded ID from `draft list` unchanged to `draft get`, `draft delete`, or `message send`.
+Pass the ID from `draft list` unchanged after [decoding it](#read-ids-for-the-examples) to `draft get`, `draft delete`, or `message send`.
 If the CLI reports an ambiguous older receipt, use its `message get` command
 for each candidate mailbox. Compare the recipients, subject, and body before
 choosing the intended draft. The listing covers only the selected Drafts folder.
@@ -168,13 +181,13 @@ Check the selected username and Bridge ports in the preview. Migration keeps the
 
 ```sh
 protonmailcli bridge account list
-protonmailcli --dry-run auth migrate --to keychain
+protonmailcli --expect-account "${BRIDGE_ACCOUNT:?}" --dry-run auth migrate --to keychain
 ```
 
-To migrate, replace the sample username with the one you just checked.
+After confirming the preview matches `BRIDGE_ACCOUNT`, run the migration.
 
 ```sh
-protonmailcli --expect-account user@example.invalid auth migrate --to keychain
+protonmailcli --expect-account "${BRIDGE_ACCOUNT:?}" auth migrate --to keychain
 protonmailcli auth status
 ```
 
@@ -247,7 +260,7 @@ The examples use the checkout binary. For Homebrew, replace `./protonmailcli` wi
 ### 1. File-based draft creation
 
 For long bodies use a file or pipe the text to `draft create --stdin`.
-The following command creates a draft. Use the [reviewed Bridge username](#read-ids-for-the-examples).
+The following command creates a draft. Use the [reviewed Bridge username](#check-mailbox-access).
 
 ```bash
 ./protonmailcli --json --no-input --expect-account "${BRIDGE_ACCOUNT:?}" draft create \
@@ -300,16 +313,29 @@ was attempted, check both INBOX and Drafts. Follow the
 
 ### 3. Search with filters and pagination
 
-Use the [reviewed Bridge username](#read-ids-for-the-examples) and your exact mailbox name.
+Use the [reviewed Bridge username](#check-mailbox-access). List mailbox names with `jq`, then paste one complete name at the prompt. Stop if the listing fails.
+
+```sh
+(
+  result=$(./protonmailcli --json --expect-account "${BRIDGE_ACCOUNT:?}" mailbox list) || {
+    code=$?
+    printf '%s\n' "$result" >&2
+    exit "$code"
+  }
+  printf '%s\n' "$result" | jq -r '.data.mailboxes[]?.name'
+)
+```
 
 ```bash
-./protonmailcli --json --no-input --expect-account "${BRIDGE_ACCOUNT:?}" search messages \
-  --mailbox "All Mail" \
-  --from billing@example.com \
-  --after 2026-01-01 \
-  --limit 100 \
-  --cursor 0
+(
+  printf 'Mailbox name > ' >&2
+  IFS= read -r mailbox && [ -n "$mailbox" ] &&
+    ./protonmailcli --json --no-input --expect-account "${BRIDGE_ACCOUNT:?}" search messages \
+      --mailbox "$mailbox" --from billing@example.com --limit 100
+)
 ```
+
+Use the returned `data.nextCursor` for the next page, keeping the mailbox and filters unchanged.
 
 ### 4. Safe non-interactive send
 
