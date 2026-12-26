@@ -1,84 +1,107 @@
 # protonmailcli
 
-Search Proton Mail, manage drafts and send messages from the terminal through
-Proton Mail Bridge. Use human-readable output for interactive work or JSON for
-scripts. Filters operate on local state only.
+Search Proton Mail, manage drafts and send messages from your terminal through Proton Mail Bridge.
+
+Start Bridge on your Mac. Use the username and password it shows for your mailbox. Keep your Proton account password out of the CLI.
+
+[Install](#install) · [Quick start](#setup) · [Find mail](#find-mail) · [Docs](#docs)
 
 ## Install
 
-On macOS, install with Homebrew.
+### Homebrew
 
-```bash
-brew tap agisilaos/tap
-brew install protonmailcli
+```sh
+brew install agisilaos/tap/protonmailcli
 protonmailcli --version
 ```
 
-To build from a checkout with [Go](RELEASING.md#go-toolchain), run `go build -o protonmailcli ./cmd/protonmailcli`.
-Use `./protonmailcli` for that binary. The quick start uses the installed command.
-The automation recipes use the checkout binary. If you installed via Homebrew,
-replace `./protonmailcli` with `protonmailcli` in those recipes.
+<details>
+<summary>Build from source with Go 1.27.1</summary>
 
-## Setup
+Use the [project’s Go toolchain](RELEASING.md#go-toolchain) and build from the repository root.
 
-Start Bridge and find the host, ports, username and Bridge password for your
-account. Keep your Proton account password out of the CLI. On macOS builds
-with cgo, a new interactive setup defaults to **macOS Keychain**. Enter the
-Bridge password at the hidden prompt. For file mode, use
-`--credential-store file` and supply a private password file outside the repository.
-
-Setup writes a new configuration. For an existing installation, review
-[configuration and credentials](docs/config-and-security.md) before rerunning it.
-
-**SMTP security.** If Bridge uses SSL/TLS, look for `smtp-implicit-tls` in
-`protonmailcli setup --help`. On a supported build, enter `1025 implicit` at the
-SMTP port prompt, substituting your port. For non-interactive setup, add
-`--smtp-implicit-tls`. For an existing config set `smtp_implicit_tls = true`
-under `[bridge]`. The default remains STARTTLS.
-
-```bash
-protonmailcli setup --interactive
-protonmailcli --json doctor
-protonmailcli --json mailbox list
+```sh
+git clone https://github.com/agisilaos/protonmailcli.git
+cd protonmailcli
+go build -o protonmailcli ./cmd/protonmailcli
+./protonmailcli --version
 ```
 
-`doctor` checks local prerequisites. Builds with implicit TLS support also
-verify IMAP and SMTP TLS without logging in. Use `mailbox list` to check authenticated access.
-For certificate errors, see [Bridge trust and transport](docs/config-and-transport.md).
+Run `./protonmailcli` from that directory to use the checkout binary. The quick start uses the installed command.
 
-### Move a password file to Keychain
-
-Check the selected username and Bridge ports in the preview. Substitute your
-username in the next command. Migration keeps the original password file.
-
-```bash
-protonmailcli bridge account list
-protonmailcli --dry-run auth migrate --to keychain
-protonmailcli --expect-account user@example.invalid auth migrate --to keychain
-protonmailcli auth status
-```
-
-Use `auth login` to rotate a password. In Keychain mode, `auth logout` asks
-before removing the selected account's saved password. See
-[Keychain setup and recovery](docs/config-and-security.md#macos-keychain).
+</details>
 
 ## Usage
 
-Place global flags before the command. Use `protonmailcli --help` for the
-command list or `protonmailcli draft create --help` for individual flags.
-Help works offline.
+### Setup
+
+If you already have a working configuration, skip to [Check mailbox access](#check-mailbox-access). Setup writes a new configuration. [Review your settings](docs/config-and-security.md#setup) before replacing an existing file.
+
+1. Open your account’s mailbox details in Bridge. Find the host, IMAP and SMTP ports, and SMTP security mode.
+2. Match the [SMTP mode](docs/config-and-transport.md#smtp-security-mode). The default is STARTTLS. For SSL/TLS, enter the port followed by `implicit` at the SMTP prompt, for example `1025 implicit` if Bridge shows port 1025.
+3. On macOS builds with cgo, interactive setup defaults to Keychain. Enter the Bridge password at the hidden prompt. For file storage, use `--credential-store file` and supply a private password file outside the repository.
+
+```sh
+protonmailcli setup --interactive
+```
+
+### Check mailbox access
+
+```sh
+protonmailcli doctor
+protonmailcli mailbox list
+```
+
+`doctor` checks local prerequisites and tests the IMAP and SMTP connections without logging in. Seeing your mailboxes confirms that Bridge accepted your IMAP credentials. Listing mailboxes reads no messages.
+
+If either check fails, compare the ports and security mode with Bridge. For certificate errors, see [Bridge trust and transport](docs/config-and-transport.md).
+
+<details>
+<summary>SMTP settings for scripts and existing configurations</summary>
+
+For unattended setup with SSL/TLS, add `--smtp-implicit-tls`. For an existing configuration, set `smtp_implicit_tls = true` under `[bridge]`. Check `protonmailcli setup --help` for support on older versions.
+
+</details>
 
 ### Find mail
 
-```bash
-protonmailcli --json mailbox resolve --name "All Mail"
-protonmailcli --json search messages --query invoice --limit 25
-protonmailcli --json search drafts --query sync
-protonmailcli --json draft list
+```sh
+protonmailcli search messages --query invoice
+protonmailcli search drafts --query sync
+protonmailcli draft list
 ```
 
-Use the returned `data.nextCursor` with `--cursor` for the next page. Keep
-the same search criteria. Stop when the cursor is empty or absent.
+With Bridge, `search messages` searches INBOX by default. To search another mailbox, add `--mailbox` with a name from `mailbox list`. For example, if you have an All Mail folder, check its name with `protonmailcli mailbox resolve --name "All Mail"`.
+
+For paginated Bridge results, put `--json` before the command.
+
+```sh
+protonmailcli --json search messages --query invoice --limit 25
+```
+
+Pass `data.nextCursor` to `--cursor` with the same search criteria until the cursor is empty or absent. Local search supports only `--query`. The separate [filter commands](docs/local-command-behavior.md#local-search-and-filters) operate on local messages only.
+
+Use `protonmailcli --help` for the command list or `protonmailcli draft create --help` for individual flags. Help works offline.
+
+### Compose and preview
+
+Preview a draft without saving it. Remove `--dry-run` only when you want to create it.
+
+```sh
+protonmailcli --dry-run draft create \
+  --to alice@example.invalid \
+  --subject "Weekly sync" --body "Status update"
+```
+
+Preview delivery of an existing draft. Replace both sample IDs with the same ID from `draft list`. This preview may read Bridge. It sends no mail.
+
+```sh
+protonmailcli --json --no-input --dry-run message send \
+  --draft-id imap-v2:Drafts:123 \
+  --confirm-send imap-v2:Drafts:123
+```
+
+The default non-interactive policy requires confirmation. Before sending, review the recipients, subject and body. See [Automate safely](#automate-safely) for a separate, account-checked send step.
 
 ### IMAP draft identity and diagnostics
 
@@ -93,32 +116,33 @@ inspect the original destination and check both INBOX and Drafts if SMTP fallbac
 was attempted. A failed move can leave the copy in INBOX. Confirm absence before
 replacing any draft. See [draft recovery](docs/imap-workflows.md#draft-creation-and-recovery).
 
-### Compose and preview
+### Create a follow-up
 
-Preview a draft without saving it. Remove `--dry-run` to create it.
+Create a threaded follow-up draft from an existing message. Replace the sample ID with one returned by search. This saves a draft.
 
-```bash
-protonmailcli --json --dry-run draft create --to alice@example.com \
-  --subject "Weekly sync" --body "Status update"
-```
-
-Create a threaded follow-up draft from an existing message. Replace the
-example ID with one returned by search.
-
-```bash
-./protonmailcli --json --no-input message follow-up \
+```sh
+protonmailcli --json --no-input message follow-up \
   --message-id imap:Sent:845 \
   --body "Quick follow-up on this thread."
 ```
 
-Preview delivery with the same draft ID in both arguments. The default
-non-interactive policy requires confirmation. Review the recipients, subject
-and body before sending. A preview may read Bridge.
+### Move a password file to Keychain
 
-```bash
-protonmailcli --json --no-input --dry-run message send \
-  --draft-id imap-v2:Drafts:123 --confirm-send imap-v2:Drafts:123
+Check the selected username and Bridge ports in the preview. Migration keeps the original password file.
+
+```sh
+protonmailcli bridge account list
+protonmailcli --dry-run auth migrate --to keychain
 ```
+
+To migrate, replace the sample username with the one you just checked.
+
+```sh
+protonmailcli --expect-account user@example.invalid auth migrate --to keychain
+protonmailcli auth status
+```
+
+Use `auth login` to rotate a password. In Keychain mode, `auth logout` asks before removing the selected account’s saved password. See [Keychain setup and recovery](docs/config-and-security.md#macos-keychain).
 
 ### Automate safely
 
@@ -130,6 +154,11 @@ protonmailcli --json --no-input --dry-run message send \
   A missing response does not prove that the server rejected the message.
 - See the [CLI specification](docs/cli-spec.md) for output fields, errors,
   exit codes and shell completion.
+
+The Bash recipes below use `./protonmailcli` from the checkout. If you installed with Homebrew, replace `./protonmailcli` with `protonmailcli` throughout each recipe.
+
+<details>
+<summary>Review a draft and send it in a separate step</summary>
 
 **Recommended agent sequence for “find and send draft”**
 
@@ -155,7 +184,7 @@ print(data["drafts"][0]["id"])' <<< "$search_result") &&
   draft_id=$candidate_id
 ```
 
-After reviewing the preview, send that same draft from the same shell. The send stops
+**This next command sends mail.** Review the preview first, then run it in the same shell. The send stops
 if the effective Bridge username has changed. The saved options keep the same
 config, state, and profile if the shell defaults change.
 
@@ -170,7 +199,14 @@ username, draft ID, absolute config and state paths, and profile. Set `send_key`
 `--idempotency-key "$send_key"` to the send command. For retries, use the same
 captured options, draft ID, and key. If delivery is uncertain, inspect it before retrying.
 
+</details>
+
 ## Agent Playbooks
+
+The examples use the checkout binary. For Homebrew, replace `./protonmailcli` with `protonmailcli`. Check the selected account before saving drafts, changing tags or sending mail.
+
+<details>
+<summary>Draft files, batch manifests, search, sending and recovery</summary>
 
 ### 1. File-based draft creation
 
@@ -244,7 +280,7 @@ Generate a unique key for each intended send.
 
 ### 5. Tag-driven triage
 
-Bridge tags are IMAP keywords. This command modifies the selected message.
+Bridge tags are IMAP keywords. Replace the sample ID with the message you reviewed. This command modifies that message.
 
 ```bash
 ./protonmailcli --json --no-input tag add \
@@ -281,6 +317,8 @@ Use `--stdin` instead of `--file` for a piped manifest.
 ./protonmailcli --json --no-input --config "${BATCH_CONFIG:?}" --state "${BATCH_STATE:?}" --profile "${BATCH_PROFILE:?}" --expect-account "${BATCH_ACCOUNT:?}" --dry-run message send-many --file sends.json --idempotency-key batch-send-001
 ```
 
+</details>
+
 ## Development
 
 Run `make verify` on macOS for the local gate or `make docs-check` for
@@ -306,12 +344,17 @@ See [Releasing](RELEASING.md) and [release recovery](docs/release-recovery.md).
 
 ## Docs
 
-- [Documentation index](docs/README.md)
-- [Capabilities and limitations](docs/current-state.md)
-- [CLI reference](docs/cli-spec.md)
-- [Configuration and security](docs/config-and-security.md)
-- [IMAP workflows and recovery](docs/imap-workflows.md)
-- [Release history](CHANGELOG.md)
+| Guide | What you’ll find |
+|---|---|
+| [Setup and credentials](docs/config-and-security.md) | Configuration, Keychain and password files |
+| [Bridge connections](docs/config-and-transport.md) | Certificates, TLS modes and connection failures |
+| [CLI reference](docs/cli-spec.md) | Commands, JSON output, exit codes and shell completion |
+| [IMAP workflows](docs/imap-workflows.md) | Draft identity, delivery receipts and recovery |
+| [Batch manifests](docs/agent-manifest-schemas.md) | Draft and send schemas, previews and retry keys |
+| [Capabilities and limitations](docs/current-state.md) | Bridge and local-state behavior |
+| [Documentation index](docs/README.md) | All guides and developer references |
+
+[Release history](CHANGELOG.md)
 
 ## License
 
