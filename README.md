@@ -96,7 +96,26 @@ protonmailcli --expect-account "${BRIDGE_ACCOUNT:?}" --json search messages --qu
 
 Pass `data.nextCursor` to `--cursor` with the same search criteria until the cursor is empty or absent.
 
-For offline search, open a separate terminal, run `export PMAIL_USE_LOCAL_STATE=1` and use separate `--config` and `--state` paths for the simulation. Local search supports only `--query`. The [filter commands](docs/local-command-behavior.md#local-search-and-filters) operate on local messages only. Keep `--expect-account` on all Bridge searches.
+<details>
+<summary>Try a search offline</summary>
+
+This subshell enables local mode, initializes a temporary configuration once and searches the same isolated state. Expect no messages in a fresh simulation. Only local commands omit the Bridge account guard here. Keep `--expect-account` on live searches.
+
+```sh
+(
+  demo=$(mktemp -d) || exit 1
+  trap 'rm -rf -- "$demo"' EXIT
+  export PMAIL_USE_LOCAL_STATE=1 || exit 1
+  protonmailcli --config "$demo/config.toml" --state "$demo/state.json" \
+    setup --non-interactive --username demo@example.invalid &&
+  protonmailcli --config "$demo/config.toml" --state "$demo/state.json" \
+    search messages --query invoice
+)
+```
+
+Local search supports only `--query`. The [filter commands](docs/local-command-behavior.md#local-search-and-filters) operate on local messages only.
+
+</details>
 
 Use `protonmailcli --help` for the command list or `protonmailcli draft create --help` for individual flags. Help works offline.
 
