@@ -17,14 +17,21 @@ def batch(s, items, *, send=False, dry=False, status=0):
     action = ("message", "send-many") if send else ("draft", "create-many")
     options = ["--dry-run"] if dry else []
     result = s.call(*options, *action, "--stdin", stdin=json.dumps(items), status=status)
+    return checked_rows(result, len(items), status)
+
+
+def checked_rows(result, count, status=0):
     rows = result["results"]
-    check(result["count"], len(items))
-    check([row["index"] for row in rows], list(range(len(items))))
+    check(result["count"], count)
+    check(len(rows), count)
+    for index, row in enumerate(rows):
+        check(row["index"], index)
+        check(isinstance(row["ok"], bool), True)
     check(result["source"], "local")
     failures = sum(row["ok"] is False for row in rows)
     check(result["failed"], failures)
-    check(result["success"], len(items) - failures)
-    check(0 if not failures else 1 if failures == len(items) else 10, status)
+    check(result["success"], count - failures)
+    check(0 if not failures else 1 if failures == count else 10, status)
     return rows
 
 
@@ -42,8 +49,9 @@ def ex61(s):
     items = proposals()
     s.write("drafts.json", json.dumps(items))
     result = s.call("draft", "create-many", "--file", "drafts.json")
-    check(result["success"], 2)
-    for row in result["results"]:
+    rows = checked_rows(result, len(items))
+    check(len({row["draftId"] for row in rows}), len(items))
+    for row in rows:
         check(get(s, row["draftId"])["subject"], items[row["index"]]["subject"])
 
 
@@ -59,13 +67,15 @@ def ex62(s):
 def ex63(s):
     s.write("drafts.json", json.dumps([{"to": [TO], "subject": "Meeting", "body_file": "-"}]))
     result = s.call("draft", "create-many", "--file", "drafts.json", stdin="From the pipe\n")
-    check(get(s, result["results"][0]["draftId"])["body"], "From the pipe\n")
+    rows = checked_rows(result, 1)
+    check(get(s, rows[0]["draftId"])["body"], "From the pipe\n")
 
 
 @lesson("Manifest via pipe", "Read the manifest from --file - and check recipient lists.")
 def ex64(s):
     result = s.call("draft", "create-many", "--file", "-", stdin=json.dumps(proposals()))
-    check([get(s, row["draftId"])["to"] for row in result["results"]], [[TO], [OTHER]])
+    rows = checked_rows(result, 2)
+    check([get(s, row["draftId"])["to"] for row in rows], [[TO], [OTHER]])
 
 
 @lesson("Batch preview", "Inspect per-row preview results without creating drafts.")

@@ -14,6 +14,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "examples"))
 from sandbox import Sandbox, check
 import run
 import accounts
+import batches
 import smoke
 
 
@@ -60,6 +61,23 @@ class SandboxTests(unittest.TestCase):
             with self.subTest(issue=issue), patch.object(self.box, "setup"), \
                     patch.object(self.box, "call", side_effect=respond), self.assertRaises(AssertionError):
                 smoke.smoke(self.box)
+
+    def test_file_batch_requires_both_drafts(self):
+        row = {"index": 0, "ok": True, "draftId": "d_1"}
+        for rows in ([], [row, row], [row, dict(row, index=1)]):
+            data = {"source": "local", "count": 2, "success": 2, "failed": 0, "results": rows}
+            with self.subTest(rows=rows), patch.object(self.box, "call", return_value=data), \
+                    patch("batches.get", side_effect=[{"subject": "Agenda"}, {"subject": "Notes"}]), \
+                    self.assertRaises(AssertionError):
+                batches.ex61(self.box)
+
+    def test_batch_requires_boolean_row_status_and_integer_index(self):
+        for index, value in ((0, None), (0, 0), (0, "false"), (False, True)):
+            data = {"source": "local", "count": 1, "success": 1, "failed": 0,
+                    "results": [{"index": index, "ok": value}]}
+            with self.subTest(index=index, value=value), patch.object(self.box, "call", return_value=data), \
+                    self.assertRaises(AssertionError):
+                batches.batch(self.box, [batches.proposals()[0]])
 
     def test_isolation(self):
         with patch.dict("os.environ", {"PMAIL_USE_LOCAL_STATE": "0", "PMAIL_OUTPUT": "invalid",
