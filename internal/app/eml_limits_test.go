@@ -413,3 +413,9 @@ func TestEMLOuterListTokens(t *testing.T) {
 		{"lists", "List-Help: <mailto:a@example.org?to>\n\nx", `"total":0`, 0},
 	})
 }
+func TestEMLListTargetValidity(t *testing.T) {
+	checkSavedMessages(t, []emlExample{
+		{"lists", "List-Unsubscribe: <https://example.org:99999/leave>\nList-Unsubscribe-Post: List-Unsubscribe=One-Click\n\nx", `"oneClick":false`, 0},
+		{"lists", "List-Help: <mailto:a@b?subject=%FF>\n\nx", `"total":0`, 0},
+	})
+}

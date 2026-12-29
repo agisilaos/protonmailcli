@@ -4,10 +4,14 @@ import (
 	"flag"
 	"fmt"
 	"net/mail"
+	"net/netip"
 	"net/url"
 	"regexp"
+	"strconv"
 	"strings"
 	"time"
+	"unicode"
+	"unicode/utf8"
 )
 
 type token struct {
@@ -218,7 +222,7 @@ func validRecipients(value string) bool {
 }
 
 func mailTarget(u *url.URL) (string, string, bool) {
-	if u.Host != "" || u.Path != "" {
+	if u.Host != "" || u.Path != "" || u.Fragment != "" {
 		return "", "", false
 	}
 	recipients := []string{}
@@ -238,7 +242,7 @@ func mailTarget(u *url.URL) (string, string, bool) {
 				return "", "", false
 			}
 			v, err := url.PathUnescape(value)
-			if err != nil {
+			if err != nil || !utf8.ValidString(v) || (!strings.EqualFold(key, "body") && strings.ContainsAny(v, "\r\n\x00")) {
 				return "", "", false
 			}
 			if strings.EqualFold(key, "to") {
@@ -250,12 +254,44 @@ func mailTarget(u *url.URL) (string, string, bool) {
 		}
 	}
 	for _, value := range recipients {
-		if !validRecipients(value) {
+		if !utf8.ValidString(value) || !validRecipients(value) {
 			return "", "", false
 		}
 	}
 	return strings.Join(recipients, ","), subject, len(recipients) > 0
 }
+func validWebTarget(u *url.URL) bool {
+	host := u.Hostname()
+	if host == "" || strings.HasSuffix(u.Host, ":") {
+		return false
+	}
+	if port := u.Port(); port != "" {
+		n, err := strconv.ParseUint(port, 10, 16)
+		if err != nil || n == 0 {
+			return false
+		}
+	}
+	if strings.HasPrefix(u.Host, "[") {
+		addr, err := netip.ParseAddr(host)
+		return err == nil && addr.Is6()
+	}
+	host = strings.TrimSuffix(host, ".")
+	if len(host) > 253 {
+		return false
+	}
+	for label := range strings.SplitSeq(host, ".") {
+		if label == "" || len(label) > 63 || label[0] == '-' || label[len(label)-1] == '-' {
+			return false
+		}
+		for _, r := range label {
+			if r != '-' && !unicode.IsLetter(r) && !unicode.IsDigit(r) && !unicode.IsMark(r) {
+				return false
+			}
+		}
+	}
+	return true
+}
+
 func lists(fs *flag.FlagSet) (action, func() error) {
 	act := fs.String("action", "", listActions)
 	scheme := fs.String("scheme", "", "https, http or mailto")
@@ -271,14 +307,14 @@ func lists(fs *flag.FlagSet) (action, func() error) {
 			for _, a := range strings.Fields(listActions) {
 				for _, v := range m.h["List-"+strings.ToUpper(a[:1])+a[1:]] {
 					for _, match := range angleValues(strings.NewReplacer(" ", "", "\t", "").Replace(v)) {
-						if _, err := url.PathUnescape(match); err != nil {
+						if _, err := url.PathUnescape(match); err != nil || !utf8.ValidString(match) {
 							continue
 						}
 						u, err := url.Parse(match)
 						if err != nil || u.Scheme == "" || !choice(u.Scheme, "https http mailto") {
 							continue
 						}
-						if u.Scheme != "mailto" && u.Hostname() == "" {
+						if u.Scheme != "mailto" && !validWebTarget(u) {
 							continue
 						}
 						if a == "unsubscribe" && u.Scheme == "https" {
