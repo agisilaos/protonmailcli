@@ -88,7 +88,7 @@ func listTargetLength(s string) int {
 		return 0
 	}
 	raw := strings.ReplaceAll(strings.ReplaceAll(s[:n], " ", ""), "\t", "")
-	u, err := url.Parse(raw)
+	u, err := parseListURL(raw)
 	if err != nil {
 		return 0
 	}
@@ -280,15 +280,6 @@ func outerTokens(clean string, allowLiteral bool) []token {
 			depth = 0
 			afterComma = false
 		}
-		// Unsupported quoted local parts are opaque. Their punctuation
-		// must not change the nesting of subsequent references.
-		if allowLiteral && depth == 1 && i == start && c == '"' && !quoted {
-			if end := quotedIDEnd(clean, i, ends); end > 0 {
-				depth = 0
-				i = end - 1
-				continue
-			}
-		}
 		if c == '"' && depth == 0 {
 			if !quoted && !allowLiteral && !hasClosingQuote(clean, i+1, ends, odd) {
 				// Discard the malformed entry up to the next list separator.
@@ -333,7 +324,14 @@ func outerTokens(clean string, allowLiteral bool) []token {
 			}
 			if depth == 0 {
 				start = i + 1
-				if !allowLiteral {
+				if allowLiteral {
+					// Unsupported quoted local parts are opaque, including
+					// leading comments and folding whitespace.
+					if end := quotedIDEnd(clean, skipListSpace(clean, start, ends), ends); end > 0 {
+						i = end - 1
+						continue
+					}
+				} else {
 					if n := listTargetLength(clean[start:]); n > 0 {
 						i += n
 					}
@@ -495,6 +493,14 @@ func mailComponent(s string) bool {
 	}
 	return true
 }
+func parseListURL(raw string) (*url.URL, error) {
+	// url.Parse drops a trailing empty fragment.
+	if len(raw) >= 7 && strings.EqualFold(raw[:7], "mailto:") && strings.Contains(raw, "#") {
+		return nil, fmt.Errorf("unexpected mailto fragment")
+	}
+	return url.Parse(raw)
+}
+
 func mailTarget(u *url.URL) (string, string, bool) {
 	if u.Host != "" || u.Path != "" || u.Fragment != "" {
 		return "", "", false
@@ -597,7 +603,7 @@ func lists(fs *flag.FlagSet) (action, func() error) {
 						if decoded, err := url.PathUnescape(match); err != nil || !utf8.ValidString(match) || strings.ContainsRune(decoded, 0) || strings.HasPrefix(strings.ToLower(match), "mailto://") {
 							continue
 						}
-						u, err := url.Parse(match)
+						u, err := parseListURL(match)
 						if err != nil || u.Scheme == "" || !choice(u.Scheme, "https http mailto") {
 							continue
 						}

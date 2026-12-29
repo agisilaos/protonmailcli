@@ -683,3 +683,10 @@ func TestEMLTrailingCommentsAndUnfinishedText(t *testing.T) {
 		{"lists", "List-Unsubscribe: \"hidden, <https://old.example>,\" <mailto:a@b>, \"unfinished\nList-Unsubscribe-Post: List-Unsubscribe=One-Click\n\nx", `"oneClick":false`, 0},
 	})
 }
+func TestEMLLeadingNotesAndMailFragments(t *testing.T) {
+	checkSavedMessages(t, []emlExample{
+		{"thread", "References: <(note)\"a> <fake@x>\"@example.org> <real@x>\n\nx", `"root":"real@x"`, 0},
+		{"lists", "List-Help: <mailto:user@example.org?subject=hello#>\n\nx", `"total":0`, 0},
+		{"lists", "List-Help: <mailto:user@example.org?subject=hello%23>\n\nx", "hello#", 0},
+	})
+}
