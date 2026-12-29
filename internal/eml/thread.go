@@ -123,18 +123,25 @@ func hasClosingQuote(s string, start int, ends []int) bool {
 				// A complete entry has priority over recovery, even when
 				// the text immediately before its closing quote ends in a comma.
 				next := skipListSpace(s, i+1, ends)
-				if next == len(s) || s[next] == ',' {
-					return true
-				}
-				// A target after a closing quote must end at an entry
-				// boundary. Commas inside the brackets are URL data.
-				if s[next] == '<' {
-					end := strings.IndexAny(s[next+1:], "<>\"")
-					if end >= 0 && s[next+1+end] == '>' {
-						k := skipListSpace(s, next+end+2, ends)
-						if k == len(s) || s[k] == ',' {
-							return true
+				// Follow complete targets up to the next description.
+				// A comma followed by plain text can still be quoted.
+				for {
+					if next < len(s) && s[next] == '<' {
+						end := strings.IndexAny(s[next+1:], "<>\"")
+						if end < 0 || s[next+1+end] != '>' {
+							break
 						}
+						next = skipListSpace(s, next+end+2, ends)
+					}
+					if next == len(s) {
+						return true
+					}
+					if s[next] != ',' {
+						break
+					}
+					next = skipListSpace(s, next+1, ends)
+					if next == len(s) || s[next] == '"' {
+						return true
 					}
 				}
 				// Otherwise a following balanced description starts here.
@@ -262,7 +269,7 @@ func outerTokens(clean string, allowLiteral bool) []token {
 			for j := i + 1; j < len(clean); j++ {
 				b := clean[j]
 				if b == ']' {
-					literal = j+1 < len(clean) && clean[j+1] == '>' && messageID.MatchString(clean[start:j+1])
+					literal = j+1 < len(clean) && clean[j+1] == '>'
 					break
 				}
 				if b < 33 || b > 126 || b == '[' || b == '\\' {

@@ -652,3 +652,9 @@ func TestEMLQuotedLiteralCID(t *testing.T) {
 		{"parts", "Content-ID: <\"first last\"@[a(b)c]>\n\nx", "first last", 0},
 	})
 }
+func TestEMLOpaqueIDsAndDescriptions(t *testing.T) {
+	checkSavedMessages(t, []emlExample{
+		{"thread", "References: <\"old\"@[a>b<fake@x>c]> <real@x>\n\nx", `"root":"real@x"`, 0},
+		{"lists", "List-Unsubscribe: \"broken, <https://real.example>, \" <https://old.example>, text\" <mailto:a@b>\nList-Unsubscribe-Post: List-Unsubscribe=One-Click\n\nx", "real.example", 0},
+	})
+}
