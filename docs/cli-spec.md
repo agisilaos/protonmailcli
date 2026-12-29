@@ -65,6 +65,8 @@ including `bridge account`, and shell names after `completion`. Type a dash befo
 the resource for global flags. Both shells complete path prefixes for `--config` and
 `--state`, skip global flag values and stop at leaf arguments or `--`.
 Bash keeps global values containing `=` or `:` together when locating the action.
+For Bash paths, start with an unquoted prefix. Completion supports `~/` and
+backslash-escaped spaces in directory names.
 Neither suggests leaf flags or dynamic IDs. Fish suggests top-level commands.
 
 ## Command tree

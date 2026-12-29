@@ -173,3 +173,34 @@ done`
 		t.Fatalf("%v %q", err, out)
 	}
 }
+
+func TestBashCompletesInsideEscapedDirectory(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.Mkdir(filepath.Join(dir, "My Mail"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "My Mail", "my config"), nil, 0600); err != nil {
+		t.Fatal(err)
+	}
+	script := bashCompletion() + `
+set -e
+HOME=$PWD
+COMP_WORDS=(protonmailcli --config My)
+COMP_CWORD=2
+_protonmailcli_completions
+printf '<%s>\n' "${COMPREPLY[@]}"
+COMP_WORDS[2]="${COMPREPLY[0]}"
+_protonmailcli_completions
+printf '<%s>\n' "${COMPREPLY[@]}"
+COMP_WORDS=(protonmailcli --state '~/My\ Mail/my')
+_protonmailcli_completions
+printf '<%s>\n' "${COMPREPLY[@]}"
+printf -v expected '%q ' "$HOME/My Mail/my config"
+[[ ${COMPREPLY[0]} == "$expected" ]]`
+	cmd := exec.Command("bash", "--noprofile", "--norc", "-c", script)
+	cmd.Dir = dir
+	out, err := cmd.CombinedOutput()
+	if err != nil || !strings.HasPrefix(string(out), "<My\\ Mail/>\n<My\\ Mail/my\\ config >\n") {
+		t.Fatalf("nested path completion: %v %q", err, out)
+	}
+}

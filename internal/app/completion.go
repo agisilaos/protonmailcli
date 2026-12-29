@@ -68,6 +68,15 @@ _protonmailcli_completions() {
         i=$((i+1))
         if ((i == last)); then
           if [[ -n "$cur" && ( "$word" == --config || "$word" == --state ) ]]; then
+            # Readline keeps backslash escapes from the previous completion.
+            # Plain read removes them without executing shell expressions.
+            local raw="$cur"
+            IFS= read cur <<< "$cur" || return 0
+            IFS= read prefix <<< "$prefix" || return 0
+            if [[ "$raw" == '~/'* && -n "${HOME-}" ]]; then
+              cur="$HOME/${cur:2}"
+              if [[ -n "$prefix" ]]; then prefix="$HOME/${prefix:2}"; fi
+            fi
             # A newline is legal in a path. Keep each match intact through quoting.
             while IFS= read -r -d '' match; do
               local slash=""
