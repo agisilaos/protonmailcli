@@ -463,3 +463,9 @@ func TestEMLHeaderSizeAndSender(t *testing.T) {
 		{"headers --counts", "X:" + strings.Repeat("x", (1<<20)-2) + "\r\n\r\nx", `"total":1`, 0},
 	})
 }
+func TestEMLMailPathsAndQuotedIds(t *testing.T) {
+	checkSavedMessages(t, []emlExample{
+		{"lists", "List-Help: <mailto:a@b&cc=other>\n\nx", `"total":0`, 0},
+		{"parts", "Content-ID: \"\" <desk@example.org>\n\nx", "validation_error", 2},
+	})
+}

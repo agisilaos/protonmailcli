@@ -236,6 +236,9 @@ func mailTarget(u *url.URL) (string, string, bool) {
 	}
 	recipients := []string{}
 	if u.Opaque != "" {
+		if !mailComponent(u.Opaque) {
+			return "", "", false
+		}
 		address, err := url.PathUnescape(u.Opaque)
 		if err != nil {
 			return "", "", false

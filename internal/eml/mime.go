@@ -43,6 +43,23 @@ func contentID(raw string) string {
 		return ""
 	}
 	if strings.HasPrefix(s, "\"") {
+		escaped := false
+		for i := 1; i < len(s); i++ {
+			if escaped {
+				escaped = false
+				continue
+			}
+			if s[i] == '\\' {
+				escaped = true
+				continue
+			}
+			if s[i] == '"' {
+				if i+1 >= len(s) || s[i+1] != '@' {
+					return ""
+				}
+				break
+			}
+		}
 		addr, err := mail.ParseAddress(s)
 		if err != nil || addr.Name != "" {
 			return ""
