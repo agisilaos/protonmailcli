@@ -290,6 +290,10 @@ Omitting the subject or body reuses its decoded value. An explicit empty
 
 ### `message send`
 
+Bridge draft updates and both send commands use the selected Bridge username
+as From. Check the sender before continuing. This can reveal an address that
+the original draft hid behind an alias.
+
 **Both Bridge send commands submit plain text only to the addresses in To.**
 They omit attachments, HTML formatting and Cc/Bcc recipients. A successful
 preview does not check for those omissions. Review the original in your mail
@@ -305,6 +309,9 @@ For Bridge replay protection, choose a unique `SEND_KEY` and supply it with
 `--idempotency-key` from the first attempt. Keep the same key and state for the
 same operation. An unkeyed send saves no receipt. If delivery is uncertain,
 [reconcile the original attempt](imap-workflows.md#interrupted-sends) before any retry.
+
+An SMTP rejection after intent is saved leaves a pending key that blocks replay.
+Keep the receipt. Only use a fresh key after independently confirming non-delivery.
 
 The local send simulation accepts no single-send key. Use item keys in
 a local batch for replay protection.

@@ -70,7 +70,8 @@ func groupHelp(args []string) string {
 	return ""
 }
 
-const inspectDraftBody = `Inspect the decoded body with draft get first. In HTML-only drafts,
+const inspectDraftBody = `Check the sender. Bridge uses the selected username as From and can expose it in place of a draft alias.
+Inspect the decoded body with draft get first. In HTML-only drafts,
 raw markup and hidden comments can become visible as plain text.`
 
 const bridgeSendLimits = `Bridge sends use plain text and only the addresses in the To field.
@@ -197,6 +198,8 @@ Use a fresh item key only for a draft confirmed missing from all those locations
 			retry = `Set SEND_KEY to a unique key for this send. Use it from the first attempt.
 Unkeyed sends save no receipt. Keep the key and state file for the same operation.
 If delivery is uncertain or interrupted, reconcile the original attempt before retrying.
+Even an SMTP rejection after dispatch starts leaves the key pending and blocks replay.
+Preserve the receipt. Use a fresh key only after independently confirming non-delivery.
 A fresh key cannot identify an earlier send. Never resend a confirmed delivery.
 A matching Bridge key can replay a saved receipt before the policy check.`
 		}

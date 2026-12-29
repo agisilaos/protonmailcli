@@ -14,6 +14,7 @@ A fresh preview checks policy and may read Bridge without sending mail.
 Local single sends do not accept an idempotency key.
 Bridge sends use plain text and only the addresses in the To field.
 They omit attachments, HTML formatting and Cc/Bcc recipients, even after a successful preview.
+Check the sender. Bridge uses the selected username as From and can expose it in place of a draft alias.
 Inspect the decoded body with draft get first. In HTML-only drafts,
 raw markup and hidden comments can become visible as plain text.
 Use separate config and state files for simulations. Replace any sample IDs.

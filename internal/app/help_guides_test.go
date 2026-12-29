@@ -69,7 +69,7 @@ func TestDraftUpdateHelpWarnsAboutReplacement(t *testing.T) {
 	if exit := Run(args, strings.NewReader(""), &out, &stderr); exit != 0 {
 		t.Fatal(exit)
 	}
-	for _, term := range []string{"plain text", "attachments", "Cc", "Bcc", "HTML", "draft get", "hidden comments"} {
+	for _, term := range []string{"plain text", "attachments", "Cc", "Bcc", "HTML", "draft get", "hidden comments", "From", "alias"} {
 		if !strings.Contains(out.String(), term) {
 			t.Errorf("missing %q in %s", term, &out)
 		}
@@ -82,8 +82,8 @@ func TestMailHelpLimits(t *testing.T) {
 		"auth":              {"mail access"},
 		"auth login":        {"Example: protonmailcli --dry-run auth login\n", "File mode only", "--password-file /path/to/bridge-password"},
 		"auth logout":       {"mail access"},
-		"message send":      {"plain text", "attachments", "Cc/Bcc", "draft get", "hidden comments"},
-		"message send-many": {"plain text", "attachments", "Cc/Bcc", "draft get", "hidden comments", "confirmed unsent", "new keys", "pending item key", "undispatched"},
+		"message send":      {"plain text", "attachments", "Cc/Bcc", "draft get", "hidden comments", "From", "alias"},
+		"message send-many": {"plain text", "attachments", "Cc/Bcc", "draft get", "hidden comments", "From", "alias", "confirmed unsent", "new keys", "pending item key", "undispatched"},
 		"draft create-many": {"at most one row", "separate files", "confirmed missing", "new keys", "uncertain or interrupted", "INBOX, Drafts and the original destination"},
 	} {
 		var out, stderr bytes.Buffer
@@ -252,7 +252,7 @@ func TestSingleSendRetryAndSetupProfileHelp(t *testing.T) {
 			t.Errorf("wrong send example: %s", example)
 		}
 		if local == "0" {
-			for _, term := range []string{"first attempt", "no receipt", "uncertain", "reconcile"} {
+			for _, term := range []string{"first attempt", "no receipt", "uncertain", "reconcile", "SMTP rejection", "pending", "confirming non-delivery"} {
 				if !strings.Contains(note, term) {
 					t.Errorf("missing %q", term)
 				}

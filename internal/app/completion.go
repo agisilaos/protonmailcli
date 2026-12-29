@@ -68,11 +68,18 @@ _protonmailcli_completions() {
         i=$((i+1))
         if ((i == last)); then
           if [[ -n "$cur" && ( "$word" == --config || "$word" == --state ) ]]; then
-            while IFS= read -r match; do
-              if [[ -d "$match" ]]; then match="$match/"; fi
+            # A newline is legal in a path. Keep each match intact through quoting.
+            while IFS= read -r -d '' match; do
+              local slash=""
+              if [[ -d "$match" ]]; then slash="/"; fi
               printf -v match '%q' "${match#"$prefix"}"
-              COMPREPLY+=("$match")
-            done < <(compgen -f -- "$cur")
+              COMPREPLY+=("$match$slash")
+            done < <(
+              set +f
+              shopt -u failglob
+              shopt -s nullglob
+              for match in "$cur"*; do printf '%s\0' "$match"; done
+            )
             if [[ ${#COMPREPLY[@]} == 1 && ${COMPREPLY[0]} != */ ]]; then
               COMPREPLY[0]+=" "
             fi

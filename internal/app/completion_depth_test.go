@@ -147,3 +147,29 @@ printf '%s\n' "${COMPREPLY[@]}"`
 		}
 	}
 }
+
+func TestBashCompletionKeepsFilenameBoundaries(t *testing.T) {
+	dir := t.TempDir()
+	name := "two\nlines"
+	if err := os.WriteFile(filepath.Join(dir, name), nil, 0600); err != nil {
+		t.Fatal(err)
+	}
+	script := bashCompletion() + `
+set -e
+shopt -s failglob
+for flag in --config --state; do
+    COMP_WORDS=(protonmailcli "$flag" tw)
+    COMP_CWORD=2
+    _protonmailcli_completions
+    printf -v expected '%q ' "$1"
+    [[ ${#COMPREPLY[@]} == 1 && ${COMPREPLY[0]} == "$expected" ]] || { declare -p COMPREPLY; exit 1; }
+    COMP_WORDS[2]=no-such-file
+    _protonmailcli_completions
+    [[ ${#COMPREPLY[@]} == 0 ]]
+done`
+	cmd := exec.Command("bash", "--noprofile", "--norc", "-c", script, "test", name)
+	cmd.Dir = dir
+	if out, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("%v %q", err, out)
+	}
+}

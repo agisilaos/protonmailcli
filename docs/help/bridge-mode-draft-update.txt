@@ -12,6 +12,7 @@ Usage of draft update:
 
 Use the full ID from draft list. Bridge replaces the original with plain text.
 The replacement drops attachments, HTML formatting and Cc/Bcc recipients.
+Check the sender. Bridge uses the selected username as From and can expose it in place of a draft alias.
 Inspect the decoded body with draft get first. In HTML-only drafts,
 raw markup and hidden comments can become visible as plain text.
 Omit --subject or the body options to reuse the decoded subject or body.
