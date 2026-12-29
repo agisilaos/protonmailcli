@@ -110,11 +110,14 @@ func foldKey(value string) string {
 		return minRune
 	}, value)
 }
+
+// Keep valid occurrences for check. Contact exports reject any parse error.
 func parseContacts(h mail.Header, role string) ([]contact, error) {
 	if role == "sender" && len(h["Sender"]) > 1 {
 		return nil, fmt.Errorf("multiple Sender fields")
 	}
 	out := []contact{}
+	var invalid error
 	parser := mail.AddressParser{WordDecoder: &decoder}
 	for _, v := range h[textproto.CanonicalMIMEHeaderKey(role)] {
 		if role == "bcc" && emptyBlindField(v) {
@@ -123,25 +126,28 @@ func parseContacts(h mail.Header, role string) ([]contact, error) {
 		{
 			cleaned, ok := mailboxComments(v)
 			if !ok || cleaned == "" {
-				return nil, fmt.Errorf("invalid %s address list", role)
+				invalid = fmt.Errorf("invalid %s address list", role)
+				continue
 			}
 			v = cleaned
 		}
 		if role == "sender" {
 			if _, err := parser.Parse(v); err != nil || strings.HasSuffix(strings.TrimSpace(withoutComments(v)), ";") {
-				return nil, fmt.Errorf("invalid sender mailbox")
+				invalid = fmt.Errorf("invalid sender mailbox")
+				continue
 			}
 		}
 		list, err := parser.ParseList(v)
 		if err != nil {
-			return nil, fmt.Errorf("invalid %s address list", role)
+			invalid = fmt.Errorf("invalid %s address list", role)
+			continue
 		}
 		for _, a := range list {
 			domain := a.Address[strings.LastIndex(a.Address, "@")+1:]
 			out = append(out, contact{role, a.Name, mailbox(a.Address), domain})
 		}
 	}
-	return out, nil
+	return out, invalid
 }
 func contacts(fs *flag.FlagSet) (action, func() error) {
 	role := fs.String("role", "all", fields+" all reply reply-all visible recipients")

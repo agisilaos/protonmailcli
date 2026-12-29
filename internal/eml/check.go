@@ -42,7 +42,6 @@ func check(fs *flag.FlagSet) (action, func() error) {
 				list, err := parseContacts(h, role)
 				if err != nil {
 					add("invalid_address", textproto.CanonicalMIMEHeaderKey(role))
-					continue
 				}
 				if role == "from" && len(list) > 1 && h.Get("Sender") == "" {
 					add("missing_sender", "Sender")

@@ -106,5 +106,5 @@ transfer encoding or malformed multipart can fail even a filtered request.
   overlap, Bcc, unsafe names including fallbacks and direction controls,
   duplicate names, empty or oversized attachments, duplicate content IDs across
   leaves and containers and absent plain bodies. Each issue includes a code and
-  a field or part ID. Findings exit 0. Check the total in scripts. This is a
+  a field or part ID. Valid fields still count toward recipient overlap when another field fails. Findings exit 0. Check the total in scripts. This is a
   heuristic report and cannot certify a message as safe.

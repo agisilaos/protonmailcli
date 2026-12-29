@@ -469,3 +469,8 @@ func TestEMLMailPathsAndQuotedIds(t *testing.T) {
 		{"parts", "Content-ID: \"\" <desk@example.org>\n\nx", "validation_error", 2},
 	})
 }
+func TestEMLPartialContacts(t *testing.T) {
+	checkSavedMessages(t, []emlExample{
+		{"check", "To: a@b\nTo: broken\nCc: a@b\n\nx", "repeated_recipient", 0},
+	})
+}
