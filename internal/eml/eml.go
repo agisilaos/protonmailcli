@@ -138,6 +138,9 @@ func (o *Options) Run(in io.Reader) (report, error) {
 	if cr := bytes.Index(raw, []byte("\n\r\n")); cr >= 0 && (start < 0 || cr < start) {
 		start = cr
 	}
+	if start > 0 && raw[start-1] == '\r' {
+		start--
+	}
 	if start < 1 || start > 1<<20 {
 		return nil, fmt.Errorf("expected headers up to 1 MiB followed by a blank line")
 	}

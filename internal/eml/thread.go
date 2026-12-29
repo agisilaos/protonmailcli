@@ -255,7 +255,11 @@ func mailTarget(u *url.URL) (string, string, bool) {
 				return "", "", false
 			}
 			switch strings.ToLower(key) {
-			case "cc", "bcc", "reply-to", "from", "sender", "resent-to", "resent-cc", "resent-bcc", "resent-from", "resent-sender":
+			case "sender", "resent-sender":
+				if _, err := mail.ParseAddress(v); err != nil || !validRecipients(v) {
+					return "", "", false
+				}
+			case "cc", "bcc", "reply-to", "from", "resent-to", "resent-cc", "resent-bcc", "resent-from":
 				if !validRecipients(v) {
 					return "", "", false
 				}

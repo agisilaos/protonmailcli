@@ -457,3 +457,9 @@ func TestEMLFallbackSafetyAndQuotedCIDs(t *testing.T) {
 		{"parts", "Content-ID: <\"first last\"@example.org>\n\nx", "first last", 0},
 	})
 }
+func TestEMLHeaderSizeAndSender(t *testing.T) {
+	checkSavedMessages(t, []emlExample{
+		{"lists", "List-Help: <mailto:a@b?sender=x@y,z@w>\n\nx", `"total":0`, 0},
+		{"headers --counts", "X:" + strings.Repeat("x", (1<<20)-2) + "\r\n\r\nx", `"total":1`, 0},
+	})
+}
