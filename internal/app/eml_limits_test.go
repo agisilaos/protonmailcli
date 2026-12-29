@@ -646,3 +646,9 @@ func TestEMLInvalidLocalBoundary(t *testing.T) {
 		{"thread", "References: <bad\"@x> (quote \"@y > <fake@x>) <real@x>\n\nx", `"root":"real@x"`, 0},
 	})
 }
+func TestEMLQuotedLiteralCID(t *testing.T) {
+	checkSavedMessages(t, []emlExample{
+		{"parts", "Content-ID: <\"first last\"@[example]>\n\nx", "first last", 0},
+		{"parts", "Content-ID: <\"first last\"@[a(b)c]>\n\nx", "first last", 0},
+	})
+}
