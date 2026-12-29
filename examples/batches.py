@@ -59,6 +59,18 @@ def prepare(s):
     return [send_row(row["draftId"], f"send-{row['index']}") for row in rows]
 
 
+def saved_messages(s, items):
+    saved = s.call("search", "messages")
+    messages = saved["messages"]
+    expected = sorted(item["draft_id"] for item in items)
+    check(saved["count"], len(expected))
+    check(sorted(m["draftId"] for m in messages), expected)
+    for message in messages:
+        check(isinstance(message["id"], str) and bool(message["id"].strip()), True)
+    check(len({m["id"] for m in messages}), len(expected))
+    return {m["draftId"]: m for m in messages}
+
+
 @lesson("Draft batch file", "Create two drafts from a file and map returned row IDs to subjects.")
 def ex61(s):
     items = proposals()
@@ -170,8 +182,7 @@ def ex71(s):
 def ex72(s):
     items = prepare(s)
     batch(s, items, send=True)
-    messages = s.call("search", "messages")["messages"]
-    check(sorted(m["draftId"] for m in messages), sorted(item["draft_id"] for item in items))
+    saved_messages(s, items)
 
 
 @lesson("Omitted confirmation", "Inspect a row-level error before correcting a missing token.")
@@ -182,7 +193,7 @@ def ex73(s):
     check(failed[0]["errorCode"], "validation_error")
     check(s.call("search", "messages")["count"], 0)
     batch(s, [item], send=True)
-    check(s.call("search", "messages")["count"], 1)
+    saved_messages(s, [item])
 
 
 @lesson("Duplicate rows", "Reuse the same send item key twice within one local manifest and verify one saved message.")
@@ -190,7 +201,7 @@ def ex74(s):
     item = send_row(create(s), "one")
     rows = batch(s, [item, item], send=True)
     check(rows[0]["sentAt"], rows[1]["sentAt"])
-    check(s.call("search", "messages")["count"], 1)
+    saved_messages(s, [item])
 
 
 @lesson("Retry failed sends", "Retry only an undispatched failed local row and verify final message count.")
@@ -200,21 +211,21 @@ def ex75(s):
     partial = batch(s, items, send=True, status=10)
     check([row["ok"] for row in partial], [True, False])
     check(partial[1]["errorCode"], "confirmation_required")
-    saved = s.call("search", "messages")
-    check(saved["count"], 1)
-    check([row["draftId"] for row in saved["messages"]], [items[0]["draft_id"]])
+    saved = saved_messages(s, items[:1])
     items[1]["confirm_send"] = items[1]["draft_id"]
     batch(s, [items[1]], send=True)
-    messages = s.call("search", "messages")["messages"]
-    check(sorted(m["draftId"] for m in messages), sorted(i["draft_id"] for i in items))
+    after = saved_messages(s, items)
+    first = items[0]["draft_id"]
+    check(after[first], saved[first])
 
 
 @lesson("Replay a send batch", "Verify saved row receipts prevent repeated simulated delivery.")
 def ex76(s):
     items = prepare(s)
     first = batch(s, items, send=True)
+    saved = saved_messages(s, items)
     check(batch(s, items, send=True), first)
-    check(s.call("search", "messages")["count"], 2)
+    check(saved_messages(s, items), saved)
 
 
 @lesson("Changed draft conflict", "Reject a reused send key after a saved draft edit.")
@@ -222,20 +233,22 @@ def ex77(s):
     key = create(s)
     items = [send_row(key, "send")]
     batch(s, items, send=True)
+    saved = saved_messages(s, items)
     s.call("draft", "update", "--draft-id", key, "--body", "Changed")
     retry = batch(s, items, send=True, status=1)
     check(retry[0]["errorCode"], "idempotency_conflict")
-    check(s.call("search", "messages")["count"], 1)
+    check(saved_messages(s, items), saved)
 
 
 @lesson("Validate before replay", "Show a saved send receipt cannot bypass row confirmation.")
 def ex78(s):
-    item = send_row(create(s), "send")
-    batch(s, [item], send=True)
-    item["confirm_send"] = "mismatch"
-    retry = batch(s, [item], send=True, status=1)
+    items = [send_row(create(s), "send")]
+    batch(s, items, send=True)
+    saved = saved_messages(s, items)
+    items[0]["confirm_send"] = "mismatch"
+    retry = batch(s, items, send=True, status=1)
     check(retry[0]["errorCode"], "confirmation_required")
-    check(s.call("search", "messages")["count"], 1)
+    check(saved_messages(s, items), saved)
 
 
 @lesson("Key scope collision", "Reject reuse of a draft item key for a send item.")
@@ -251,6 +264,7 @@ def ex79(s):
 def ex80(s):
     items = prepare(s)
     first = batch(s, items, send=True)
+    saved = saved_messages(s, items)
     reordered = batch(s, items[::-1], send=True)
     check([r["draftId"] for r in reordered], [r["draftId"] for r in reversed(first)])
-    check(s.call("search", "messages")["count"], 2)
+    check(saved_messages(s, items), saved)

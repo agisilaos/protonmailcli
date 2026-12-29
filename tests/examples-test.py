@@ -74,18 +74,19 @@ class SandboxTests(unittest.TestCase):
     def test_batch_requires_boolean_row_status_and_integer_index(self):
         for index, value in ((0, None), (0, 0), (0, "false"), (False, True)):
             data = {"source": "local", "count": 1, "success": 1, "failed": 0,
-                    "results": [{"index": index, "ok": value, "createPath": "local_state"}]}
+                    "results": [{"index": index, "ok": value, "draftId": "a", "createPath": "local_state"}]}
             with self.subTest(index=index, value=value), patch.object(self.box, "call", return_value=data), \
                     self.assertRaises(AssertionError):
                 batches.batch(self.box, [batches.proposals()[0]])
 
     def test_successful_batch_rows_require_local_paths(self):
         for send, dry in ((False, False), (True, True), (True, False)):
-            row = {"index": 0, "ok": True, "dryRun": dry}
+            row = {"index": 0, "ok": True, "dryRun": dry, "draftId": "a"}
             data = {"source": "local", "count": 1, "success": 1, "failed": 0, "results": [row]}
             with self.subTest(send=send, dry=dry), patch.object(self.box, "call", return_value=data), \
                     self.assertRaises(AssertionError):
-                batches.batch(self.box, [{}], send=send, dry=dry)
+                batches.batch(self.box, [batches.send_row("a", "key") if send else batches.proposals()[0]],
+                              send=send, dry=dry)
 
     def test_retry_stops_before_resending_the_wrong_row(self):
         for flags, saved in (([False, True], "a"), ([True, False], "b")):
@@ -136,6 +137,20 @@ class SandboxTests(unittest.TestCase):
                     patch("batches.batch", side_effect=[partial, repaired]), patch("batches.get", side_effect=get), \
                     self.assertRaises(AssertionError):
                 batches.ex67(self.box)
+
+    def test_replay_rejects_replaced_messages(self):
+        items = [batches.send_row(key, key) for key in ("a", "b")]
+        rows = [{"draftId": item["draft_id"]} for item in items]
+        saved = [dict(row, id="m_" + row["draftId"], body="original") for row in rows]
+        for example in (batches.ex76, batches.ex80):
+            for change in ({"id": "different"}, {"body": "different"}):
+                after = [dict(saved[0], **change), saved[1]]
+                reads = [{"count": 2, "messages": messages} for messages in (saved, after)]
+                replay = rows if example is batches.ex76 else rows[::-1]
+                with self.subTest(example=example, change=change), patch.object(self.box, "call", side_effect=reads), \
+                        patch("batches.prepare", return_value=items), patch("batches.batch", side_effect=[rows, replay]), \
+                        self.assertRaises(AssertionError):
+                    example(self.box)
 
     def test_isolation(self):
         with patch.dict("os.environ", {"PMAIL_USE_LOCAL_STATE": "0", "PMAIL_OUTPUT": "invalid",
@@ -214,6 +229,7 @@ class WorkbookTests(unittest.TestCase):
         self.assertEqual(code, 0)
         self.assertEqual(json.loads(out), [str(i) for i in range(11, 21)])
         build.assert_called_once()
+        self.assertIs(build.call_args.kwargs.get("stdout"), sys.stderr)
 
     def test_bulk_reports_multiple_failures(self):
         def execute(binary, number, item):

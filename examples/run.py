@@ -105,7 +105,8 @@ def main():
     with tempfile.TemporaryDirectory(prefix="proton-workbook-") as work:
         binary = Path(work).resolve() / "protonmailcli"
         try:
-            build = subprocess.run(["go", "build", "-o", binary, "./cmd/protonmailcli"], cwd=ROOT)
+            build = subprocess.run(["go", "build", "-o", binary, "./cmd/protonmailcli"],
+                                   cwd=ROOT, stdout=sys.stderr)
         except OSError as exc:
             print(f"Cannot build the checkout CLI: {exc}", file=sys.stderr)
             return 1
