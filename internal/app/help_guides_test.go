@@ -74,3 +74,25 @@ func TestDraftUpdateHelpWarnsAboutReplacement(t *testing.T) {
 		}
 	}
 }
+
+func TestMailHelpLimits(t *testing.T) {
+	t.Setenv("PMAIL_USE_LOCAL_STATE", "0")
+	for path, terms := range map[string][]string{
+		"auth":              {"mail access"},
+		"auth logout":       {"mail access"},
+		"message send":      {"plain text", "attachments", "Cc/Bcc"},
+		"message send-many": {"plain text", "attachments", "Cc/Bcc", "confirmed unsent", "new keys"},
+		"draft create-many": {"confirmed missing", "new keys"},
+	} {
+		var out, stderr bytes.Buffer
+		args := append(helpPaths(t), strings.Fields(path)...)
+		if exit := Run(append(args, "--help"), strings.NewReader(""), &out, &stderr); exit != 0 {
+			t.Fatal(exit)
+		}
+		for _, term := range terms {
+			if !strings.Contains(out.String(), term) {
+				t.Errorf("%s help missing %q", path, term)
+			}
+		}
+	}
+}

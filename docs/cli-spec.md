@@ -160,7 +160,8 @@ for account selection and password precedence.
   or missing confirmation, including terminal EOF, exits 7. Missing items count as already removed.
   With `--yes` the target still appears on stderr. Use
   `--no-input --expect-account user@example.invalid auth logout --yes`
-  only after reviewing the username. File-mode logout retains its old behavior.
+  only after reviewing the username. File-mode logout retains the password file path.
+  Configured credentials can still allow mail access.
 - Global `--dry-run` on Keychain auth commands (including status) previews the username, host and both ports without login or Keychain
   access. Missing or inaccessible credentials exit 3 on mail commands.
   `--no-input` suppresses authorization UI. On other platforms and builds
@@ -259,6 +260,11 @@ Omitting the subject or body reuses its decoded value. An explicit empty
   `PMAIL_SMTP_PASSWORD` takes precedence when set.
 
 ### `message send`
+
+**Both Bridge send commands submit plain text only to the addresses in To.**
+They omit attachments, HTML formatting and Cc/Bcc recipients. A successful
+preview does not check for those omissions. Review the original in your mail
+client and send there if you need to preserve any of these features.
 
 - `--draft-id <id>` required
 - `--confirm-send <token>` required by default in non-interactive mode unless policy permits and you supply `--force`

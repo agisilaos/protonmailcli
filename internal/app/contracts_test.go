@@ -15,17 +15,40 @@ import (
 	"protonmailcli/internal/store"
 )
 
+// encoding/json silently turns a null element in []string into an empty
+// string. Those values have different meanings in a draft edit fixture.
+type contractStrings []string
+
+func (values *contractStrings) UnmarshalJSON(data []byte) error {
+	var entries []*string
+	if err := json.Unmarshal(data, &entries); err != nil {
+		return err
+	}
+	if entries == nil {
+		return fmt.Errorf("expected an array of strings")
+	}
+	parsed := make(contractStrings, len(entries))
+	for i, value := range entries {
+		if value == nil {
+			return fmt.Errorf("expected a string at index %d", i)
+		}
+		parsed[i] = *value
+	}
+	*values = parsed
+	return nil
+}
+
 type contractFixture struct {
-	Name     string   `json:"name"`
-	Argv     []string `json:"argv"`
-	Stdin    string   `json:"stdin,omitempty"`
+	Name     string          `json:"name"`
+	Argv     contractStrings `json:"argv"`
+	Stdin    string          `json:"stdin,omitempty"`
 	Expected struct {
-		ExitCode          *int           `json:"exitCode"`
-		StdoutJSON        map[string]any `json:"stdoutJson"`
-		StateUnchanged    bool           `json:"stateUnchanged"`
-		StderrEmpty       bool           `json:"stderrEmpty"`
-		StderrContains    []string       `json:"stderrContains"`
-		StderrNotContains []string       `json:"stderrNotContains"`
+		ExitCode          *int            `json:"exitCode"`
+		StdoutJSON        map[string]any  `json:"stdoutJson"`
+		StateUnchanged    bool            `json:"stateUnchanged"`
+		StderrEmpty       bool            `json:"stderrEmpty"`
+		StderrContains    contractStrings `json:"stderrContains"`
+		StderrNotContains contractStrings `json:"stderrNotContains"`
 	} `json:"expected"`
 }
 
@@ -168,6 +191,7 @@ func TestReadContract(t *testing.T) {
 		t.Fatalf("number lost: %v %v", fx, err)
 	}
 	for _, bad := range []string{
+		strings.Replace(valid, `"list"`, "null", 1),
 		strings.Replace(valid, "sample", "other", 1),
 		strings.Replace(valid, "exitCode", "exitCodes", 1),
 		strings.Replace(valid, `"exitCode":0,`, "", 1),

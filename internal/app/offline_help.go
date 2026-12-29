@@ -46,7 +46,7 @@ type commandGroup struct {
 var commandGroups = []commandGroup{
 	{"bridge", "account", "Manage which Bridge username the CLI selects. Start with bridge account --help."},
 	{"bridge account", "list use", "Use list to inspect the active username. Use changes the selection in this state file."},
-	{"auth", "login status logout migrate", "Check status before login. Use migrate to import a password file into Keychain. Logout ends a file session or removes a Keychain password."},
+	{"auth", "login status logout migrate", "Check status before login. Use migrate to import a password file into Keychain. Logout removes a Keychain password. In file mode, mail access can continue after logout."},
 	{"draft", "create create-many update get list delete", "Inspect with list and get. Preview create, create-many, update or delete with --dry-run before the resource."},
 	{"message", "send send-many get follow-up", "Read with get. A follow-up creates a draft. Only send and send-many submit drafts to recipients over Bridge."},
 	{"search", "messages drafts", "Use messages for INBOX or a selected Bridge mailbox. Use drafts to search saved drafts."},
@@ -69,6 +69,13 @@ func groupHelp(args []string) string {
 	}
 	return ""
 }
+
+const bridgeSendLimits = `Bridge sends use plain text and only the addresses in the To field.
+They omit attachments, HTML formatting and Cc/Bcc recipients, even after a successful preview.`
+
+const batchRecovery = `Use a distinct idempotency_key per row from the first attempt for individual retries.
+Keep the same state and account. Reconcile earlier outcomes first because new keys
+cannot identify earlier successes.`
 
 func commandHelpNotes(name string) string {
 	switch name {
@@ -112,6 +119,7 @@ Example: protonmailcli --dry-run draft delete --draft-id imap-v2:Drafts:123`
 	case "draft create-many":
 		return `Supply a JSON array via --file or --stdin. Each row needs a "to" array
 and either a nonempty "body" or a "body_file" path. IMAP previews may read Bridge.
+` + batchRecovery + ` Retry only drafts confirmed missing.
 Example: protonmailcli --dry-run draft create-many --file manifest.json`
 	case "message get":
 		return `Reuse the full ID from search messages. Bridge reads preserve unread status.
@@ -121,10 +129,12 @@ Example: protonmailcli message get --message-id imap:INBOX:123`
 Noninteractive sends require confirmation by default. Policy can disable --force.
 A fresh preview checks policy and may read Bridge without sending mail.
 A matching Bridge key can replay a saved receipt before that policy check.
+` + bridgeSendLimits + `
 Example: protonmailcli --dry-run message send --draft-id imap-v2:Drafts:123 --confirm-send imap-v2:Drafts:123`
 	case "message send-many":
 		return `Supply a JSON array via --file or --stdin. Copy each reviewed draft_id into confirm_send.
 IMAP previews may read Bridge. For partial success (exit 10), inspect results before retrying.
+` + bridgeSendLimits + "\n" + batchRecovery + ` Retry only rows confirmed unsent.
 Example: protonmailcli --dry-run message send-many --file manifest.json`
 	case "message follow-up":
 		return `Creates a draft from the original message and one body source.
@@ -150,7 +160,8 @@ This check does not test IMAP login or prompt for authorization.
 Example: protonmailcli auth status`
 	case "auth logout":
 		return `Keychain logout requires confirmation or --yes and removes the password.
-The remembered username remains listed. File logout retains the password file.
+The remembered username remains listed. File logout marks the session logged out but
+retains the password path. Configured credentials can still allow mail access.
 Example: protonmailcli --dry-run auth logout`
 	case "auth migrate":
 		return `Verify and import the selected account's password file into macOS Keychain.

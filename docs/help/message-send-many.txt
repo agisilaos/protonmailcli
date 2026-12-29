@@ -6,5 +6,10 @@ Usage of message send-many:
 
 Supply a JSON array via --file or --stdin. Copy each reviewed draft_id into confirm_send.
 IMAP previews may read Bridge. For partial success (exit 10), inspect results before retrying.
+Bridge sends use plain text and only the addresses in the To field.
+They omit attachments, HTML formatting and Cc/Bcc recipients, even after a successful preview.
+Use a distinct idempotency_key per row from the first attempt for individual retries.
+Keep the same state and account. Reconcile earlier outcomes first because new keys
+cannot identify earlier successes. Retry only rows confirmed unsent.
 Example: protonmailcli --dry-run message send-many --file manifest.json
 ok
