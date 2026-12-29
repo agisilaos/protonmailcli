@@ -431,3 +431,10 @@ func TestEMLLinksAndOutputFields(t *testing.T) {
 		{"lists", "List-Help: <mailto:a@b?body=%00>\n\nx", `"total":0`, 0},
 	})
 }
+func TestEMLMixedLinesAndLinkSyntax(t *testing.T) {
+	checkSavedMessages(t, []emlExample{
+		{"contacts", "Subject: hello\n\r\nTo: body@example.org\n\ntext", `"total":0`, 0},
+		{"lists", "List-Help: <https://example.org/leave%00>\n\nx", `"total":0`, 0},
+		{"lists", "List-Help: <mailto://?to=a@example.org>\n\nx", `"total":0`, 0},
+	})
+}

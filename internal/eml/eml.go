@@ -135,7 +135,7 @@ func (o *Options) Run(in io.Reader) (report, error) {
 		return nil, fmt.Errorf("message exceeds 16 MiB")
 	}
 	start := bytes.Index(raw, []byte("\n\n"))
-	if cr := bytes.Index(raw, []byte("\r\n\r\n")); cr >= 0 && (start < 0 || cr < start) {
+	if cr := bytes.Index(raw, []byte("\n\r\n")); cr >= 0 && (start < 0 || cr < start) {
 		start = cr
 	}
 	if start < 1 || start > 1<<20 {

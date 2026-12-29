@@ -20,7 +20,7 @@ Global flags retain the usual CLI behavior. After the action, specify\neach opti
 `--stdin`. Use `eml <action> --help` for all options. The normal JSON and
 plain formats apply. Human output is indented JSON with terminal controls
 escaped. The limit is 16 MiB including headers. Include the blank line
-before the body. Field names must have no whitespace before the colon. Top-level headers are limited to 1 MiB and 4096 fields.
+before the body. The first empty line ends the headers with LF or CRLF line endings. Field names must have no whitespace before the colon. Top-level headers are limited to 1 MiB and 4096 fields.
 Invalid input, unreadable files, conflicting options and missing or ambiguous
 extraction targets exit 2 with `validation_error`. Unknown options and
 actions exit 2 with `usage_error`.

@@ -313,7 +313,7 @@ func lists(fs *flag.FlagSet) (action, func() error) {
 			for _, a := range strings.Fields(listActions) {
 				for _, v := range m.h["List-"+strings.ToUpper(a[:1])+a[1:]] {
 					for _, match := range angleValues(strings.NewReplacer(" ", "", "\t", "").Replace(v)) {
-						if _, err := url.PathUnescape(match); err != nil || !utf8.ValidString(match) {
+						if decoded, err := url.PathUnescape(match); err != nil || !utf8.ValidString(match) || strings.ContainsRune(decoded, 0) || strings.HasPrefix(strings.ToLower(match), "mailto://") {
 							continue
 						}
 						u, err := url.Parse(match)
