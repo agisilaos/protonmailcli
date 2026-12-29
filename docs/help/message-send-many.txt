@@ -10,6 +10,10 @@ Bridge sends use plain text and only the addresses in the To field.
 They omit attachments, HTML formatting and Cc/Bcc recipients, even after a successful preview.
 Use a distinct idempotency_key per row from the first attempt for individual retries.
 Keep the same state and account. Reconcile earlier outcomes first because new keys
-cannot identify earlier successes. Retry only rows confirmed unsent.
+cannot identify earlier successes. Omit the command key for individual retries.
+Retry only rows independently confirmed unsent. Exclude accepted and uncertain rows.
+Keep the original item key for undispatched rows without saved intent.
+A pending item key blocks the entire Bridge retry, even after SMTP rejection.
+Keep the receipt. Use a fresh item key for that row only after verifying non-delivery.
 Example: protonmailcli --dry-run message send-many --file manifest.json
 ok

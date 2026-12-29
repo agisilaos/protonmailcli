@@ -75,7 +75,7 @@ They omit attachments, HTML formatting and Cc/Bcc recipients, even after a succe
 
 const batchRecovery = `Use a distinct idempotency_key per row from the first attempt for individual retries.
 Keep the same state and account. Reconcile earlier outcomes first because new keys
-cannot identify earlier successes.`
+cannot identify earlier successes. Omit the command key for individual retries.`
 
 func commandHelpNotes(name string) string {
 	switch name {
@@ -119,7 +119,9 @@ Example: protonmailcli --dry-run draft delete --draft-id imap-v2:Drafts:123`
 	case "draft create-many":
 		return `Supply a JSON array via --file or --stdin. Each row needs a "to" array
 and either a nonempty "body" or a "body_file" path. IMAP previews may read Bridge.
-` + batchRecovery + ` Retry only drafts confirmed missing.
+` + batchRecovery + `
+Retry only drafts confirmed missing. After uncertain Bridge creation, check the
+original destination, Drafts and (after SMTP fallback) INBOX before using a new key.
 Example: protonmailcli --dry-run draft create-many --file manifest.json`
 	case "message get":
 		return `Reuse the full ID from search messages. Bridge reads preserve unread status.
@@ -134,7 +136,11 @@ Example: protonmailcli --dry-run message send --draft-id imap-v2:Drafts:123 --co
 	case "message send-many":
 		return `Supply a JSON array via --file or --stdin. Copy each reviewed draft_id into confirm_send.
 IMAP previews may read Bridge. For partial success (exit 10), inspect results before retrying.
-` + bridgeSendLimits + "\n" + batchRecovery + ` Retry only rows confirmed unsent.
+` + bridgeSendLimits + "\n" + batchRecovery + `
+Retry only rows independently confirmed unsent. Exclude accepted and uncertain rows.
+Keep the original item key for undispatched rows without saved intent.
+A pending item key blocks the entire Bridge retry, even after SMTP rejection.
+Keep the receipt. Use a fresh item key for that row only after verifying non-delivery.
 Example: protonmailcli --dry-run message send-many --file manifest.json`
 	case "message follow-up":
 		return `Creates a draft from the original message and one body source.

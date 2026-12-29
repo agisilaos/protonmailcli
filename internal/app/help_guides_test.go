@@ -81,7 +81,7 @@ func TestMailHelpLimits(t *testing.T) {
 		"auth":              {"mail access"},
 		"auth logout":       {"mail access"},
 		"message send":      {"plain text", "attachments", "Cc/Bcc"},
-		"message send-many": {"plain text", "attachments", "Cc/Bcc", "confirmed unsent", "new keys"},
+		"message send-many": {"plain text", "attachments", "Cc/Bcc", "confirmed unsent", "new keys", "pending item key", "undispatched"},
 		"draft create-many": {"confirmed missing", "new keys"},
 	} {
 		var out, stderr bytes.Buffer

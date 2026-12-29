@@ -134,6 +134,12 @@ class HelpScriptsTests(unittest.TestCase):
         self.assertFalse(binary.parent.exists(), "temporary binary/config/state/cache root leaked")
         self.assertEqual(list(self.scratch.iterdir()), [])
 
+    def test_check_ignores_unrelated_files(self) -> None:
+        for name in (".DS_Store", "notes.md"):
+            (self.repo / "docs/help" / name).write_text("unrelated")
+        result = self.run_script("check-help.sh")
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
     def test_check_help_accepts_current_combined_output(self) -> None:
         result = self.run_script("check-help.sh")
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)

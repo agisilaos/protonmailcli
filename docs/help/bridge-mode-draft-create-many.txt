@@ -10,6 +10,8 @@ Supply a JSON array via --file or --stdin. Each row needs a "to" array
 and either a nonempty "body" or a "body_file" path. IMAP previews may read Bridge.
 Use a distinct idempotency_key per row from the first attempt for individual retries.
 Keep the same state and account. Reconcile earlier outcomes first because new keys
-cannot identify earlier successes. Retry only drafts confirmed missing.
+cannot identify earlier successes. Omit the command key for individual retries.
+Retry only drafts confirmed missing. After uncertain Bridge creation, check the
+original destination, Drafts and (after SMTP fallback) INBOX before using a new key.
 Example: protonmailcli --dry-run draft create-many --file manifest.json
 ok
