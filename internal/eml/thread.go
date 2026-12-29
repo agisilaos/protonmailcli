@@ -93,6 +93,21 @@ func commentEnds(s string) []int {
 	return ends
 }
 
+func skipListSpace(s string, next int, ends []int) int {
+	for next < len(s) {
+		if s[next] == ' ' || s[next] == '\t' {
+			next++
+			continue
+		}
+		if s[next] == '(' && ends[next] > 0 {
+			next = ends[next] + 1
+			continue
+		}
+		break
+	}
+	return next
+}
+
 func hasClosingQuote(s string, start int, ends []int) bool {
 	afterEntry, separator := false, false
 	for i := start; i < len(s); i++ {
@@ -106,37 +121,29 @@ func hasClosingQuote(s string, start int, ends []int) bool {
 			if separator {
 				// A complete entry has priority over recovery, even when
 				// the text immediately before its closing quote ends in a comma.
-				next := i + 1
-				for next < len(s) {
-					if s[next] == ' ' || s[next] == '\t' {
-						next++
-						continue
-					}
-					if s[next] == '(' && ends[next] > 0 {
-						next = ends[next] + 1
-						continue
-					}
-					break
-				}
+				next := skipListSpace(s, i+1, ends)
 				if next == len(s) || s[next] == ',' {
 					return true
 				}
-				// A complete following description may itself contain a URL.
-				// Ignore angle brackets inside it, including as the first character.
-				for j := next; j < len(s); j++ {
+				// A target after a closing quote must end at an entry
+				// boundary. Commas inside the brackets are URL data.
+				if s[next] == '<' {
+					end := strings.IndexAny(s[next+1:], "<>\"")
+					if end >= 0 && s[next+1+end] == '>' {
+						k := skipListSpace(s, next+end+2, ends)
+						if k == len(s) || s[k] == ',' {
+							return true
+						}
+					}
+				}
+				// Otherwise a following balanced description starts here.
+				for j := i + 1; j < len(s); j++ {
 					if s[j] == '\\' {
 						j++
 						continue
 					}
 					if s[j] == '"' {
 						return false
-					}
-					if s[j] == '(' && ends[j] > 0 {
-						j = ends[j]
-						continue
-					}
-					if s[j] == ',' && s[next] == '<' {
-						return true
 					}
 				}
 			}
@@ -228,7 +235,7 @@ func outerTokens(clean string, allowLiteral bool) []token {
 			for j := i + 1; j < len(clean); j++ {
 				b := clean[j]
 				if b == ']' {
-					literal = true
+					literal = j+1 < len(clean) && clean[j+1] == '>' && messageID.MatchString(clean[start:j+1])
 					break
 				}
 				if b < 33 || b > 126 || b == '[' || b == '\\' {

@@ -605,3 +605,9 @@ func TestEMLQuotedListURLAfterBrokenText(t *testing.T) {
 		{"lists", "List-Unsubscribe: \"broken, <mailto:real@x>, \"see <https://old.example>\" <mailto:other@x>\nList-Unsubscribe-Post: List-Unsubscribe=One-Click\n\nx", `"oneClick":false`, 0},
 	})
 }
+func TestEMLCommasAndLiteralEnds(t *testing.T) {
+	checkSavedMessages(t, []emlExample{
+		{"lists", "List-Unsubscribe: \"broken, <mailto:real@x>, \"<https://old.example/a,b>\" <mailto:other@x>\nList-Unsubscribe-Post: List-Unsubscribe=One-Click\n\nx", `"oneClick":false`, 0},
+		{"thread", "References: <bad@[oops><real@x>(note])\n\nx", "real@x", 0},
+	})
+}
