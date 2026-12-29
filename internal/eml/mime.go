@@ -220,6 +220,9 @@ func (m *message) walk(h textproto.MIMEHeader, r io.Reader, id string, depth int
 			p.data = []byte{}
 		}
 	case "quoted-printable":
+		if !validPrintableEscapes(p.raw) {
+			return fmt.Errorf("invalid quoted-printable escape on part %s", id)
+		}
 		p.data, err = io.ReadAll(quotedprintable.NewReader(bytes.NewReader(p.raw)))
 	default:
 		return fmt.Errorf("unsupported transfer encoding on part %s", id)
@@ -230,4 +233,30 @@ func (m *message) walk(h textproto.MIMEHeader, r io.Reader, id string, depth int
 	p.Bytes = len(p.data)
 	m.parts = append(m.parts, p)
 	return nil
+}
+
+// The standard reader tolerates broken escapes and drops a final equals
+// sign. Check escapes before hashing or exposing transfer-decoded bytes.
+func validPrintableEscapes(data []byte) bool {
+	hex := func(c byte) bool { return c >= '0' && c <= '9' || c >= 'a' && c <= 'f' || c >= 'A' && c <= 'F' }
+	for i := 0; i < len(data); i++ {
+		if data[i] != '=' {
+			continue
+		}
+		if i+2 < len(data) && hex(data[i+1]) && hex(data[i+2]) {
+			i += 2
+			continue
+		}
+		i++
+		for i < len(data) && (data[i] == ' ' || data[i] == '\t') {
+			i++
+		}
+		if i < len(data) && data[i] == '\r' {
+			i++
+		}
+		if i >= len(data) || data[i] != '\n' {
+			return false
+		}
+	}
+	return true
 }

@@ -72,7 +72,7 @@ These actions can inspect headers even if the body cannot be decoded.
 
 Content actions reject duplicate MIME classification fields and malformed child
 field names. Valid mail extension fields are accepted inside parts.
-Multipart messages require a closing boundary. MIME traversal accepts up to 256
+Malformed quoted-printable escapes fail validation. Multipart messages require a closing boundary. MIME traversal accepts up to 256
 leaves and 12 nested multipart levels.
 A standalone part is 1. Mixed children are 1, 2 and so on. Nested IDs
 use dots. Named multipart containers, containers with non-inline dispositions

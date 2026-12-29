@@ -513,3 +513,10 @@ func TestEMLCommentWhitespace(t *testing.T) {
 		{"lists", "List-Unsubscribe: (note\\ (inner) <https://example.org/leave>)\nList-Unsubscribe-Post: List-Unsubscribe=One-Click\n\nx", `"oneClick":false`, 0},
 	})
 }
+func TestEMLMalformedTransferAndQuoteRecovery(t *testing.T) {
+	checkSavedMessages(t, []emlExample{
+		{"lists", "List-Unsubscribe: \"broken, <https://example.org/leave>, (see \"notes\")\nList-Unsubscribe-Post: List-Unsubscribe=One-Click\n\nx", `"oneClick":true`, 0},
+		{"extract --digest --part 1", "Content-Transfer-Encoding: quoted-printable\n\nx=", "validation_error", 2},
+		{"extract --digest --part 1", "Content-Transfer-Encoding: quoted-printable\n\nx=ZZ", "validation_error", 2},
+	})
+}
