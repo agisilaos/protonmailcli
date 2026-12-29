@@ -104,6 +104,23 @@ func hasClosingQuote(s string, start int, ends []int) bool {
 			// A quote after a separator that introduces more display text
 			// belongs to the next entry, not an earlier broken description.
 			if separator {
+				// A complete entry has priority over recovery, even when
+				// the text immediately before its closing quote ends in a comma.
+				next := i + 1
+				for next < len(s) {
+					if s[next] == ' ' || s[next] == '\t' {
+						next++
+						continue
+					}
+					if s[next] == '(' && ends[next] > 0 {
+						next = ends[next] + 1
+						continue
+					}
+					break
+				}
+				if next == len(s) || s[next] == ',' || s[next] == '<' {
+					return true
+				}
 				// A complete later description can be empty, padded or start
 				// with punctuation. Look for its own unescaped closing quote.
 				for j := i + 1; j < len(s); j++ {

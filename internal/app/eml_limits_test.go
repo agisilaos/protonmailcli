@@ -594,3 +594,9 @@ func TestEMLPaddedDescriptions(t *testing.T) {
 		{"lists", "List-Unsubscribe: \"broken, <https://real.example>, \" label\" <mailto:a@b>\nList-Unsubscribe-Post: List-Unsubscribe=One-Click\n\nx", `"oneClick":true`, 0},
 	})
 }
+func TestEMLBalancedQuotesAndDots(t *testing.T) {
+	checkSavedMessages(t, []emlExample{
+		{"lists", "List-Unsubscribe: \"hidden, <https://old.example>,\", \"label\" <mailto:a@b>\nList-Unsubscribe-Post: List-Unsubscribe=One-Click\n\nx", `"oneClick":false`, 0},
+		{"extract --cid desk.sales@example.org", "Content-ID: <desk(note).sales@example.org>\n\nx", `"part":"1"`, 0},
+	})
+}

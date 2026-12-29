@@ -31,7 +31,7 @@ type part struct {
 }
 
 func contentID(raw string) string {
-	s, ok := mailboxComments(raw)
+	s, ok := normalizeComments(raw, true)
 	if !ok {
 		return ""
 	}

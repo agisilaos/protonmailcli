@@ -17,8 +17,9 @@ func emptyBlindField(s string) bool {
 	return ok && strings.TrimSpace(cleaned) == ""
 }
 
-func stripComments(s string) (string, bool) { return cleanComments(s, true) }
-func mailboxComments(s string) (string, bool) {
+func stripComments(s string) (string, bool)   { return cleanComments(s, true) }
+func mailboxComments(s string) (string, bool) { return normalizeComments(s, false) }
+func normalizeComments(s string, id bool) (string, bool) {
 	clean, ok := cleanComments(s, false)
 	if !ok {
 		return "", false
@@ -31,6 +32,9 @@ func mailboxComments(s string) (string, bool) {
 		if !quoted && (c == ' ' || c == '\t') {
 			space = true
 			continue
+		}
+		if space && out.Len() > 0 && id && (c == '.' || out.String()[out.Len()-1] == '.') {
+			space = false
 		}
 		if space && c != '@' && c != '>' && out.Len() > 0 && out.String()[out.Len()-1] != '<' && out.String()[out.Len()-1] != '@' {
 			out.WriteByte(' ')
