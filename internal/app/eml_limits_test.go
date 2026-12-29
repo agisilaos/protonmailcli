@@ -664,3 +664,9 @@ func TestEMLMalformedNeighbors(t *testing.T) {
 		{"lists", "List-Unsubscribe: \"hidden, <https://old.example>,\" <mailto:a@b>, broken, \"more\" <mailto:b@c>\nList-Unsubscribe-Post: List-Unsubscribe=One-Click\n\nx", `"oneClick":false`, 0},
 	})
 }
+func TestEMLDescriptionsAfterEntries(t *testing.T) {
+	checkSavedMessages(t, []emlExample{
+		{"thread", "References: <\"(\"@ example.org> <real@x>\n\nx", "real@x", 0},
+		{"lists", "List-Unsubscribe: \"hidden, <https://old.example>,\" <mailto:a@b>, <mailto:b@c> \"more\"\nList-Unsubscribe-Post: List-Unsubscribe=One-Click\n\nx", `"oneClick":false`, 0},
+	})
+}

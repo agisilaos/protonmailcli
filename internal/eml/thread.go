@@ -37,7 +37,7 @@ var quotedLocal = regexp.MustCompile("^\"(?:[^\"\\\\]|\\\\.)*\"[ \\t]*@")
 const idDomain = "(?:" + dotAtom + "|\\[[\\x21-\\x5a\\x5e-\\x7e]*\\])"
 
 var messageID = regexp.MustCompile("^" + dotAtom + "@" + idDomain + "$")
-var quotedID = regexp.MustCompile(quotedLocal.String() + idDomain + ">")
+var quotedID = regexp.MustCompile(quotedLocal.String() + "[ \\t]*" + idDomain + ">")
 
 // Only complete outer tokens participate in threading. A domain literal
 // can contain angle brackets and quotes that are not delimiters.
@@ -113,7 +113,31 @@ func skipListSpace(s string, next int, ends []int) int {
 	return next
 }
 
-func hasClosingQuote(s string, start int, ends []int) bool {
+// Quote recovery is ambiguous when a description ends in a comma.
+// Prefer balanced descriptions. Only abandon an earlier unmatched opener
+// if the remaining field contains a complete pair. Compute suffix parity
+// once so a long field with many descriptions stays linear.
+func oddQuotes(s string, ends []int) []bool {
+	odd := make([]bool, len(s)+1)
+	for i := len(s) - 1; i >= 0; i-- {
+		odd[i] = odd[i+1]
+		switch s[i] {
+		case '\\':
+			if i+1 < len(s) {
+				odd[i] = odd[i+2]
+			}
+		case '"':
+			odd[i] = !odd[i]
+		case '(':
+			if ends[i] > 0 {
+				odd[i] = odd[ends[i]+1]
+			}
+		}
+	}
+	return odd
+}
+
+func hasClosingQuote(s string, start int, ends []int, odd []bool) bool {
 	afterEntry, separator := false, false
 	for i := start; i < len(s); i++ {
 		switch s[i] {
@@ -121,37 +145,7 @@ func hasClosingQuote(s string, start int, ends []int) bool {
 			i++
 			continue
 		case '"':
-			// A quote after a separator that introduces more display text
-			// belongs to the next entry, not an earlier broken description.
-			if separator {
-				// A complete entry has priority over recovery, even when
-				// the text immediately before its closing quote ends in a comma.
-				next := skipListSpace(s, i+1, ends)
-				// A second quote starting its own entry cannot close
-				// this description. Ignore commas inside target brackets.
-				boundary := false
-				for j := next; j < len(s); j++ {
-					switch s[j] {
-					case ' ', '\t':
-						continue
-					case '(':
-						if ends[j] > 0 {
-							j = ends[j]
-							continue
-						}
-					case '\\':
-						j++
-					case '<':
-						if n := listTargetLength(s[j+1:]); n > 0 {
-							j += n + 1
-						}
-					case '"':
-						return boundary
-					}
-					boundary = j < len(s) && s[j] == ','
-				}
-			}
-			return true
+			return !separator || !odd[i+1]
 		case ' ', '\t':
 			continue
 		case '(':
@@ -187,8 +181,12 @@ func outerTokens(clean string, allowLiteral bool) []token {
 	afterComma := false
 
 	var ends []int
+	var odd []bool
 	if !allowLiteral {
 		ends = commentEnds(clean)
+		if strings.Contains(clean, "\x22") {
+			odd = oddQuotes(clean, ends)
+		}
 	}
 	quoted, escaped, literal := false, false, false
 	for i := 0; i < len(clean); i++ {
@@ -246,7 +244,7 @@ func outerTokens(clean string, allowLiteral bool) []token {
 			}
 		}
 		if c == '"' && depth == 0 {
-			if !quoted && !allowLiteral && !hasClosingQuote(clean, i+1, ends) {
+			if !quoted && !allowLiteral && !hasClosingQuote(clean, i+1, ends, odd) {
 				// Discard the malformed entry up to the next list separator.
 				comma := strings.IndexByte(clean[i+1:], ',')
 				if comma < 0 {
