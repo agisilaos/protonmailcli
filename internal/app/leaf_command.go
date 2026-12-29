@@ -122,7 +122,7 @@ func (cmd *leafCommand) bindFlags(path string) *flag.FlagSet {
 			fs.String("query", "", "search subject, body and To addresses")
 		}
 		cmd.options = mailview.Bind(fs, mailview.Scope{
-			Local:  cmd.local,
+			Local: cmd.local, DraftList: path == "draft list",
 			Drafts: path == "draft list" || path == "draft get" || path == "search drafts",
 			Single: strings.HasSuffix(path, " get"),
 		})

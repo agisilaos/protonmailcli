@@ -35,7 +35,8 @@ Usage of draft list:
   -view string
     	return a named view: ids, envelope, full, domains, addresses, lines, snippet, flags, metrics, body, thread
 
-Bridge lists drafts in pages, newest UID first. Local mode lists all drafts without filters.
+Bridge defaults to newest UID first. Local mode returns all matches unless you set --limit.
+Use --view envelope to omit bodies or --report count for the number of matches.
 In Bash, set BRIDGE_CONFIG and BRIDGE_STATE to absolute paths, BRIDGE_PROFILE to the profile
 and BRIDGE_ACCOUNT to the exact Bridge username. Record and reuse all four values.
 Example: protonmailcli --config "${BRIDGE_CONFIG:?}" --state "${BRIDGE_STATE:?}" --profile "${BRIDGE_PROFILE:?}" --expect-account "${BRIDGE_ACCOUNT:?}" draft list

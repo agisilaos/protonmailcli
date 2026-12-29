@@ -54,6 +54,8 @@ func TestMailViewValidationBeforeConfig(t *testing.T) {
 func TestMailViewComposition(t *testing.T) {
 	c := viewFixture(t)
 	for _, tc := range []struct{ cmd, path, want string }{
+		{"draft list --query review", "count", "1"},
+		{"draft list --query review", "rows.0.id", `"d_a"`},
 		{"draft list --query review --view ids", "ids", `["d_a"]`},
 		{"search messages --match tag=work --match body=world --any subject=zulu --any no-subject --exclude no-body --view ids", "ids", `["m_a"]`},
 		{"search messages --any no-body --any no-subject --view ids", "ids", "[]"},
@@ -108,4 +110,14 @@ func TestMailViewBridgePageBoundaries(t *testing.T) {
 	if !strings.Contains(transcript, "UID SEARCH TEXT \"topic\"") || strings.Contains(transcript, "venue") || !strings.Contains(transcript, "BODY.PEEK[]") {
 		t.Fatal(transcript)
 	}
+}
+
+func TestMailViewQuotedRecipientDomain(t *testing.T) {
+	server := &workflowServer{raw: "From: user@example.invalid\r\nTo: \"Crew A\"@partner.invalid\r\nSubject: test\r\n\r\nHello"}
+	args := imapCommandArgs(t, newWorkflowServer(t, server))
+	code, out := runWorkflow(t, append(args, "search", "messages", "--match", "external", "--view", "domains"), "")
+	if code != 0 {
+		t.Fatal(code, out)
+	}
+	checkJSONPath(t, regressionData(t, out), "rows.0.toDomains", `["partner.invalid"]`)
 }

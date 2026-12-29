@@ -53,7 +53,7 @@ func (p *Plan) compare(a, b *Record) int {
 	case "bytes":
 		order = cmp.Compare(len(a.Body), len(b.Body))
 	case "tags":
-		order = cmp.Compare(len(a.Tags), len(b.Tags))
+		order = cmp.Compare(a.tagCount, b.tagCount)
 	}
 	if order != 0 {
 		if p.reverse {
@@ -79,7 +79,7 @@ func (p *Plan) Run(records []Record, mailbox string) map[string]any {
 	selected := make([]*Record, 0, len(records))
 	for i := range records {
 		r := &records[i]
-		r.prepare()
+		r.prepare(p.scope.Local)
 		if p.matches(r) {
 			selected = append(selected, r)
 		}

@@ -1,0 +1,27 @@
+{
+  "name": "mail_view_ids",
+  "argv": [
+    "--json",
+    "search",
+    "messages",
+    "--view",
+    "ids"
+  ],
+  "expected": {
+    "exitCode": 0,
+    "stateUnchanged": true,
+    "stdoutJson": {
+      "ok": true,
+      "data": {
+        "source": "local",
+        "total": 1,
+        "view": "ids",
+        "count": 1,
+        "ids": [
+          "m_123"
+        ]
+      }
+    },
+    "stderrEmpty": true
+  }
+}

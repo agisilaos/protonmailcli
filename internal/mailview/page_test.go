@@ -45,3 +45,19 @@ func TestUnicodeSnippetAndLines(t *testing.T) {
 		t.Fatal(n)
 	}
 }
+
+func TestTagSortCountsDistinctKeywords(t *testing.T) {
+	fs := flag.NewFlagSet("search", flag.ContinueOnError)
+	opts := Bind(fs, Scope{Local: true})
+	if err := fs.Parse([]string{"--sort", "tags", "--view", "ids", "--match", "min-tags=1"}); err != nil {
+		t.Fatal(err)
+	}
+	p, err := opts.Compile(fs)
+	if err != nil {
+		t.Fatal(err)
+	}
+	items := []Record{{ID: "b", Tags: []string{"invoice", "work"}}, {ID: "a", Tags: []string{"WORK", "work", "Work"}}}
+	if got := p.Run(items, "")["ids"].([]string); len(got) != 2 || got[0] != "a" {
+		t.Fatal(got)
+	}
+}

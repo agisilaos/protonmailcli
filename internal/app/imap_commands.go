@@ -74,11 +74,13 @@ func updateIMAPTag(c *bridge.IMAPClient, messageID, tag string, add, dryRun bool
 	return tagUpdateResponse{MessageID: imapMessageIDForMailbox(mailbox, uid), Tag: tag, Changed: !dryRun, Source: "imap"}, false, nil
 }
 
+func isUserKeyword(flag string) bool { return !strings.HasPrefix(flag, "\\") }
+
 func sortedUserKeywords(msgs []bridge.DraftMessage) []string {
 	set := map[string]struct{}{}
 	for _, m := range msgs {
 		for _, f := range m.Flags {
-			if strings.HasPrefix(f, "\\") {
+			if !isUserKeyword(f) {
 				continue
 			}
 			set[f] = struct{}{}

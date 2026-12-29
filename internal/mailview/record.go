@@ -9,6 +9,7 @@ import (
 // Record contains only the fields available on read commands. Date is the
 // decoded Date header, local send time or local draft creation time.
 type Record struct {
+	tagCount                         int
 	ID, UID, DraftID                 string
 	From, Subject, Body              string
 	To, Tags, Flags                  []string
@@ -18,22 +19,28 @@ type Record struct {
 	recipients, domains              []string
 }
 
-func (r *Record) prepare() {
+func (r *Record) prepare(local bool) {
+	r.tagCount = len(unique(r.Tags))
 	r.sender, r.name, r.domain = "", "", ""
 	r.recipients, r.domains = nil, nil
 	if a, err := mail.ParseAddress(r.From); err == nil {
 		r.sender, r.name = a.Address, a.Name
 		r.domain = addressDomain(a.Address)
 	}
-	for _, raw := range r.To {
-		if a, err := mail.ParseAddress(raw); err == nil {
-			r.recipients = append(r.recipients, a.Address)
-			if d := addressDomain(a.Address); d != "" {
-				r.domains = append(r.domains, d)
+	// Bridge already parsed To. Re-parsing its unquoted local parts
+	// would lose addresses such as "Crew A"@example.invalid.
+	for _, addr := range r.To {
+		if local {
+			parsed, err := mail.ParseAddress(addr)
+			if err != nil {
+				r.recipients = append(r.recipients, addr)
+				continue
 			}
-		} else {
-			// Preserve nonstandard To entries in the local simulator.
-			r.recipients = append(r.recipients, raw)
+			addr = parsed.Address
+		}
+		r.recipients = append(r.recipients, addr)
+		if d := addressDomain(addr); d != "" {
+			r.domains = append(r.domains, d)
 		}
 	}
 }

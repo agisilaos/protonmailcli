@@ -75,7 +75,7 @@ for an instant. Missing dates do not match time bounds.
 ## Order and page
 
 Use `--sort date`, `subject`, `from`, `to` (first recipient), `recipients`
-(To count), `bytes` or `tags` (tag count). Local drafts also support
+(To count), `bytes` or `tags` (distinct tags ignoring case). Local drafts also support
 `updated` and have no `from`. Prefix with a minus for descending order,
 as in `--sort=-bytes`. Text sorts ignore case. Missing dates sort last
 in either direction. Default order and tie breaks use descending numeric
@@ -129,7 +129,8 @@ belong to several groups or none. Order is descending count then ascending
 key. Use `--min-count 2` to remove singletons and `--top 10` to limit the
 remaining groups. Both take positive integers.
 
-- `to`, `to-domain`, `tag` and exact `subject` work everywhere.
+- `to`, `to-domain`, `tag` and exact `subject` work everywhere. Subject groups
+  preserve case and whitespace. Only the empty string is skipped.
 - `from`, `from-domain`, `contacts` (From and To together) and `route`
   (sender domain → recipient domain) require sender support.
 - `day`, `month`, `weekday` and `hour` group dated records in UTC.

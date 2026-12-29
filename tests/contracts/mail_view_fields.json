@@ -1,0 +1,32 @@
+{
+  "name": "mail_view_fields",
+  "argv": [
+    "--json",
+    "draft",
+    "list",
+    "--match",
+    "subject=fix",
+    "--fields",
+    "id,subject"
+  ],
+  "expected": {
+    "exitCode": 0,
+    "stateUnchanged": true,
+    "stdoutJson": {
+      "ok": true,
+      "data": {
+        "source": "local",
+        "total": 1,
+        "view": "fields",
+        "count": 1,
+        "rows": [
+          {
+            "id": "d_123",
+            "subject": "fixture"
+          }
+        ]
+      }
+    },
+    "stderrEmpty": true
+  }
+}

@@ -11,7 +11,7 @@ import (
 
 // Scope determines which data actually exists on this backend and command.
 type Scope struct {
-	Local, Drafts, Single bool
+	Local, Drafts, Single, DraftList bool
 }
 
 func (s Scope) sender() bool { return !s.Local || !s.Drafts }
@@ -77,7 +77,7 @@ func (o *Options) Compile(fs *flag.FlagSet) (*Plan, error) {
 	fs.Visit(func(f *flag.Flag) { set[f.Name] = true })
 	s := o.scope
 	active := len(o.all)+len(o.anyOf)+len(o.excluded) > 0 || set["view"] || set["fields"] || set["sort"] || set["top"] || set["min-count"] || set["report"]
-	if !active && !(s.Local && (set["limit"] || set["cursor"] || fs.Name() == "draft list" && set["query"])) {
+	if !active && !(s.Local && (set["limit"] || set["cursor"] || s.DraftList && set["query"])) {
 		return nil, nil
 	}
 	p := &Plan{

@@ -197,7 +197,7 @@ func numberCondition(key, value string) (predicate, error) {
 	case "max-bytes":
 		return func(r *Record) bool { return uint64(len(r.Body)) <= n }, nil
 	case "min-tags":
-		return func(r *Record) bool { return uint64(len(unique(r.Tags))) >= n }, nil
+		return func(r *Record) bool { return uint64(r.tagCount) >= n }, nil
 	case "min-lines":
 		return func(r *Record) bool { return uint64(len(lines(r.Body))) >= n }, nil
 	case "max-line-over":

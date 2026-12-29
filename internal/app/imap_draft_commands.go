@@ -46,7 +46,7 @@ func (a App) cmdDraftIMAP(route commandRoute, g globalOptions, cfg config.Config
 		return replaceIMAPDraft(c, username, mailbox, target.uid, d, g.dryRun)
 	}
 	if route.plan != nil {
-		return route.imapView([]bridge.DraftMessage{d}, mailbox, ""), false, nil
+		return route.imapView([]bridge.DraftMessage{d}, d.Mailbox, ""), false, nil
 	}
 	return draftResponse{
 		Draft:  draftRecord{ID: imapMessageIDForMailbox(d.Mailbox, d.UID), UID: d.UID, To: d.To, Subject: d.Subject, Body: d.Body, Flags: d.Flags},

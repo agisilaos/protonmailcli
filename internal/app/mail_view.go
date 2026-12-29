@@ -1,8 +1,6 @@
 package app
 
 import (
-	"strings"
-
 	"protonmailcli/internal/bridge"
 	"protonmailcli/internal/mailview"
 	"protonmailcli/internal/model"
@@ -53,7 +51,7 @@ func (r commandRoute) imapView(items []bridge.DraftMessage, mailbox, since strin
 			MessageID: m.MessageID, InReplyTo: m.InReplyTo, References: m.References,
 		}
 		for _, f := range m.Flags {
-			if !strings.HasPrefix(f, "\\") {
+			if isUserKeyword(f) {
 				v.Tags = append(v.Tags, f)
 			}
 		}

@@ -169,7 +169,8 @@ Example: ` + exampleCLI() + ` doctor`
 Regenerate your installed script after upgrading the CLI.
 Example: protonmailcli completion bash > protonmailcli.bash`
 	case "draft list":
-		return `Bridge lists drafts in pages, newest UID first. Local mode lists all drafts without filters.
+		return `Bridge defaults to newest UID first. Local mode returns all matches unless you set --limit.
+Use --view envelope to omit bodies or --report count for the number of matches.
 ` + mailExample("draft list")
 	case "draft create":
 		return `Requires at least one --to and exactly one body source: --body, --body-file or --stdin.

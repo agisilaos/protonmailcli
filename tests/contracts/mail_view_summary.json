@@ -1,0 +1,29 @@
+{
+  "name": "mail_view_summary",
+  "argv": [
+    "--json",
+    "search",
+    "messages",
+    "--report",
+    "summary"
+  ],
+  "expected": {
+    "exitCode": 0,
+    "stateUnchanged": true,
+    "stdoutJson": {
+      "ok": true,
+      "data": {
+        "source": "local",
+        "total": 1,
+        "report": "summary",
+        "summary": {
+          "bytes": 7,
+          "recipients": 1,
+          "undated": 0,
+          "missingSubject": 0
+        }
+      }
+    },
+    "stderrEmpty": true
+  }
+}

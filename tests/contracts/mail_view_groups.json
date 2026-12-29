@@ -1,0 +1,29 @@
+{
+  "name": "mail_view_groups",
+  "argv": [
+    "--json",
+    "search",
+    "messages",
+    "--report",
+    "from-domain"
+  ],
+  "expected": {
+    "exitCode": 0,
+    "stateUnchanged": true,
+    "stdoutJson": {
+      "ok": true,
+      "data": {
+        "source": "local",
+        "total": 1,
+        "report": "from-domain",
+        "groups": [
+          {
+            "key": "example.com",
+            "count": 1
+          }
+        ]
+      }
+    },
+    "stderrEmpty": true
+  }
+}
