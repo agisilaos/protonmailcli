@@ -543,3 +543,9 @@ func TestEMLIndependentQuotesAndNestedComments(t *testing.T) {
 		{"thread", "References: <bad(comment > <fake@x> )@x> <real@x>\n\nx", `"root":"real@x"`, 0},
 	})
 }
+func TestEMLTerminalSeparatorComments(t *testing.T) {
+	checkSavedMessages(t, []emlExample{
+		{"lists", "List-Unsubscribe: <mailto:broken, (see > <https://old.example>)\n\nx", `"total":0`, 0},
+		{"lists", "List-Unsubscribe: \"hidden, <https://old.example> (draft\" (note), <http://real.example/c)>\nList-Unsubscribe-Post: List-Unsubscribe=One-Click\n\nx", `"oneClick":false`, 0},
+	})
+}

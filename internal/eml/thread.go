@@ -71,10 +71,9 @@ func commentEnds(s string) []int {
 	return ends
 }
 
-// Parentheses in complete URLs may balance across list entries. Only
-// use the recovery path if the proposed comment precedes a new opener.
-func nextTarget(s string, ends []int, start int) int {
-	for i := ends[start] + 1; i < len(s); i++ {
+// Skip complete nested comments and whitespace at a list boundary.
+func afterComments(s string, ends []int, start int) int {
+	for i := start; i < len(s); i++ {
 		switch s[i] {
 		case ' ', '\t':
 			continue
@@ -83,12 +82,10 @@ func nextTarget(s string, ends []int, start int) int {
 				i = ends[i]
 				continue
 			}
-		case '<':
-			return i
 		}
-		return -1
+		return i
 	}
-	return -1
+	return len(s)
 }
 
 func hasClosingQuote(s string, start int, ends []int) bool {
@@ -112,10 +109,8 @@ func hasClosingQuote(s string, start int, ends []int) bool {
 						continue
 					}
 					if s[j] == '"' {
-						for j+1 < ends[i] && (s[j+1] == ' ' || s[j+1] == '\t') {
-							j++
-						}
-						if j+1 < ends[i] && s[j+1] == ',' {
+						next := afterComments(s, ends, j+1)
+						if next == len(s) || s[next] == ',' || s[next] == '<' {
 							return true
 						}
 					}
@@ -168,7 +163,7 @@ func outerTokens(clean string, allowLiteral bool) []token {
 				continue
 			}
 			if afterComma && ends[i] > 0 {
-				if next := nextTarget(clean, ends, i); next >= 0 {
+				if next := afterComments(clean, ends, ends[i]+1); next == len(clean) || clean[next] == '<' || clean[next] == ',' {
 					i = next - 1
 					continue
 				}
