@@ -15,5 +15,6 @@ Usage of draft list:
     	to filter
 
 Bridge lists drafts in pages, newest UID first. Local mode lists all drafts without filters.
-Example: protonmailcli draft list
+Replace the example account with your exact Bridge username and use your own IDs.
+Example: protonmailcli --expect-account user@example.invalid draft list
 ok

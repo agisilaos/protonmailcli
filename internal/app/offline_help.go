@@ -77,6 +77,14 @@ const batchRecovery = `Use a distinct idempotency_key per row from the first att
 Keep the same state and account. Reconcile earlier outcomes first because new keys
 cannot identify earlier successes. Omit the command key for individual retries.`
 
+func mailExample(command string) string {
+	if useLocalStateMode() {
+		localIDs := strings.NewReplacer("imap-v2:Drafts:123", "d_123", "imap:INBOX:123", "m_123", "imap:Archive:123", "m_123")
+		return "Local example. Replace any sample IDs with your own.\nExample: protonmailcli " + localIDs.Replace(command)
+	}
+	return "Replace the example account with your exact Bridge username and use your own IDs.\nExample: protonmailcli --expect-account user@example.invalid " + command
+}
+
 func commandHelpNotes(name string) string {
 	switch name {
 	case "setup":
@@ -99,68 +107,71 @@ Regenerate your installed script after upgrading the CLI.
 Example: protonmailcli completion bash > protonmailcli.bash`
 	case "draft list":
 		return `Bridge lists drafts in pages, newest UID first. Local mode lists all drafts without filters.
-Example: protonmailcli draft list`
+` + mailExample("draft list")
 	case "draft create":
 		return `Requires at least one --to and exactly one body source: --body, --body-file or --stdin.
 A fresh preview has no saved draft ID. IMAP previews may read Bridge.
-Example: protonmailcli --dry-run draft create --to user@example.invalid --body Example`
+` + mailExample("--dry-run draft create --to user@example.invalid --body Example")
 	case "draft update":
 		return `Use the full ID from draft list. Bridge replaces the original with plain text.
 The replacement drops attachments, HTML formatting and Cc/Bcc recipients.
 Omit --subject or the body options to reuse the decoded subject or body.
 Use --subject '' or --body '' to clear that field.
-Example: protonmailcli --dry-run draft update --draft-id imap-v2:Drafts:123 --subject Example`
+` + mailExample("--dry-run draft update --draft-id imap-v2:Drafts:123 --subject Example")
 	case "draft get":
 		return `Copy the full --draft-id from draft list, including any mailbox prefix.
-Example: protonmailcli draft get --draft-id imap-v2:Drafts:123`
+` + mailExample("draft get --draft-id imap-v2:Drafts:123")
 	case "draft delete":
 		return `Inspect the draft with draft get first. Reuse its exact ID for the preview.
-Example: protonmailcli --dry-run draft delete --draft-id imap-v2:Drafts:123`
+` + mailExample("--dry-run draft delete --draft-id imap-v2:Drafts:123")
 	case "draft create-many":
-		return `Supply a JSON array via --file or --stdin. Each row needs a "to" array
-and either a nonempty "body" or a "body_file" path. IMAP previews may read Bridge.
+		return `Supply a JSON array via --file or --stdin. The schema requires a nonempty subject,
+a "to" array with at least one email address and one nonempty "body" or "body_file".
+For "body_file":"-", use a regular manifest file. --stdin and --file - consume stdin.
+Only the first stdin body can read its contents. IMAP previews may read Bridge.
 ` + batchRecovery + `
 After uncertain or interrupted Bridge creation, keep the state and keys.
 Check INBOX, Drafts and the original destination even if the Drafts role changed.
 Use a fresh item key only for a draft confirmed missing from all those locations.
-Example: protonmailcli --dry-run draft create-many --file manifest.json`
+` + mailExample("--dry-run draft create-many --file manifest.json")
 	case "message get":
 		return `Reuse the full ID from search messages. Bridge reads preserve unread status.
-Example: protonmailcli message get --message-id imap:INBOX:123`
+` + mailExample("message get --message-id imap:INBOX:123")
 	case "message send":
 		return `Copy the reviewed draft ID unchanged into --draft-id and --confirm-send.
 Noninteractive sends require confirmation by default. Policy can disable --force.
 A fresh preview checks policy and may read Bridge without sending mail.
 A matching Bridge key can replay a saved receipt before that policy check.
 ` + bridgeSendLimits + `
-Example: protonmailcli --dry-run message send --draft-id imap-v2:Drafts:123 --confirm-send imap-v2:Drafts:123`
+` + mailExample("--no-input --dry-run message send --draft-id imap-v2:Drafts:123 --confirm-send imap-v2:Drafts:123")
 	case "message send-many":
 		return `Supply a JSON array via --file or --stdin. Copy each reviewed draft_id into confirm_send.
+Use --no-input to check noninteractive confirmation policy during a fresh preview.
 IMAP previews may read Bridge. For partial success (exit 10), inspect results before retrying.
 ` + bridgeSendLimits + "\n" + batchRecovery + `
 Retry only rows independently confirmed unsent. Exclude accepted and uncertain rows.
 Keep the original item key for undispatched rows without saved intent.
 A pending item key blocks the entire Bridge retry, even after SMTP rejection.
 Keep the receipt. Use a fresh item key for that row only after verifying non-delivery.
-Example: protonmailcli --dry-run message send-many --file manifest.json`
+` + mailExample("--no-input --dry-run message send-many --file manifest.json")
 	case "message follow-up":
 		return `Creates a draft from the original message and one body source.
 Bridge needs its Message-ID header for threading. Repeat --to to override derived recipients.
-Example: protonmailcli --dry-run message follow-up --message-id imap:INBOX:123 --to user@example.invalid --body Example`
+` + mailExample("--dry-run message follow-up --message-id imap:INBOX:123 --to user@example.invalid --body Example")
 	case "mailbox list":
 		return `Use name for the exact mailbox spelling and id for the canonical identifier.
-Example: protonmailcli mailbox list`
+` + mailExample("mailbox list")
 	case "mailbox resolve":
 		return `An exact mailbox name wins over a canonical ID. Quote names to preserve surrounding spaces.
-Example: protonmailcli mailbox resolve --name INBOX`
+` + mailExample("mailbox resolve --name INBOX")
 	case "search messages":
 		return `Bridge searches INBOX unless you select another mailbox.
 Local --query matches subject, body and recipient addresses.
-Example: protonmailcli search messages --query Example`
+` + mailExample("search messages --query Example")
 	case "search drafts":
 		return `Search saved drafts. Bridge discovers the Drafts mailbox automatically.
 The --mailbox option belongs to search messages only.
-Example: protonmailcli search drafts --query Example`
+` + mailExample("search drafts --query Example")
 	case "auth status":
 		return `For files, loggedIn reflects the saved session. For Keychain, it reflects local password availability.
 This check does not test IMAP login or prompt for authorization.
@@ -169,7 +180,7 @@ Example: protonmailcli auth status`
 		return `Keychain logout requires confirmation or --yes and removes the password.
 The remembered username remains listed. File logout marks the session logged out but
 retains the password path. Configured credentials can still allow mail access.
-Example: protonmailcli --dry-run auth logout`
+` + mailExample("--dry-run auth logout")
 	case "auth migrate":
 		return `Verify and import the selected account's password file into macOS Keychain.
 Migration ignores environment passwords and retains the file. Guard the account with --expect-account.
@@ -186,16 +197,16 @@ Example: protonmailcli --json bridge account list`
 Example: protonmailcli --dry-run bridge account use --username user@example.invalid`
 	case "tag list":
 		return `Bridge lists user keywords from INBOX. Local mode lists saved tags.
-Example: protonmailcli tag list`
+` + mailExample("tag list")
 	case "tag create":
 		return `Bridge proposes a keyword without saving it. Use tag add to apply it to a message.
-Example: protonmailcli --dry-run tag create --name Example`
+` + mailExample("--dry-run tag create --name Example")
 	case "tag add":
 		return `Use a full message ID to target its mailbox. Choose a user keyword without spaces or a system flag prefix.
-Example: protonmailcli --dry-run tag add --message-id imap:Archive:123 --tag Example`
+` + mailExample("--dry-run tag add --message-id imap:Archive:123 --tag Example")
 	case "tag remove":
 		return `Remove a keyword from one message. Copy its full ID from search messages.
-Example: protonmailcli --dry-run tag remove --message-id imap:Archive:123 --tag Example`
+` + mailExample("--dry-run tag remove --message-id imap:Archive:123 --tag Example")
 	case "filter list":
 		return `List local rules. Use the id of a returned filter as --filter-id.
 Example: protonmailcli filter list`
@@ -234,7 +245,8 @@ Getting started:
   protonmailcli doctor                Check local Bridge ports before setup
   protonmailcli setup --interactive   Enter settings from Proton Mail Bridge
   protonmailcli doctor                Check the saved settings
-  protonmailcli mailbox list          Test IMAP login without reading messages
+  To test IMAP login, replace user@example.invalid with the exact Bridge username.
+  protonmailcli --expect-account user@example.invalid mailbox list
 
 Resources:
   setup

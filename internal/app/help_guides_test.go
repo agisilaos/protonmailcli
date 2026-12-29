@@ -40,6 +40,7 @@ func TestOfflineGroupGuides(t *testing.T) {
 }
 
 func TestActionExamples(t *testing.T) {
+	t.Setenv("PMAIL_USE_LOCAL_STATE", "1")
 	for _, path := range []string{"tag remove", "filter apply", "filter delete", "draft delete", "bridge account use", "search drafts"} {
 		var out, stderr bytes.Buffer
 		exit := Run(append(append(helpPaths(t), strings.Fields(path)...), "--help"), strings.NewReader(""), &out, &stderr)
@@ -94,5 +95,37 @@ func TestMailHelpLimits(t *testing.T) {
 				t.Errorf("%s help missing %q", path, term)
 			}
 		}
+	}
+}
+
+func TestGuardedMailExamples(t *testing.T) {
+	for _, local := range []string{"0", "1"} {
+		t.Setenv("PMAIL_USE_LOCAL_STATE", local)
+		for _, cmd := range []string{"draft list", "draft get", "draft create", "draft create-many", "draft update", "draft delete", "message send", "message send-many", "message follow-up", "message get", "search drafts", "search messages", "mailbox list", "mailbox resolve", "tag create", "tag list", "tag add", "tag remove", "auth logout"} {
+			var out, stderr bytes.Buffer
+			args := append(helpPaths(t), strings.Fields(cmd)...)
+			if exit := Run(append(args, "--help"), strings.NewReader(""), &out, &stderr); exit != 0 {
+				t.Fatal(exit)
+			}
+			_, example, ok := strings.Cut(out.String(), "Example: protonmailcli ")
+			if !ok || strings.Contains(example, "--expect-account user@example.invalid") != (local == "0") {
+				t.Errorf("%s local=%s account guard: %s", cmd, local, example)
+			}
+			if strings.HasPrefix(cmd, "message send") && !strings.Contains(example, "--no-input") {
+				t.Errorf("%s missing automation policy", cmd)
+			}
+			if cmd == "draft create-many" {
+				for _, part := range []string{"nonempty subject", "at least one", "regular manifest file"} {
+					if !strings.Contains(out.String(), part) {
+						t.Errorf("missing %s", part)
+					}
+				}
+			}
+		}
+	}
+	var out bytes.Buffer
+	printHelp(&out)
+	if !strings.Contains(out.String(), "--expect-account user@example.invalid mailbox list") {
+		t.Error("unguarded IMAP check")
 	}
 }

@@ -1,0 +1,19 @@
+Usage of draft update:
+  -body string
+    	body
+  -body-file string
+    	body from file or -
+  -draft-id string
+    	draft id
+  -stdin
+    	read body from stdin
+  -subject string
+    	subject
+
+Use the full ID from draft list. Bridge replaces the original with plain text.
+The replacement drops attachments, HTML formatting and Cc/Bcc recipients.
+Omit --subject or the body options to reuse the decoded subject or body.
+Use --subject '' or --body '' to clear that field.
+Replace the example account with your exact Bridge username and use your own IDs.
+Example: protonmailcli --expect-account user@example.invalid --dry-run draft update --draft-id imap-v2:Drafts:123 --subject Example
+ok

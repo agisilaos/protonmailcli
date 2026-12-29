@@ -3,5 +3,6 @@ Usage of mailbox resolve:
     	mailbox id or name
 
 An exact mailbox name wins over a canonical ID. Quote names to preserve surrounding spaces.
+Local example. Replace any sample IDs with your own.
 Example: protonmailcli mailbox resolve --name INBOX
 ok

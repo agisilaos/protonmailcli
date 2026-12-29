@@ -3,5 +3,6 @@ Usage of draft delete:
     	draft id
 
 Inspect the draft with draft get first. Reuse its exact ID for the preview.
-Example: protonmailcli --dry-run draft delete --draft-id imap-v2:Drafts:123
+Local example. Replace any sample IDs with your own.
+Example: protonmailcli --dry-run draft delete --draft-id d_123
 ok

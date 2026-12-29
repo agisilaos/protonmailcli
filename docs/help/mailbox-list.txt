@@ -1,5 +1,6 @@
 Usage of mailbox list:
 
 Use name for the exact mailbox spelling and id for the canonical identifier.
+Local example. Replace any sample IDs with your own.
 Example: protonmailcli mailbox list
 ok

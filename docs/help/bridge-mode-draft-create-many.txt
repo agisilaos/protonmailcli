@@ -6,13 +6,16 @@ Usage of draft create-many:
   -stdin
     	read manifest json from stdin
 
-Supply a JSON array via --file or --stdin. Each row needs a "to" array
-and either a nonempty "body" or a "body_file" path. IMAP previews may read Bridge.
+Supply a JSON array via --file or --stdin. The schema requires a nonempty subject,
+a "to" array with at least one email address and one nonempty "body" or "body_file".
+For "body_file":"-", use a regular manifest file. --stdin and --file - consume stdin.
+Only the first stdin body can read its contents. IMAP previews may read Bridge.
 Use a distinct idempotency_key per row from the first attempt for individual retries.
 Keep the same state and account. Reconcile earlier outcomes first because new keys
 cannot identify earlier successes. Omit the command key for individual retries.
 After uncertain or interrupted Bridge creation, keep the state and keys.
 Check INBOX, Drafts and the original destination even if the Drafts role changed.
 Use a fresh item key only for a draft confirmed missing from all those locations.
-Example: protonmailcli --dry-run draft create-many --file manifest.json
+Replace the example account with your exact Bridge username and use your own IDs.
+Example: protonmailcli --expect-account user@example.invalid --dry-run draft create-many --file manifest.json
 ok

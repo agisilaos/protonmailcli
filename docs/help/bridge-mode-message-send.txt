@@ -16,5 +16,6 @@ A fresh preview checks policy and may read Bridge without sending mail.
 A matching Bridge key can replay a saved receipt before that policy check.
 Bridge sends use plain text and only the addresses in the To field.
 They omit attachments, HTML formatting and Cc/Bcc recipients, even after a successful preview.
-Example: protonmailcli --dry-run message send --draft-id imap-v2:Drafts:123 --confirm-send imap-v2:Drafts:123
+Replace the example account with your exact Bridge username and use your own IDs.
+Example: protonmailcli --expect-account user@example.invalid --no-input --dry-run message send --draft-id imap-v2:Drafts:123 --confirm-send imap-v2:Drafts:123
 ok

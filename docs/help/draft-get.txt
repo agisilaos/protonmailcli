@@ -3,5 +3,6 @@ Usage of draft get:
     	draft id
 
 Copy the full --draft-id from draft list, including any mailbox prefix.
-Example: protonmailcli draft get --draft-id imap-v2:Drafts:123
+Local example. Replace any sample IDs with your own.
+Example: protonmailcli draft get --draft-id d_123
 ok

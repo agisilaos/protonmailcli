@@ -30,7 +30,7 @@ See [AGENTS.md](../AGENTS.md) for the development workflow and conventions.
 ## Help snapshots
 
 - [Command help snapshots](help/) capture both streams. The default is local mode.
-  Files prefixed with `bridge-mode-` capture the different Bridge flags offline.
+  Files prefixed with `bridge-mode-` capture Bridge flags and account-guarded examples offline.
 - Add a unique lowercase text filename, a tab and a command path ending in
   `--help` to [the manifest](../scripts/help-snapshots.txt). Omit all other flags.
 - `make update-help` explicitly refreshes stdout/stderr snapshots from a

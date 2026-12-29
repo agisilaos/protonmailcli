@@ -1,0 +1,8 @@
+Usage of tag create:
+  -name string
+    	tag name
+
+Bridge proposes a keyword without saving it. Use tag add to apply it to a message.
+Replace the example account with your exact Bridge username and use your own IDs.
+Example: protonmailcli --expect-account user@example.invalid --dry-run tag create --name Example
+ok

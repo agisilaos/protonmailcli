@@ -1,0 +1,6 @@
+Usage of mailbox list:
+
+Use name for the exact mailbox spelling and id for the canonical identifier.
+Replace the example account with your exact Bridge username and use your own IDs.
+Example: protonmailcli --expect-account user@example.invalid mailbox list
+ok

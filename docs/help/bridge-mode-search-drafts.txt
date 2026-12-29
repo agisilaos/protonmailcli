@@ -26,5 +26,6 @@ Usage of search:
 
 Search saved drafts. Bridge discovers the Drafts mailbox automatically.
 The --mailbox option belongs to search messages only.
-Example: protonmailcli search drafts --query Example
+Replace the example account with your exact Bridge username and use your own IDs.
+Example: protonmailcli --expect-account user@example.invalid search drafts --query Example
 ok

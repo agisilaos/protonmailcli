@@ -35,7 +35,10 @@ It does not load saved preferences. Machine help includes `help` and `usage`.
 
 Use a group name followed by `-h` or `--help` to see its actions offline, including
 `bridge account --help`. Group help uses the same machine envelope as leaf help.
-Use the full ID from the relevant listing in place of example IDs.
+In Bridge mail examples, replace the example account with the exact Bridge
+username. Keep the same configuration, profile and state across commands.
+Use the full ID from the relevant listing in place of example IDs. Run send
+previews with `--no-input` to check noninteractive confirmation policy.
 Local simulations use local IDs such as `d_123` and `m_123`.
 
 ### Shell completion

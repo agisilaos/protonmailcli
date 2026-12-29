@@ -10,7 +10,8 @@ Getting started:
   protonmailcli doctor                Check local Bridge ports before setup
   protonmailcli setup --interactive   Enter settings from Proton Mail Bridge
   protonmailcli doctor                Check the saved settings
-  protonmailcli mailbox list          Test IMAP login without reading messages
+  To test IMAP login, replace user@example.invalid with the exact Bridge username.
+  protonmailcli --expect-account user@example.invalid mailbox list
 
 Resources:
   setup

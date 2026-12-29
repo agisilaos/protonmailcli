@@ -42,11 +42,23 @@ tag-create.txt	tag create --help
 tag-list.txt	tag list --help
 tag-remove.txt	tag remove --help
 
-# Bridge mode has different flag sets for these commands.
+# Capture mode-specific Bridge flags and guarded examples.
+bridge-mode-auth-logout.txt	auth logout --help
 bridge-mode-draft-create.txt	draft create --help
 bridge-mode-draft-create-many.txt	draft create-many --help
+bridge-mode-draft-delete.txt	draft delete --help
+bridge-mode-draft-get.txt	draft get --help
 bridge-mode-draft-list.txt	draft list --help
+bridge-mode-draft-update.txt	draft update --help
+bridge-mode-mailbox-list.txt	mailbox list --help
+bridge-mode-mailbox-resolve.txt	mailbox resolve --help
+bridge-mode-message-follow-up.txt	message follow-up --help
+bridge-mode-message-get.txt	message get --help
 bridge-mode-message-send.txt	message send --help
 bridge-mode-message-send-many.txt	message send-many --help
 bridge-mode-search-drafts.txt	search drafts --help
 bridge-mode-search-messages.txt	search messages --help
+bridge-mode-tag-add.txt	tag add --help
+bridge-mode-tag-create.txt	tag create --help
+bridge-mode-tag-list.txt	tag list --help
+bridge-mode-tag-remove.txt	tag remove --help

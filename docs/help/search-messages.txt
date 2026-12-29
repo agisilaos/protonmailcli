@@ -4,5 +4,6 @@ Usage of search:
 
 Bridge searches INBOX unless you select another mailbox.
 Local --query matches subject, body and recipient addresses.
+Local example. Replace any sample IDs with your own.
 Example: protonmailcli search messages --query Example
 ok

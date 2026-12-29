@@ -1,0 +1,10 @@
+Usage of message get:
+  -message-id string
+    	message id
+  -password-file string
+    	path to Bridge password file for this IMAP read
+
+Reuse the full ID from search messages. Bridge reads preserve unread status.
+Replace the example account with your exact Bridge username and use your own IDs.
+Example: protonmailcli --expect-account user@example.invalid message get --message-id imap:INBOX:123
+ok

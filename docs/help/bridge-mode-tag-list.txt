@@ -1,0 +1,6 @@
+Usage of tag list:
+
+Bridge lists user keywords from INBOX. Local mode lists saved tags.
+Replace the example account with your exact Bridge username and use your own IDs.
+Example: protonmailcli --expect-account user@example.invalid tag list
+ok
