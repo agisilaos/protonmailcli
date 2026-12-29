@@ -676,3 +676,10 @@ func TestEMLIndependentDescriptionsAndQuotedCFWS(t *testing.T) {
 		{"lists", "List-Unsubscribe: \"hidden, <https://old.example>,\" <mailto:a@b>, \"open (\" <http://real.example/)>\nList-Unsubscribe-Post: List-Unsubscribe=One-Click\n\nx", `"oneClick":false`, 0},
 	})
 }
+func TestEMLTrailingCommentsAndUnfinishedText(t *testing.T) {
+	checkSavedMessages(t, []emlExample{
+		{"thread", "References: <\"" + strings.Repeat("(", 80000) + "\"@example.org> <real@x>" + strings.Repeat(")", 80000) + "\n\nx", "real@x", 0},
+		{"thread", "References: <\"a> <fake@x>\"@example.org(note)> <real@x>\n\nx", `"root":"real@x"`, 0},
+		{"lists", "List-Unsubscribe: \"hidden, <https://old.example>,\" <mailto:a@b>, \"unfinished\nList-Unsubscribe-Post: List-Unsubscribe=One-Click\n\nx", `"oneClick":false`, 0},
+	})
+}

@@ -38,7 +38,7 @@ const idDomain = "(?:" + dotAtom + "|\\[[\\x21-\\x5a\\x5e-\\x7e]*\\])"
 
 var messageID = regexp.MustCompile("^" + dotAtom + "@" + idDomain + "$")
 var quotedPart = regexp.MustCompile("^\"(?:[^\"\\\\]|\\\\.)*\"")
-var domainEnd = regexp.MustCompile("^" + idDomain + ">")
+var domainEnd = regexp.MustCompile("^" + idDomain)
 
 func quotedIDEnd(s string, i int, ends []int) int {
 	local := quotedPart.FindString(s[i:])
@@ -51,7 +51,19 @@ func quotedIDEnd(s string, i int, ends []int) int {
 	}
 	domain := skipListSpace(s, at+1, ends)
 	if tail := domainEnd.FindString(s[domain:]); tail != "" {
-		return domain + len(tail)
+		end := skipListSpace(s, domain+len(tail), ends)
+		if end < len(s) && s[end] == '>' {
+			// A malformed reference can end before a comment that
+			// contains a quote. Never skip across that comment boundary.
+			closed := false
+			for j := i + 1; j < i+len(local); j++ {
+				closed = closed || s[j] == '>'
+				if s[j] == '(' && ends[j] > end && closed {
+					return 0
+				}
+			}
+			return end + 1
+		}
 	}
 	return 0
 }
@@ -169,7 +181,17 @@ func hasClosingQuote(s string, start int, ends []int, odd []bool) bool {
 			i++
 			continue
 		case '"':
-			return !separator || !odd[i+1]
+			if !separator || !odd[i+1] {
+				return true
+			}
+			// Only recover if this is itself a complete description.
+			// A later unfinished entry cannot invalidate a closed one.
+			desc := quotedPart.FindString(s[i:])
+			if desc == "" {
+				return true
+			}
+			next := skipListSpace(s, i+len(desc), ends)
+			return next < len(s) && s[next] != ',' && s[next] != '<'
 		case ' ', '\t':
 			continue
 		case '(':
