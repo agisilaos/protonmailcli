@@ -11,12 +11,12 @@ import (
 type unfoldedParts struct {
 	in                                      *bufio.Reader
 	marker                                  []byte
-	header, continuing                      bool
+	header, continuing, closed              bool
 	started, crlf, previousCRLF, previousCR bool
 	pending                                 []byte
 }
 
-func unfoldParts(r io.Reader, boundary string) io.Reader {
+func unfoldParts(r io.Reader, boundary string) *unfoldedParts {
 	return &unfoldedParts{in: bufio.NewReader(r), marker: []byte("--" + boundary)}
 }
 func (u *unfoldedParts) Read(dst []byte) (int, error) {
@@ -41,6 +41,9 @@ func (u *unfoldedParts) Read(dst []byte) (int, error) {
 			// the first boundary, including the separator before later markers.
 			crlf := bytes.HasSuffix(line, []byte("\r\n")) || (u.continuing && u.previousCR && len(line) == 1 && line[0] == '\n')
 			valid := !u.started || (crlf == u.crlf && (!u.crlf || u.previousCRLF))
+			if u.started && !u.continuing && (!u.crlf || u.previousCRLF) && bytes.HasPrefix(value, u.marker) && bytes.Equal(bytes.TrimRight(value[len(u.marker):], " \t"), []byte("--")) {
+				u.closed = true
+			}
 			u.previousCRLF = crlf
 			if valid && !u.continuing && bytes.Equal(bytes.TrimRight(value, " \t"), u.marker) {
 				u.started = true

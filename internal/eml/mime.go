@@ -89,10 +89,11 @@ func (m *message) walk(h textproto.MIMEHeader, r io.Reader, id string, depth int
 		related := typ == "multipart/related"
 		start := contentID(params["start"])
 		foundRoot := false
-		reader := multipart.NewReader(unfoldParts(r, params["boundary"]), params["boundary"])
+		stream := unfoldParts(r, params["boundary"])
+		reader := multipart.NewReader(stream, params["boundary"])
 		for i := 1; ; i++ {
 			child, err := reader.NextRawPart()
-			if err == io.EOF && i > 1 {
+			if err == io.EOF && i > 1 && stream.closed {
 				if related && !foundRoot {
 					return fmt.Errorf("missing related root")
 				}

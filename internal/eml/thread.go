@@ -62,7 +62,15 @@ func mailDate(raw string) (time.Time, error) {
 	if !dateShape.MatchString(normalized) {
 		return time.Time{}, fmt.Errorf("invalid mail date")
 	}
-	return mail.ParseDate(normalized)
+	year := len(fields) - 3
+	if len(fields[year]) == 2 {
+		prefix := "19"
+		if fields[year] < "50" {
+			prefix = "20"
+		}
+		fields[year] = prefix + fields[year]
+	}
+	return mail.ParseDate(strings.Join(fields, " "))
 }
 
 func thread(fs *flag.FlagSet) action {

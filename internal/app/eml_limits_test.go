@@ -354,3 +354,9 @@ func TestEMLSelectorAmbiguityAndNames(t *testing.T) {
 		{"headers", "x/FOO: a\n\nx", `"name":"X/foo"`, 0},
 	})
 }
+func TestEMLTruncatedMultipartAndYear(t *testing.T) {
+	checkSavedMessages(t, []emlExample{
+		{"parts", "Content-Type: multipart/mixed; boundary=z\n\n--z\n\nx\n--z\n", "validation_error", 2},
+		{"thread", "Date: 2 Jan 60 10:30 +0000\n\nx", "1960-01-02T10:30:00Z", 0},
+	})
+}

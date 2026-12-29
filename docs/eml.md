@@ -16,7 +16,7 @@ A mail file can include blind recipients, tracking URLs and private content.
 ./protonmailcli eml check --file message.eml --max-attachment 1048576
 ```
 
-Specify each option at most once. Repeated options exit 2 with `usage_error`. Empty string options are invalid. Choose exactly one regular file with `--file` or pipe a message using
+Global flags retain the usual CLI behavior. After the action, specify\neach option at most once. Repeating an action option exits 2 with\n`usage_error`. Empty string values for action options are invalid. Choose exactly one regular file with `--file` or pipe a message using
 `--stdin`. Use `eml <action> --help` for all options. The normal JSON and
 plain formats apply. Human output is indented JSON with terminal controls
 escaped. The limit is 16 MiB including headers. Include the blank line
@@ -45,7 +45,7 @@ These actions can inspect headers even if the body cannot be decoded.
   for parent, and the first distinct ancestor or current ID for root.
   Reply references put the current ID last. Topic drops initial Re, Fw
   and Fwd prefixes. Timestamps require a parseable date with one numeric zone, UT, UTC, GMT
-  or a standard US mail abbreviation such as EST or PDT.
+  or a standard US mail abbreviation such as EST or PDT. Two-digit years\n  use the 1950–2049 range.
 - `lists` reads bracketed HTTP, HTTPS and mailto targets. Folded URLs ignore spaces and tabs. Mailto subjects preserve literal plus signs. One-click
   indicates a matching declaration with an HTTPS unsubscribe target.
   It does not verify sender identity or link safety.
@@ -53,7 +53,7 @@ These actions can inspect headers even if the body cannot be decoded.
 ## Content
 
 Content actions reject duplicate MIME classification fields and malformed child field names.
-MIME traversal accepts up to 256 leaves and 12 nested multipart levels.
+Multipart messages require a closing boundary. MIME traversal accepts up to 256 leaves and 12 nested multipart levels.
 A standalone part is 1. Mixed children are 1, 2 and so on. Nested IDs
 use dots. Named multipart containers, containers with non-inline dispositions and forwarded messages
 stay opaque. In multipart/related the start parameter selects the root,
