@@ -3,6 +3,7 @@ package app
 import (
 	"fmt"
 	"io"
+	"strings"
 )
 
 func cmdCompletion(w io.Writer, args []string) error {
@@ -25,47 +26,83 @@ func cmdCompletion(w io.Writer, args []string) error {
 	}
 }
 
+const resources = "setup doctor completion bridge auth draft message search mailbox tag filter"
+const globalFlags = "--json --plain --no-input --dry-run -n --profile --config --state --expect-account -h --help --version"
+
+// The generated scripts use only static vocabulary, never configuration or mail.
+func completionCases() string {
+	var b strings.Builder
+	fmt.Fprintf(&b, "    \"\" ) candidates=%q ;;\n", resources)
+	for _, group := range commandGroups {
+		fmt.Fprintf(&b, "    %q) candidates=%q ;;\n", group.path, group.actions)
+	}
+	return b.String()
+}
+
 func bashCompletion() string {
 	return `#!/usr/bin/env bash
 _protonmailcli_completions() {
-  local cur="${COMP_WORDS[COMP_CWORD]}" word i candidates
-  local -a path=()
+  local cur="${COMP_WORDS[COMP_CWORD]}" word i candidates route="" match
   COMPREPLY=()
   for ((i=1; i<COMP_CWORD; i++)); do
     word="${COMP_WORDS[i]}"
-    if [[ ${#path[@]} -gt 0 && "$word" == -* ]]; then return; fi
+    if [[ -n "$route" && "$word" == -* ]]; then return 0; fi
     case "$word" in
-      --profile|--config|--state|--expect-account) ((i++)); [[ $i -lt $COMP_CWORD ]] || return ;;
+      --profile|--config|--state|--expect-account)
+        i=$((i+1))
+        if ((i == COMP_CWORD)); then
+          if [[ -n "$cur" && ( "$word" == --config || "$word" == --state ) ]]; then
+            if type compopt >/dev/null 2>&1; then compopt -o filenames 2>/dev/null || :; fi
+            while IFS= read -r match; do COMPREPLY+=("$match"); done < <(compgen -f -- "$cur")
+          fi
+          return 0
+        fi ;;
       --json|--plain|--no-input|--dry-run|-n) ;;
-      -*) return ;;
-      *) path+=("$word") ;;
+      -*|"") return 0 ;;
+      *) route="${route:+$route }$word" ;;
     esac
   done
-  case "${path[*]}" in
-    "") candidates="setup doctor completion bridge auth draft message search mailbox tag filter" ;;
-    "bridge") candidates="account" ;;
-    "bridge account") candidates="list use" ;;
-    "auth") candidates="login status logout migrate" ;;
-    "draft") candidates="create create-many update get list delete" ;;
-    "message") candidates="send send-many get follow-up" ;;
-    "search") candidates="messages drafts" ;;
-    "mailbox") candidates="list resolve" ;;
-    "tag") candidates="list create add remove" ;;
-    "filter") candidates="list create delete test apply" ;;
-    "completion") candidates="bash zsh fish" ;;
-    *) return ;;
+  case "$route" in
+` + completionCases() + `    "completion") candidates="bash zsh fish" ;;
+    *) return 0 ;;
   esac
-  COMPREPLY=( $(compgen -W "$candidates" -- "$cur") )
+  if [[ -z "$route" && "$cur" == -* ]]; then candidates="` + globalFlags + `"; fi
+  while IFS= read -r match; do COMPREPLY+=("$match"); done < <(compgen -W "$candidates" -- "$cur")
 }
-complete -F _protonmailcli_completions protonmailcli
+if type compopt >/dev/null 2>&1; then
+  complete -F _protonmailcli_completions protonmailcli
+else
+  complete -o filenames -F _protonmailcli_completions protonmailcli
+fi
 `
 }
 
 func zshCompletion() string {
 	return `#compdef protonmailcli
-_arguments "1: :((setup doctor completion bridge auth draft message search mailbox tag filter))"`
+local word i candidates route=""
+for ((i=2; i<CURRENT; i++)); do
+  word="$words[i]"
+  if [[ -n "$route" && "$word" == -* ]]; then return 0; fi
+  case "$word" in
+    --profile|--config|--state|--expect-account)
+      ((++i))
+      if ((i == CURRENT)); then
+        if [[ -n "$PREFIX" && ( "$word" == --config || "$word" == --state ) ]]; then _files; fi
+        return 0
+      fi ;;
+    --json|--plain|--no-input|--dry-run|-n) ;;
+    -*|"") return 0 ;;
+    *) route="${route:+$route }$word" ;;
+  esac
+done
+case "$route" in
+` + completionCases() + `    "completion") candidates="bash zsh fish" ;;
+    *) return 0 ;;
+esac
+if [[ -z "$route" && "$PREFIX" == -* ]]; then candidates="` + globalFlags + `"; fi
+compadd -- ${=candidates}`
 }
 
 func fishCompletion() string {
-	return `complete -c protonmailcli -f -a "setup doctor completion bridge auth draft message search mailbox tag filter"`
+	return `complete -c protonmailcli -f -a "` + resources + `"`
 }

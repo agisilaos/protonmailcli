@@ -41,3 +41,45 @@ func TestBashCompletionDepth(t *testing.T) {
 		}
 	}
 }
+
+func TestGeneratedCompletion(t *testing.T) {
+	for _, shell := range []string{"bash", "zsh"} {
+		t.Run(shell, func(t *testing.T) {
+			bin, err := exec.LookPath(shell)
+			if err != nil {
+				t.Skipf("%s unavailable", shell)
+			}
+			dir := t.TempDir()
+			file := filepath.Join(dir, "script")
+			contents := bashCompletion()
+			script := `set -e; source "$1"; shift; COMP_WORDS=("$@"); COMP_CWORD=$(($#-1)); _protonmailcli_completions; printf '%s\n' "${COMPREPLY[@]}"`
+			options := []string{"--noprofile", "--norc"}
+			if shell == "zsh" {
+				contents = zshCompletion()
+				options = []string{"-f"}
+				script = `compadd(){ shift; local c; for c in "$@"; do if [[ "$c" == "$PREFIX"* ]]; then print -r -- "$c"; fi; done; }; _files(){ print 'my file'; }; file=$1; shift; words=("$@"); CURRENT=$#; PREFIX=$words[CURRENT]; source "$file"`
+			}
+			if err := os.WriteFile(file, []byte(contents), 0600); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(filepath.Join(dir, "my file"), nil, 0600); err != nil {
+				t.Fatal(err)
+			}
+			for _, tc := range []struct{ input, want string }{
+				{"bridge account ", "list\nuse"},
+				{"--config draft --profile message --state tag --expect-account search --json draft ", "create\ncreate-many\nupdate\nget\nlist\ndelete"},
+				{"completion ", "bash\nzsh\nfish"},
+				{"tag add ", ""}, {"-- ", ""}, {"--bad ", ""}, {"--profile ", ""}, {"auth -- ", ""},
+				{"--config ", ""}, {"--dr", "--dry-run"}, {"--zzz", ""}, {"--config my", "my file"}, {"--state my", "my file"},
+			} {
+				args := append(options, "-c", script, "test", file, "protonmailcli")
+				cmd := exec.Command(bin, append(args, strings.Split(tc.input, " ")...)...)
+				cmd.Dir = dir
+				out, err := cmd.CombinedOutput()
+				if err != nil || strings.TrimSuffix(string(out), "\n") != tc.want {
+					t.Errorf("%q: %v %q want %q", tc.input, err, out, tc.want)
+				}
+			}
+		})
+	}
+}

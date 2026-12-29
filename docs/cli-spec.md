@@ -41,9 +41,11 @@ It does not load saved preferences. Machine help includes `help` and `usage`.
 
 Generate the script for your shell with `protonmailcli completion bash`,
 `protonmailcli completion zsh` or `protonmailcli completion fish`.
-Regenerate installed scripts after upgrading. Bash suggests subcommands at
-group positions, skips global flag values and stops at leaf arguments or `--`.
-It does not suggest leaf flags or dynamic IDs.
+Regenerate installed scripts after upgrading. Bash and Zsh suggest group actions,
+including `bridge account`, and shell names after `completion`. Type a dash before
+the resource for global flags. Both shells complete path prefixes for `--config` and
+`--state`, skip global flag values and stop at leaf arguments or `--`.
+Neither suggests leaf flags or dynamic IDs. Fish suggests top-level commands.
 
 ## Command tree
 
