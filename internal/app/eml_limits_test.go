@@ -380,3 +380,9 @@ func TestEMLMailtoQueryAndLanguages(t *testing.T) {
 		{"parts", "Content-Disposition: attachment; filename*=utf-8'bad%ZZ'report.txt\n\nx", "validation_error", 2},
 	})
 }
+func TestEMLMailTargetsAndBase64(t *testing.T) {
+	checkSavedMessages(t, []emlExample{
+		{"body", "Content-Transfer-Encoding: base64\n\neA== \t", "\"text\":\"x\"", 0},
+		{"lists", "List-Help: <mailto:a@b?to=c@d&TO=e@f>\n\nx", "a@b,c@d,e@f", 0},
+	})
+}

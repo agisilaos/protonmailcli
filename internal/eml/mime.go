@@ -161,7 +161,19 @@ func (m *message) walk(h textproto.MIMEHeader, r io.Reader, id string, depth int
 	case "7bit", "8bit", "binary":
 		p.data = p.raw
 	case "base64":
-		p.data, err = io.ReadAll(base64.NewDecoder(base64.StdEncoding, bytes.NewReader(p.raw)))
+		encoded := p.raw
+		if bytes.IndexAny(encoded, " \t") >= 0 {
+			encoded = make([]byte, 0, len(p.raw))
+			for _, c := range p.raw {
+				if c != ' ' && c != '\t' {
+					encoded = append(encoded, c)
+				}
+			}
+		}
+		p.data, err = base64.StdEncoding.AppendDecode(nil, encoded)
+		if err == nil && p.data == nil {
+			p.data = []byte{}
+		}
 	case "quoted-printable":
 		p.data, err = io.ReadAll(quotedprintable.NewReader(bytes.NewReader(p.raw)))
 	default:

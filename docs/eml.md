@@ -46,7 +46,7 @@ These actions can inspect headers even if the body cannot be decoded.
   Reply references put the current ID last. Topic drops initial Re, Fw
   and Fwd prefixes. Timestamps require a parseable date with one numeric zone, UT, UTC, GMT
   or a standard US mail abbreviation such as EST or PDT. Two-digit years\n  use the 1950–2049 range.
-- `lists` reads bracketed HTTP, HTTPS and mailto targets. Folded URLs ignore spaces and tabs. Mailto recipients can come from the address or a to query field.
+- `lists` reads bracketed HTTP, HTTPS and mailto targets. Folded URLs ignore spaces and tabs. Mailto combines path recipients and all to query fields with commas.
   Recipients and subjects preserve literal plus signs. One-click
   indicates a matching declaration with an HTTPS unsubscribe target.
   It does not verify sender identity or link safety.
@@ -72,7 +72,7 @@ transfer encoding or malformed multipart can fail even a filtered request.
   line selection and quoting. Stats count the resulting text.
 - `extract` takes one exact part ID, filename or Content-ID without brackets. Content-ID comments are ignored. IDs shared with containers are ambiguous.
   Binary output is base64 in the data object. Use `--encoded` to select
-  original transfer bytes before slicing or hashing. Offset is zero-based.
+  original transfer bytes including base64 whitespace before slicing or hashing. Offset is zero-based.
   Digest returns SHA-256 for the selected bytes. Text mode converts a whole
   text part to UTF-8. Never use a supplied filename as a destination path.
 - `check` reports common missing, duplicate and malformed fields, recipient

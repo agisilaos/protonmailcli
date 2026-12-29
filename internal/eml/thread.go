@@ -131,16 +131,20 @@ func thread(fs *flag.FlagSet) action {
 const listActions = "unsubscribe subscribe help archive post owner"
 
 func mailtoField(query, field string) string {
+	var values []string
 	for pair := range strings.SplitSeq(query, "&") {
 		name, value, ok := strings.Cut(pair, "=")
 		key, err := url.PathUnescape(name)
 		if ok && err == nil && strings.EqualFold(key, field) {
-			if subject, err := url.PathUnescape(value); err == nil {
-				return subject
+			if decoded, err := url.PathUnescape(value); err == nil && decoded != "" {
+				if field == "subject" {
+					return decoded
+				}
+				values = append(values, decoded)
 			}
 		}
 	}
-	return ""
+	return strings.Join(values, ",")
 }
 func lists(fs *flag.FlagSet) (action, func() error) {
 	act := fs.String("action", "", listActions)
@@ -180,8 +184,14 @@ func lists(fs *flag.FlagSet) (action, func() error) {
 						link := report{"action": a, "scheme": u.Scheme, "target": match}
 						if u.Scheme == "mailto" {
 							address, err := url.PathUnescape(u.Opaque)
-							if u.Opaque == "" && u.Host == "" && u.Path == "" {
-								address = mailtoField(u.RawQuery, "to")
+							if u.Host != "" || u.Path != "" {
+								continue
+							}
+							if extra := mailtoField(u.RawQuery, "to"); extra != "" {
+								if address != "" {
+									address += ","
+								}
+								address += extra
 							}
 							if err != nil || address == "" || strings.ContainsAny(address, "\r\n\x00") {
 								continue
