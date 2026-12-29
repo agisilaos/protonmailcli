@@ -57,7 +57,7 @@ Multipart messages require a closing boundary. MIME traversal accepts up to 256 
 A standalone part is 1. Mixed children are 1, 2 and so on. Nested IDs
 use dots. Named multipart containers, containers with non-inline dispositions and forwarded messages
 stay opaque. In multipart/related the start parameter selects the root,
-defaulting to the first child. Other children are inline resources. Content actions decode the entire tree, so an unsupported
+defaulting to the first child only when omitted. Other children are inline resources. Content actions decode the entire tree, so an unsupported
 transfer encoding or malformed multipart can fail even a filtered request.
 
 - `parts` filters before stable sorting and limiting. Ties keep message
@@ -67,7 +67,7 @@ transfer encoding or malformed multipart can fail even a filtered request.
 - `body` selects the first plain body or falls back to HTML source.
   Explicit format disables fallback. Text uses UTF-8 by default and
   normalizes CRLF. Quote and signature removal are line heuristics.
-  Line filters discard a final newline. The character limit applies after
+  Quoting an empty body leaves it empty. Line filters discard a final newline. The character limit applies after
   line selection and quoting. Stats count the resulting text.
 - `extract` takes one exact part ID, filename or Content-ID without brackets. Content-ID comments are ignored. IDs shared with containers are ambiguous.
   Binary output is base64 in the data object. Use `--encoded` to select

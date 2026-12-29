@@ -88,6 +88,9 @@ func (m *message) walk(h textproto.MIMEHeader, r io.Reader, id string, depth int
 		}
 		related := typ == "multipart/related"
 		start := contentID(params["start"])
+		if _, set := params["start"]; related && set && strings.TrimSpace(start) == "" {
+			return fmt.Errorf("empty multipart root identifier")
+		}
 		foundRoot := false
 		stream := unfoldParts(r, params["boundary"])
 		reader := multipart.NewReader(stream, params["boundary"])

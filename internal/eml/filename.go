@@ -128,6 +128,9 @@ func assembleName(parts map[string]string) (string, error) {
 					return "", fmt.Errorf("missing filename language separator")
 				}
 			}
+			if strings.IndexFunc(encoded, func(r rune) bool { return r <= 32 || r >= 127 || strings.ContainsRune("()<>@,;:\\\"/[]?='*", r) }) >= 0 {
+				return "", fmt.Errorf("invalid extended parameter syntax")
+			}
 			var err error
 			raw, err = url.PathUnescape(encoded)
 			if err != nil {

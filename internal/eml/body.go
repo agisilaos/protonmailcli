@@ -37,7 +37,7 @@ func body(fs *flag.FlagSet) (action, func() error) {
 			if err != nil {
 				return nil, err
 			}
-			if *quotes || *sig || *search != "" || *head > 0 || *tail > 0 || *quote {
+			if s != "" && (*quotes || *sig || *search != "" || *head > 0 || *tail > 0 || *quote) {
 				var b strings.Builder
 				lines := 0
 				for line := range strings.SplitSeq(strings.TrimSuffix(s, "\n"), "\n") {

@@ -360,3 +360,10 @@ func TestEMLTruncatedMultipartAndYear(t *testing.T) {
 		{"thread", "Date: 2 Jan 60 10:30 +0000\n\nx", "1960-01-02T10:30:00Z", 0},
 	})
 }
+func TestEMLExplicitStartsAndEmptyBody(t *testing.T) {
+	checkSavedMessages(t, []emlExample{
+		{"parts", "Content-Type: multipart/related; boundary=m; start=\"<>\"\n\n--m\n\nx\n--m--", "validation_error", 2},
+		{"parts", "Content-Disposition: attachment; filename*0*=utf-8''report; filename*1*=utf-8''final.txt\n\nx", "validation_error", 2},
+		{"body --quote --stats", "Subject: Test\n\n", `"characters":0`, 0},
+	})
+}
