@@ -658,3 +658,9 @@ func TestEMLOpaqueIDsAndDescriptions(t *testing.T) {
 		{"lists", "List-Unsubscribe: \"broken, <https://real.example>, \" <https://old.example>, text\" <mailto:a@b>\nList-Unsubscribe-Post: List-Unsubscribe=One-Click\n\nx", "real.example", 0},
 	})
 }
+func TestEMLMalformedNeighbors(t *testing.T) {
+	checkSavedMessages(t, []emlExample{
+		{"thread", "References: <\"bad@x> (quote \"@y > <fake@x>) <real@x>\n\nx", `"root":"real@x"`, 0},
+		{"lists", "List-Unsubscribe: \"hidden, <https://old.example>,\" <mailto:a@b>, broken, \"more\" <mailto:b@c>\nList-Unsubscribe-Post: List-Unsubscribe=One-Click\n\nx", `"oneClick":false`, 0},
+	})
+}

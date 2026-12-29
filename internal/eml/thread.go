@@ -33,7 +33,11 @@ const atom = "[A-Za-z0-9!#$%&'*+/=?^_`{|}~-]+"
 const dotAtom = atom + "(?:\\." + atom + ")*"
 
 var quotedLocal = regexp.MustCompile("^\"(?:[^\"\\\\]|\\\\.)*\"[ \\t]*@")
-var messageID = regexp.MustCompile("^" + dotAtom + "@(?:" + dotAtom + "|\\[[\\x21-\\x5a\\x5e-\\x7e]*\\])$")
+
+const idDomain = "(?:" + dotAtom + "|\\[[\\x21-\\x5a\\x5e-\\x7e]*\\])"
+
+var messageID = regexp.MustCompile("^" + dotAtom + "@" + idDomain + "$")
+var quotedID = regexp.MustCompile(quotedLocal.String() + idDomain + ">")
 
 // Only complete outer tokens participate in threading. A domain literal
 // can contain angle brackets and quotes that are not delimiters.
@@ -123,36 +127,28 @@ func hasClosingQuote(s string, start int, ends []int) bool {
 				// A complete entry has priority over recovery, even when
 				// the text immediately before its closing quote ends in a comma.
 				next := skipListSpace(s, i+1, ends)
-				// Follow complete targets up to the next description.
-				// A comma followed by plain text can still be quoted.
-				for {
-					if next < len(s) && s[next] == '<' {
-						end := strings.IndexAny(s[next+1:], "<>\"")
-						if end < 0 || s[next+1+end] != '>' {
-							break
-						}
-						next = skipListSpace(s, next+end+2, ends)
-					}
-					if next == len(s) {
-						return true
-					}
-					if s[next] != ',' {
-						break
-					}
-					next = skipListSpace(s, next+1, ends)
-					if next == len(s) || s[next] == '"' {
-						return true
-					}
-				}
-				// Otherwise a following balanced description starts here.
-				for j := i + 1; j < len(s); j++ {
-					if s[j] == '\\' {
-						j++
+				// A second quote starting its own entry cannot close
+				// this description. Ignore commas inside target brackets.
+				boundary := false
+				for j := next; j < len(s); j++ {
+					switch s[j] {
+					case ' ', '\t':
 						continue
+					case '(':
+						if ends[j] > 0 {
+							j = ends[j]
+							continue
+						}
+					case '\\':
+						j++
+					case '<':
+						if n := listTargetLength(s[j+1:]); n > 0 {
+							j += n + 1
+						}
+					case '"':
+						return boundary
 					}
-					if s[j] == '"' {
-						return false
-					}
+					boundary = j < len(s) && s[j] == ','
 				}
 			}
 			return true
@@ -243,7 +239,8 @@ func outerTokens(clean string, allowLiteral bool) []token {
 		// Unsupported quoted local parts are opaque. Their punctuation
 		// must not change the nesting of subsequent references.
 		if allowLiteral && depth == 1 && i == start && c == '"' && !quoted {
-			if local := quotedLocal.FindString(clean[i:]); local != "" {
+			if local := quotedID.FindString(clean[i:]); local != "" {
+				depth = 0
 				i += len(local) - 1
 				continue
 			}
