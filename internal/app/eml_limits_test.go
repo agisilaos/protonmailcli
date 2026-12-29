@@ -225,3 +225,11 @@ func TestEMLHeaderSemantics(t *testing.T) {
 		{"contacts --domains", "To: a@Σ.example, b@ς.example\n\nx", `"count":2`, 0},
 	})
 }
+func TestEMLMailtoAndDomainGroups(t *testing.T) {
+	checkSavedMessages(t, []emlExample{
+		{"lists", "List-Unsubscribe: <mailto:a@b?Subject=a+b>\n\nx", `"subject":"a+b"`, 0},
+		{"lists", "List-Post: NO (disabled)\n\nx", `"postingDisabled":true`, 0},
+		{"parts", "Content-Disposition: attachment; filename*=utf-8''a%0D%0Ab\n\nx", `"name":"a\r\nb"`, 0},
+		{"contacts --domain i.example", "To: a@İ.example\n\nx", `"total":0`, 0},
+	})
+}

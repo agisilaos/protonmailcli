@@ -159,6 +159,10 @@ func decode(s string) string {
 	return v
 }
 func textOf(p part) (string, error) {
+	value, err := decodeText(p)
+	return strings.ReplaceAll(value, "\r\n", "\n"), err
+}
+func decodeText(p part) (string, error) {
 	b := p.data
 	switch strings.ToLower(p.Charset) {
 	case "", "utf-8", "utf8":
@@ -181,7 +185,7 @@ func textOf(p part) (string, error) {
 			return "", fmt.Errorf("cannot decode text")
 		}
 	}
-	return strings.ReplaceAll(string(b), "\r\n", "\n"), nil
+	return string(b), nil
 }
 func contains(s, sub string) bool { return sub == "" || strings.Contains(foldKey(s), foldKey(sub)) }
 func choice(value, choices string) bool {

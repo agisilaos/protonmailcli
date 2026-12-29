@@ -81,6 +81,18 @@ func thread(fs *flag.FlagSet) action {
 
 const listActions = "unsubscribe subscribe help archive post owner"
 
+func mailtoSubject(query string) string {
+	for pair := range strings.SplitSeq(query, "&") {
+		name, value, ok := strings.Cut(pair, "=")
+		key, err := url.PathUnescape(name)
+		if ok && err == nil && strings.EqualFold(key, "subject") {
+			if subject, err := url.PathUnescape(value); err == nil {
+				return subject
+			}
+		}
+	}
+	return ""
+}
 func lists(fs *flag.FlagSet) (action, func() error) {
 	act := fs.String("action", "", listActions)
 	scheme := fs.String("scheme", "", "https, http or mailto")
@@ -116,13 +128,13 @@ func lists(fs *flag.FlagSet) (action, func() error) {
 						link := report{"action": a, "scheme": u.Scheme, "target": match}
 						if u.Scheme == "mailto" {
 							link["mailbox"], _ = url.PathUnescape(u.Opaque)
-							link["subject"] = u.Query().Get("subject")
+							link["subject"] = mailtoSubject(u.RawQuery)
 						}
 						links = append(links, link)
 					}
 				}
 			}
-			return report{"name": name, "id": id, "links": links, "total": len(links), "postingDisabled": strings.EqualFold(m.h.Get("List-Post"), "NO"), "oneClick": secure && strings.EqualFold(m.h.Get("List-Unsubscribe-Post"), "List-Unsubscribe=One-Click")}, nil
+			return report{"name": name, "id": id, "links": links, "total": len(links), "postingDisabled": strings.EqualFold(withoutComments(m.h.Get("List-Post")), "NO"), "oneClick": secure && strings.EqualFold(m.h.Get("List-Unsubscribe-Post"), "List-Unsubscribe=One-Click")}, nil
 		}, func() error {
 			if !choice(*act, listActions) || !choice(*scheme, "https http mailto") {
 				return fmt.Errorf("invalid list action or scheme")

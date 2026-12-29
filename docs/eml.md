@@ -39,13 +39,13 @@ These actions can inspect headers even if the body cannot be decoded.
   Review the results before use. Matching and deduplication are case-insensitive
   across the whole mailbox. Exclude yourself explicitly. Duplicates are
   counted after filtering. Unique keeps the first before sorting. Domain
-  counts are alphabetical. Bad selected address lists fail the action. Only Bcc can be blank or contain just comments. Sender takes one mailbox.
+  counts sort by folded domain and show the first spelling in each group. Bad selected address lists fail the action. Only Bcc can be blank or contain just comments. Sender takes one mailbox.
   Export preserves required mailbox quotes. Supply a complete mailbox with any required quotes to `--exclude`.
 - `thread` uses bracketed IDs outside comments, the last In-Reply-To ID or last reference
   for parent, and the first distinct ancestor or current ID for root.
   Reply references put the current ID last. Topic drops initial Re, Fw
   and Fwd prefixes. Timestamps appear only for parseable dates.
-- `lists` reads bracketed HTTP, HTTPS and mailto targets. One-click
+- `lists` reads bracketed HTTP, HTTPS and mailto targets. Mailto subjects preserve literal plus signs. One-click
   indicates a matching declaration with an HTTPS unsubscribe target.
   It does not verify sender identity or link safety.
 

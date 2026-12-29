@@ -127,7 +127,7 @@ func parseContacts(h mail.Header, role string) ([]contact, error) {
 			return nil, fmt.Errorf("invalid %s address list", role)
 		}
 		for _, a := range list {
-			domain := strings.ToLower(foldKey(a.Address[strings.LastIndex(a.Address, "@")+1:]))
+			domain := a.Address[strings.LastIndex(a.Address, "@")+1:]
 			out = append(out, contact{role, a.Name, mailbox(a.Address), domain})
 		}
 	}
@@ -177,17 +177,20 @@ func contacts(fs *flag.FlagSet) (action, func() error) {
 			switch {
 			case *domains:
 				freq := map[string]int{}
+				display := map[string]string{}
 				keys := []string{}
 				for _, c := range rows {
-					if freq[c.Domain] == 0 {
-						keys = append(keys, c.Domain)
+					key := foldKey(c.Domain)
+					if freq[key] == 0 {
+						display[key] = c.Domain
+						keys = append(keys, key)
 					}
-					freq[c.Domain]++
+					freq[key]++
 				}
 				slices.Sort(keys)
 				groups := []report{}
 				for _, k := range keys {
-					groups = append(groups, report{"domain": k, "count": freq[k]})
+					groups = append(groups, report{"domain": display[k], "count": freq[k]})
 				}
 				result["domains"] = groups
 			case *addresses:
