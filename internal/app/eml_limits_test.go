@@ -617,3 +617,8 @@ func TestEMLNestedListCommentsAndPreflight(t *testing.T) {
 		{"thread --id invalid", "", "invalid message ID selector", 2},
 	})
 }
+func TestEMLQuotesAcrossComments(t *testing.T) {
+	checkSavedMessages(t, []emlExample{
+		{"lists", "List-Unsubscribe: \"hidden, <https://old.example> (draft\", (see <https://x/(>)) <mailto:a@b>\nList-Unsubscribe-Post: List-Unsubscribe=One-Click\n\nx", `"oneClick":false`, 0},
+	})
+}

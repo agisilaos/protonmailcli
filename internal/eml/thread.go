@@ -50,7 +50,7 @@ var listURL = regexp.MustCompile("<[^<>]+>")
 
 // Index balanced pairs once so malformed list entries can be skipped
 // without rescanning the rest of the field at each potential separator.
-func commentEnds(s string, protectURLs bool) []int {
+func commentEnds(s string) []int {
 	if !strings.Contains(s, "(") {
 		return nil
 	}
@@ -62,7 +62,7 @@ func commentEnds(s string, protectURLs bool) []int {
 	}
 	for i := 0; i < len(s); i++ {
 		// Keep parentheses inside complete targets local to the URL.
-		if (protectURLs || len(stack) == 0) && len(spans) > 0 && spans[0][0] == i {
+		if len(stack) == 0 && len(spans) > 0 && spans[0][0] == i {
 			end := spans[0][1]
 			spans = spans[1:]
 			raw := strings.ReplaceAll(strings.ReplaceAll(s[i+1:end-1], " ", ""), "\t", "")
@@ -155,6 +155,21 @@ func hasClosingQuote(s string, start int, ends []int) bool {
 			continue
 		case '(':
 			if afterEntry && ends[i] > 0 {
+				// Parentheses can also be display text. A lone unescaped
+				// quote closes the description even when a later entry
+				// happens to supply the matching right parenthesis.
+				odd := false
+				for j := i + 1; j < ends[i]; j++ {
+					switch s[j] {
+					case '\\':
+						j++
+					case '"':
+						odd = !odd
+					}
+				}
+				if odd {
+					return true
+				}
 				i = ends[i]
 				continue
 			}
@@ -170,14 +185,9 @@ func outerTokens(clean string, allowLiteral bool) []token {
 	depth, start, comment := 0, 0, 0
 	afterComma := false
 
-	// Inside comments even URL-shaped text obeys comment nesting.
-	// In quoted descriptions a later URL cannot close an earlier parenthesis.
-	var ends, quoteEnds []int
+	var ends []int
 	if !allowLiteral {
-		ends = commentEnds(clean, false)
-		if strings.Contains(clean, "\"") {
-			quoteEnds = commentEnds(clean, true)
-		}
+		ends = commentEnds(clean)
 	}
 	quoted, escaped, literal := false, false, false
 	for i := 0; i < len(clean); i++ {
@@ -226,7 +236,7 @@ func outerTokens(clean string, allowLiteral bool) []token {
 			afterComma = false
 		}
 		if c == '"' && depth == 0 {
-			if !quoted && !allowLiteral && !hasClosingQuote(clean, i+1, quoteEnds) {
+			if !quoted && !allowLiteral && !hasClosingQuote(clean, i+1, ends) {
 				// Discard the malformed entry up to the next list separator.
 				comma := strings.IndexByte(clean[i+1:], ',')
 				if comma < 0 {
