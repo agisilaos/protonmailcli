@@ -182,12 +182,20 @@ Use a fresh item key only for a draft confirmed missing from all those locations
 		return `Reuse the full ID from search messages. Bridge reads preserve unread status.
 ` + mailExample("message get --message-id 'imap:INBOX:123'")
 	case "message send":
+		command := "--no-input --dry-run message send --draft-id 'imap-v2:Drafts:123' --confirm-send 'imap-v2:Drafts:123'"
+		retry := "Local single sends do not accept an idempotency key."
+		if !useLocalStateMode() {
+			command += ` --idempotency-key "${SEND_KEY:?}"`
+			retry = `Set SEND_KEY to a unique key for this send. Use it from the first attempt.
+Unkeyed sends save no receipt. Keep the key and state file for the same operation.
+If delivery is uncertain or interrupted, reconcile the original attempt before retrying.
+A fresh key cannot identify an earlier send. Never resend a confirmed delivery.
+A matching Bridge key can replay a saved receipt before the policy check.`
+		}
 		return `Copy the reviewed draft ID unchanged into --draft-id and --confirm-send.
 Noninteractive sends require confirmation by default. Policy can disable --force.
 A fresh preview checks policy and may read Bridge without sending mail.
-A matching Bridge key can replay a saved receipt before that policy check.
-` + bridgeSendLimits + `
-` + mailExample("--no-input --dry-run message send --draft-id 'imap-v2:Drafts:123' --confirm-send 'imap-v2:Drafts:123'")
+` + retry + "\n" + bridgeSendLimits + "\n" + mailExample(command)
 	case "message send-many":
 		return `Supply a JSON array via --file or --stdin. Copy each reviewed draft_id into confirm_send.
 Use --no-input to check noninteractive confirmation policy during a fresh preview.
@@ -342,10 +350,11 @@ Global flags (place before the resource):
   --plain                      Print tab-delimited fields
   --no-input                   Disable interactive prompts and Keychain authorization UI
   -n, --dry-run                Preview changes (may read Bridge)
-  --profile <name>             Select the profile name
+  --profile <name>             Set the profile in output metadata
+                               Use setup --profile <name> to save it
   --config <path>              Read settings from this file
-  --state <path>               Keep the same state file on retries to reuse receipts
-  --expect-account <username>  Require this Bridge account for mail, logout or migration
+  --state <path>               Keep the same file for retries with saved keys
+  --expect-account <username>  Bridge only: guard mail, logout or migration
   -h, --help  --version`)
 }
 

@@ -13,7 +13,11 @@ Usage of message send:
 Copy the reviewed draft ID unchanged into --draft-id and --confirm-send.
 Noninteractive sends require confirmation by default. Policy can disable --force.
 A fresh preview checks policy and may read Bridge without sending mail.
-A matching Bridge key can replay a saved receipt before that policy check.
+Set SEND_KEY to a unique key for this send. Use it from the first attempt.
+Unkeyed sends save no receipt. Keep the key and state file for the same operation.
+If delivery is uncertain or interrupted, reconcile the original attempt before retrying.
+A fresh key cannot identify an earlier send. Never resend a confirmed delivery.
+A matching Bridge key can replay a saved receipt before the policy check.
 Bridge sends use plain text and only the addresses in the To field.
 They omit attachments, HTML formatting and Cc/Bcc recipients, even after a successful preview.
 Inspect the decoded body with draft get first. In HTML-only drafts,
@@ -21,5 +25,5 @@ raw markup and hidden comments can become visible as plain text.
 In Bash, set BRIDGE_CONFIG and BRIDGE_STATE to absolute paths, BRIDGE_PROFILE to the profile
 and BRIDGE_ACCOUNT to the exact Bridge username. Record and reuse all four values.
 Replace any sample IDs with your own.
-Example: protonmailcli --config "${BRIDGE_CONFIG:?}" --state "${BRIDGE_STATE:?}" --profile "${BRIDGE_PROFILE:?}" --expect-account "${BRIDGE_ACCOUNT:?}" --no-input --dry-run message send --draft-id 'imap-v2:Drafts:123' --confirm-send 'imap-v2:Drafts:123'
+Example: protonmailcli --config "${BRIDGE_CONFIG:?}" --state "${BRIDGE_STATE:?}" --profile "${BRIDGE_PROFILE:?}" --expect-account "${BRIDGE_ACCOUNT:?}" --no-input --dry-run message send --draft-id 'imap-v2:Drafts:123' --confirm-send 'imap-v2:Drafts:123' --idempotency-key "${SEND_KEY:?}"
 ok

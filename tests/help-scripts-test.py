@@ -133,6 +133,18 @@ class HelpScriptsTests(unittest.TestCase):
         self.assertEqual((self.output / "root.txt").read_text(), "keep")
         self.assertEqual(list(self.output.iterdir()), [self.output / "root.txt"])
 
+    def test_check_and_refresh_reject_symlinked_pages(self) -> None:
+        page = self.repo / "docs/help/root.txt"
+        original = self.root / "other.txt"
+        page.rename(original)
+        page.symlink_to(original)
+        for script in ("check-help.sh", "update-help.sh"):
+            with self.subTest(script=script):
+                result = self.run_script(script)
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn("root.txt", result.stderr)
+                self.assertTrue(page.is_symlink())
+
     def test_check_reports_all_changes_and_stale_topics(self) -> None:
         (self.repo / "scripts/help-snapshots.txt").write_text("root.txt\t--help\nsetup.txt\tsetup --help")
         for topic in ("root.txt", "setup.txt", "orphan.txt"):

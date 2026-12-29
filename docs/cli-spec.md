@@ -17,7 +17,7 @@ protonmailcli completion <bash|zsh|fish>
 - `--plain`
 - `--no-input`
 - `-n, --dry-run`
-- `--profile <name>`
+- `--profile <name>` sets output metadata. To save a profile name, use `setup --profile <name>`.
 - `--config <path>`
 - `--state <path>`
 - `--expect-account <username>` requires an exact match with the effective Bridge username for draft, message, search, mailbox, tag, `auth logout` and `auth migrate` commands. File logout also checks the stored session username when present. A mismatch exits 2 before Bridge access or receipt replay. Local-state mode rejects this option.
@@ -293,6 +293,11 @@ client and send there if you need to preserve any of these features.
 - `--force` (subject to safety policy)
 - `--smtp-password-file <path>`
 - `--idempotency-key <string>`
+
+For Bridge replay protection, choose a unique `SEND_KEY` and supply it with
+`--idempotency-key` from the first attempt. Keep the same key and state for the
+same operation. An unkeyed send saves no receipt. If delivery is uncertain,
+[reconcile the original attempt](imap-workflows.md#interrupted-sends) before any retry.
 
 The local send simulation accepts no single-send key. Use item keys in
 a local batch for replay protection.

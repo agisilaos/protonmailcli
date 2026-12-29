@@ -233,3 +233,26 @@ func TestUnknownSearchHelpUsesGroupExample(t *testing.T) {
 		t.Errorf("unknown search guidance: %s (%v)", &out, err)
 	}
 }
+
+func TestSingleSendRetryAndSetupProfileHelp(t *testing.T) {
+	for _, local := range []string{"0", "1"} {
+		t.Setenv("PMAIL_USE_LOCAL_STATE", local)
+		var out bytes.Buffer
+		printHelp(&out)
+		if !strings.Contains(out.String(), "output metadata") || !strings.Contains(out.String(), "setup --profile") {
+			t.Errorf("profile placement unclear in mode %s", local)
+		}
+		note := commandHelpNotes("message send")
+		_, example, _ := strings.Cut(note, "Example:")
+		if strings.Contains(example, `--idempotency-key "${SEND_KEY:?}"`) != (local == "0") {
+			t.Errorf("wrong send example: %s", example)
+		}
+		if local == "0" {
+			for _, term := range []string{"first attempt", "no receipt", "uncertain", "reconcile"} {
+				if !strings.Contains(note, term) {
+					t.Errorf("missing %q", term)
+				}
+			}
+		}
+	}
+}

@@ -11,7 +11,10 @@ trap 'rm -rf "${TMP_DIR}"' EXIT
 drift=0
 for actual in "${TMP_DIR}"/*.txt; do
   expected="${EXPECTED_DIR}/${actual##*/}"
-  if [[ ! -f "$expected" ]]; then
+  if [[ -L "$expected" ]]; then
+    echo "expected a regular snapshot file: $expected" >&2
+    drift=1
+  elif [[ ! -f "$expected" ]]; then
     echo "missing help page: $expected" >&2
     drift=1
   elif ! diff -u "$expected" "$actual"; then
@@ -19,7 +22,7 @@ for actual in "${TMP_DIR}"/*.txt; do
   fi
 done
 for expected in "${EXPECTED_DIR}"/*.txt; do
-  if [[ -f "$expected" && ! -f "${TMP_DIR}/${expected##*/}" ]]; then
+  if [[ ( -L "$expected" || -f "$expected" ) && ! -f "${TMP_DIR}/${expected##*/}" ]]; then
     echo "obsolete help page: $expected" >&2
     drift=1
   fi

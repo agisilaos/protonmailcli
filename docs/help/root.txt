@@ -31,8 +31,9 @@ Global flags (place before the resource):
   --plain                      Print tab-delimited fields
   --no-input                   Disable interactive prompts and Keychain authorization UI
   -n, --dry-run                Preview changes (may read Bridge)
-  --profile <name>             Select the profile name
+  --profile <name>             Set the profile in output metadata
+                               Use setup --profile <name> to save it
   --config <path>              Read settings from this file
-  --state <path>               Keep the same state file on retries to reuse receipts
-  --expect-account <username>  Require this Bridge account for mail, logout or migration
+  --state <path>               Keep the same file for retries with saved keys
+  --expect-account <username>  Bridge only: guard mail, logout or migration
   -h, --help  --version
