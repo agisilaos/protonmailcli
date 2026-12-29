@@ -13,14 +13,8 @@ import (
 // starred parameters as ordinary tokens so every segment can be validated.
 func mediaType(value, key string) (string, map[string]string, error) {
 	typ, params, err := mime.ParseMediaType(value)
-	if err == nil && params[key] != "" {
-		params[key] = decode(params[key])
-		if !utf8.ValidString(params[key]) || strings.ContainsRune(params[key], utf8.RuneError) {
-			return "", nil, fmt.Errorf("invalid filename text")
-		}
-	}
-	if err != nil || !strings.Contains(value, "*") {
-		return typ, params, err
+	if err != nil {
+		return "", nil, err
 	}
 	escape := strings.NewReplacer("_", "__", "*", "_s")
 	unescape := strings.NewReplacer("__", "_", "_s", "*")
@@ -40,7 +34,13 @@ func mediaType(value, key string) (string, map[string]string, error) {
 			return "", nil, err
 		}
 		params[key] = name
+	} else if params[key] != "" {
+		params[key] = decode(params[key])
+		if !utf8.ValidString(params[key]) || strings.ContainsRune(params[key], utf8.RuneError) {
+			return "", nil, fmt.Errorf("invalid filename text")
+		}
 	}
+
 	return typ, params, nil
 }
 

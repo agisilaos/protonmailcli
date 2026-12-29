@@ -3,7 +3,7 @@ package eml
 import (
 	"flag"
 	"fmt"
-	"net/mail"
+
 	"net/textproto"
 	"strings"
 	"unicode"
@@ -20,7 +20,7 @@ func check(fs *flag.FlagSet) (action, func() error) {
 			}
 			if h.Get("Date") == "" {
 				add("missing_date", "Date")
-			} else if _, err := mail.ParseDate(h.Get("Date")); err != nil {
+			} else if _, err := mailDate(h.Get("Date")); err != nil {
 				add("invalid_date", "Date")
 			}
 			if id := h.Get("Message-ID"); id == "" {

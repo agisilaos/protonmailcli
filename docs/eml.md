@@ -44,7 +44,8 @@ These actions can inspect headers even if the body cannot be decoded.
 - `thread` uses bracketed IDs outside comments, the last In-Reply-To ID or last reference
   for parent, and the first distinct ancestor or current ID for root.
   Reply references put the current ID last. Topic drops initial Re, Fw
-  and Fwd prefixes. Timestamps appear only for parseable dates.
+  and Fwd prefixes. Timestamps require a parseable date with a numeric zone, UT, UTC, GMT
+  or a standard US mail abbreviation such as EST or PDT.
 - `lists` reads bracketed HTTP, HTTPS and mailto targets. Mailto subjects preserve literal plus signs. One-click
   indicates a matching declaration with an HTTPS unsubscribe target.
   It does not verify sender identity or link safety.

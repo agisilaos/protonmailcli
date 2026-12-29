@@ -25,11 +25,21 @@ func headers(fs *flag.FlagSet) (action, func() error) {
 			rows := []report{}
 			seen := map[string]int{}
 			freq := map[string]int{}
+			totals := map[string]int{}
+			canonical := map[string]string{}
 			for _, key := range m.order {
+				folded := strings.ToLower(key)
+				if totals[folded] == 0 {
+					canonical[folded] = key
+				}
+				totals[folded]++
+			}
+			for _, key := range m.order {
+				folded := strings.ToLower(key)
 				i := seen[key]
 				seen[key]++
 				values := m.h[key]
-				if i >= len(values) || (*repeat && len(values) < 2) || (*name != "" && !strings.EqualFold(key, *name)) || strings.EqualFold(key, *omit) || !strings.HasPrefix(strings.ToLower(key), strings.ToLower(*prefix)) {
+				if i >= len(values) || (*repeat && totals[folded] < 2) || (*name != "" && !strings.EqualFold(key, *name)) || strings.EqualFold(key, *omit) || !strings.HasPrefix(strings.ToLower(key), strings.ToLower(*prefix)) {
 					continue
 				}
 				v := values[i]
@@ -39,8 +49,8 @@ func headers(fs *flag.FlagSet) (action, func() error) {
 				if !contains(v, *search) {
 					continue
 				}
-				freq[key]++
-				rows = append(rows, report{"name": key, "value": v})
+				freq[canonical[folded]]++
+				rows = append(rows, report{"name": canonical[folded], "value": v})
 			}
 			if *counts {
 				return report{"counts": freq, "total": len(rows)}, nil

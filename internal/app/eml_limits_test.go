@@ -240,3 +240,10 @@ func TestEMLChildHeadersAndSpelling(t *testing.T) {
 		{"contacts --domains --sort address", "To: z@Example.org, a@example.org\n\nx", "Example.org", 0},
 	})
 }
+func TestEMLMailZonesAndContinuedLegacyText(t *testing.T) {
+	checkSavedMessages(t, []emlExample{
+		{"parts", "Content-Disposition: attachment; filename*0*=iso-8859-1''caf; filename*1*=%E9.txt\n\nx", "café.txt", 0},
+		{"thread", "Date: 2 Jan 2025 10:30:00 EST\n\nx", "2025-01-02T15:30:00Z", 0},
+		{"headers --repeated", "X/Tag: one\nx/tag: two\n\nx", `"total":2`, 0},
+	})
+}
