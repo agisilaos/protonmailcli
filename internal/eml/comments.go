@@ -53,9 +53,22 @@ func cleanComments(s string, preserveAngles bool) (string, bool) {
 	}
 	var b strings.Builder
 	depth := 0
+	literal := false
 	escaped, angle, quoted := false, false, false
 	for i := 0; i < len(s); i++ {
 		r := s[i]
+		if literal {
+			b.WriteByte(r)
+			if r == ']' {
+				literal = false
+			}
+			continue
+		}
+		if !quoted && depth == 0 && r == '[' && i > 0 && s[i-1] == '@' {
+			literal = true
+			b.WriteByte(r)
+			continue
+		}
 		if escaped {
 			if depth == 0 {
 				b.WriteByte(r)

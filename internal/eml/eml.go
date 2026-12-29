@@ -18,10 +18,11 @@ import (
 
 type report = map[string]any
 type message struct {
-	h     mail.Header
-	body  io.Reader
-	order []string
-	parts []part
+	h          mail.Header
+	body       io.Reader
+	order      []string
+	parts      []part
+	contentIDs []contentRef
 }
 type action func(*message) (report, error)
 type Options struct {

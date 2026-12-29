@@ -127,7 +127,7 @@ func parseContacts(h mail.Header, role string) ([]contact, error) {
 		if role == "bcc" && emptyBlindField(v) {
 			continue
 		}
-		if strings.Contains(v, "(") {
+		{
 			cleaned, ok := mailboxComments(v)
 			if !ok || cleaned == "" {
 				return nil, fmt.Errorf("invalid %s address list", role)

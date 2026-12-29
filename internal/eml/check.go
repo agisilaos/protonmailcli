@@ -88,12 +88,12 @@ func check(fs *flag.FlagSet) (action, func() error) {
 						add("large_attachment", p.ID)
 					}
 				}
-				if p.CID != "" {
-					if cids[p.CID] {
-						add("duplicate_cid", p.ID)
-					}
-					cids[p.CID] = true
+			}
+			for _, ref := range m.contentIDs {
+				if cids[ref.cid] {
+					add("duplicate_cid", ref.id)
 				}
+				cids[ref.cid] = true
 			}
 			if !plain {
 				add("no_plain", "body")

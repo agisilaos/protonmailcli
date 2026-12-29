@@ -12,6 +12,8 @@ import (
 	"strings"
 )
 
+type contentRef struct{ id, cid string }
+
 type part struct {
 	ID          string `json:"id"`
 	Kind        string `json:"kind"`
@@ -41,6 +43,14 @@ func (m *message) walk(h textproto.MIMEHeader, r io.Reader, id string, depth int
 		if len(h[key]) > 1 {
 			return fmt.Errorf("duplicate MIME field %s", key)
 		}
+	}
+	cid := contentID(h.Get("Content-ID"))
+	if cid != "" {
+		path := id
+		if path == "" {
+			path = "root"
+		}
+		m.contentIDs = append(m.contentIDs, contentRef{path, cid})
 	}
 	value := h.Get("Content-Type")
 	if len(h["Content-Type"]) == 0 {
@@ -124,7 +134,7 @@ func (m *message) walk(h textproto.MIMEHeader, r io.Reader, id string, depth int
 	if id == "" {
 		id = "1"
 	}
-	p := part{disposition: disp, ID: id, Type: typ, Charset: strings.ToLower(params["charset"]), Encoding: enc, Name: name, CID: contentID(h.Get("Content-ID"))}
+	p := part{disposition: disp, ID: id, Type: typ, Charset: strings.ToLower(params["charset"]), Encoding: enc, Name: name, CID: cid}
 	switch {
 	case disp != "" && disp != "inline":
 		p.Kind = "attachment"

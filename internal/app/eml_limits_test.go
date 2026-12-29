@@ -340,3 +340,10 @@ func TestEMLRepeatedInput(t *testing.T) {
 		}
 	}
 }
+func TestEMLFoldedMailAndContainerIDs(t *testing.T) {
+	checkSavedMessages(t, []emlExample{
+		{"contacts", "Reply-To: <desk@example.org\r\n >\r\n\r\nx", "desk@example.org", 0},
+		{"thread", "References: <real@[a\"b]> (copy <note@host>)\n\nx", `"parent":"real@[a\"b]"`, 0},
+		{"check", "Content-Type: multipart/mixed; boundary=z\nContent-ID: <a>\n\n--z\nContent-ID: <a>\n\nx\n--z--", "duplicate_cid", 0},
+	})
+}
