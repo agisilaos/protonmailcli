@@ -97,7 +97,7 @@ func TestUsageForFlagSet(t *testing.T) {
 	fs := flag.NewFlagSet("draft create-many", flag.ContinueOnError)
 	fs.String("file", "", "manifest json path or -")
 	fs.Bool("stdin", false, "read manifest json from stdin")
-	usage := usageForFlagSet(fs)
+	usage := usageForFlagSet(fs, fs.Name())
 	if !strings.Contains(usage, "Usage of draft create-many:") {
 		t.Fatalf("missing usage heading: %s", usage)
 	}

@@ -35,7 +35,11 @@ func (opts *manifestFlags) register(fs *flag.FlagSet) {
 }
 
 func registerIdempotencyKey(fs *flag.FlagSet, key *string) {
-	fs.StringVar(key, "idempotency-key", "", "idempotency key")
+	usage := "reuse this key for the same operation and inputs"
+	if fs.Name() == "message send-many" || fs.Name() == "draft create-many" {
+		usage = "replay the whole batch including failures (use row idempotency_key alone for individual retries)"
+	}
+	fs.StringVar(key, "idempotency-key", "", usage)
 }
 
 func registerRecipients(fs *flag.FlagSet, recipients *sliceFlag) {

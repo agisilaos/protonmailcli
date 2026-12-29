@@ -23,7 +23,15 @@ Resources:
   tag        list|create|add|remove
   filter     list|create|delete|test|apply
 
-Global flags:
-  --json --plain --no-input --dry-run --profile <name> --config <path> --state <path>
+For offline help, try protonmailcli draft --help or protonmailcli draft create --help.
+
+Global flags (place before the resource):
+  --json                       Print a JSON result envelope
+  --plain                      Print tab-delimited fields
+  --no-input                   Disable interactive prompts and Keychain authorization UI
+  -n, --dry-run                Preview changes (may read Bridge)
+  --profile <name>             Select the profile name
+  --config <path>              Read settings from this file
+  --state <path>               Keep the same state file on retries to reuse receipts
   --expect-account <username>  Require this Bridge account for mail, logout or migration
   -h, --help  --version

@@ -2,6 +2,6 @@ Usage of mailbox resolve:
   -name string
     	mailbox id or name
 
-Requires --name.
-Example: protonmailcli mailbox resolve --name Inbox
+An exact mailbox name wins over a canonical ID. Quote names to preserve surrounding spaces.
+Example: protonmailcli mailbox resolve --name INBOX
 ok

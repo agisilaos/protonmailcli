@@ -4,7 +4,7 @@ Usage of message send-many:
   -stdin
     	read manifest json from stdin
 
-Requires a manifest via --file or --stdin. Review all recipients and confirmation fields before execution.
+Supply a JSON array via --file or --stdin. Copy each reviewed draft_id into confirm_send.
+IMAP previews may read Bridge. For partial success (exit 10), inspect results before retrying.
 Example: protonmailcli --dry-run message send-many --file manifest.json
-IMAP previews may read Bridge; help does not.
 ok

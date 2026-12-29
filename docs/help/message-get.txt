@@ -4,6 +4,6 @@ Usage of message get:
   -password-file string
     	path to Bridge password file for this IMAP read
 
-Requires --message-id.
-Example: protonmailcli message get --message-id 123
+Reuse the full ID from search messages. Bridge reads preserve unread status.
+Example: protonmailcli message get --message-id imap:INBOX:123
 ok

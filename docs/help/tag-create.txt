@@ -2,6 +2,6 @@ Usage of tag create:
   -name string
     	tag name
 
-Requires --name.
+Bridge proposes a keyword without saving it. Use tag add to apply it to a message.
 Example: protonmailcli --dry-run tag create --name Example
 ok

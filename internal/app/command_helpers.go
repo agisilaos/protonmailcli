@@ -31,7 +31,7 @@ func loadDraftUpdateBody(stdin io.Reader, fs *flag.FlagSet, opts *draftUpdateFla
 }
 
 func renderFlagHelp(fs *flag.FlagSet, g globalOptions, name string, stdout io.Writer) (any, bool, error) {
-	usage := usageForFlagSet(fs)
+	usage := usageForFlagSet(fs, name)
 	if g.mode == output.ModeJSON || g.mode == output.ModePlain {
 		return map[string]any{"help": name, "usage": usage}, true, nil
 	}

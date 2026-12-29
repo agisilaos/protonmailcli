@@ -14,10 +14,10 @@ type listFlags struct {
 func (opts *listFlags) register(fs *flag.FlagSet) {
 	fs.StringVar(&opts.from, "from", "", "from filter")
 	fs.StringVar(&opts.to, "to", "", "to filter")
-	fs.StringVar(&opts.after, "after", "", "date filter YYYY-MM-DD")
-	fs.StringVar(&opts.before, "before", "", "date filter YYYY-MM-DD")
-	fs.IntVar(&opts.limit, "limit", 50, "max results")
-	fs.StringVar(&opts.cursor, "cursor", "", "offset cursor")
+	fs.StringVar(&opts.after, "after", "", "on or after this day (YYYY-MM-DD or RFC3339)")
+	fs.StringVar(&opts.before, "before", "", "before this day (exclusive, YYYY-MM-DD or RFC3339)")
+	fs.IntVar(&opts.limit, "limit", 50, "page size up to 500 (Bridge still fetches all matches)")
+	fs.StringVar(&opts.cursor, "cursor", "", "nextCursor from the same search criteria")
 }
 
 type imapSearchFlags struct {

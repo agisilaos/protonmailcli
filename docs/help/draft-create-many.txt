@@ -4,7 +4,7 @@ Usage of draft create-many:
   -stdin
     	read manifest json from stdin
 
-Requires a manifest via --file or --stdin. Review all recipients and confirmation fields before execution.
+Supply a JSON array via --file or --stdin. Each row needs a "to" array
+and either a nonempty "body" or a "body_file" path. IMAP previews may read Bridge.
 Example: protonmailcli --dry-run draft create-many --file manifest.json
-IMAP previews may read Bridge; help does not.
 ok

@@ -13,6 +13,6 @@ Usage of draft create:
     	recipient (repeat)
 
 Requires at least one --to and exactly one body source: --body, --body-file or --stdin.
+A fresh preview has no saved draft ID. IMAP previews may read Bridge.
 Example: protonmailcli --dry-run draft create --to user@example.invalid --body Example
-IMAP previews may read Bridge; help does not.
 ok

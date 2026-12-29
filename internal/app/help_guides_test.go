@@ -1,0 +1,48 @@
+package app
+
+import (
+	"bytes"
+	"encoding/json"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+func TestOfflineGroupGuides(t *testing.T) {
+	for _, path := range []string{"bridge", "bridge account", "auth", "draft", "message", "mailbox", "search", "filter", "tag"} {
+		for _, flag := range []string{"-h", "--help"} {
+			for _, mode := range []string{"--json", "--plain", ""} {
+				args := []string{"--config", filepath.Join(t.TempDir(), "missing")}
+				if mode != "" {
+					args = append(args, mode)
+				}
+				args = append(args, strings.Fields(path)...)
+				var out, stderr bytes.Buffer
+				exit := Run(append(args, flag), strings.NewReader(""), &out, &stderr)
+				if exit != 0 || stderr.Len() != 0 || !strings.Contains(out.String(), path+" ") {
+					t.Fatalf("%v: exit %d %s %s", args, exit, &out, &stderr)
+				}
+				if mode == "--json" {
+					var result struct{ Data struct{ Help, Usage string } }
+					if json.Unmarshal(out.Bytes(), &result) != nil || result.Data.Help != path || !strings.Contains(result.Data.Usage, "--help") {
+						t.Fatalf("bad guide %s", &out)
+					}
+				}
+			}
+		}
+	}
+}
+
+func TestActionExamples(t *testing.T) {
+	for _, path := range []string{"tag remove", "filter apply", "filter delete", "draft delete", "bridge account use", "search drafts"} {
+		var out, stderr bytes.Buffer
+		exit := Run(append(strings.Fields(path), "--help"), strings.NewReader(""), &out, &stderr)
+		prefix := "Example: protonmailcli "
+		if path != "search drafts" {
+			prefix += "--dry-run "
+		}
+		if exit != 0 || !strings.Contains(out.String(), prefix+path+" ") {
+			t.Errorf("%s: %s", path, &out)
+		}
+	}
+}

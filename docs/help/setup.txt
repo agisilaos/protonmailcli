@@ -23,8 +23,10 @@ Usage of setup:
     	Bridge username/email
 
 Start Proton Mail Bridge and open your account’s mailbox details.
-On macOS, new terminal setups use Keychain. Enter the Bridge password only at the hidden prompt.
+New interactive macOS setups with Keychain support default to Keychain.
+Enter the Bridge password only at the hidden prompt.
 Example: protonmailcli setup --interactive
 Noninteractive setup requires --username. For file credentials pass a path to --smtp-password-file.
-Example: protonmailcli --no-input setup --username user@example.invalid
+Preview the target and settings without saving them.
+Example: protonmailcli --dry-run --no-input setup --username user@example.invalid
 ok

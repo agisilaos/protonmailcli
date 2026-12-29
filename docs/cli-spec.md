@@ -31,6 +31,10 @@ access. For example, `draft create --help` shows usage. In
 `draft create --subject --help`, the parser consumes `--help` as the subject
 value. A `--` terminator also ends flag parsing. Offline help uses explicit output
 and profile flags or human output by default.
+Use a group name followed by `-h` or `--help` to see its actions offline, including
+`bridge account --help`. Group help uses the same machine envelope as leaf help.
+Use the full ID from the relevant listing in place of example IDs.
+Local simulations use local IDs such as `d_123` and `m_123`.
 It does not load saved preferences. Machine help includes `help` and `usage`.
 
 ### Shell completion
@@ -190,9 +194,9 @@ With a configuration file, doctor returns grouped diagnostics for:
     `summary.bridge` to pass. No login or delivery is attempted.
 
 When `doctor` reports `doctor_prereq_failed` or `bridge_unreachable`, JSON
-retains `data.summary`, `data.checks` and `data.doctor`. Earlier errors such
-as `config_missing` and `config_error` can stop the command before diagnostics
-run. These configuration errors omit `data` and exit 3.
+retains `data.summary`, `data.checks` and `data.doctor`. A malformed configuration
+(`config_error`) stops the command before diagnostics, omits `data` and exits 3.
+A missing configuration uses the pre-setup checks above.
 
 An invalid local trust file appears in `data.doctor.config.tlsCertFileError`
 even when TCP checks fail. See [Bridge transport](config-and-transport.md).
