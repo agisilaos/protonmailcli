@@ -8,6 +8,9 @@ import (
 func TestMailViewValidationBeforeConfig(t *testing.T) {
 	for _, test := range []struct{ local, cmd string }{
 		{"0", "search messages --match draft-id=d"},
+		{"0", "search messages --match date-before=2026-03-01T10:00:00+00:60"},
+		{"0", "search messages --match date-since=2026-03-01T10:00:00-24:00"},
+		{"1", "draft list --match updated-before=2026-03-01T6:00:00Z"},
 		{"0", "search messages --match subject-regex=["},
 		{"0", "search messages --match missing-message-id=false"},
 		{"0", "search drafts --match uid-max=4294967296"},
@@ -120,4 +123,17 @@ func TestMailViewQuotedRecipientDomain(t *testing.T) {
 		t.Fatal(code, out)
 	}
 	checkJSONPath(t, regressionData(t, out), "rows.0.toDomains", `["partner.invalid"]`)
+}
+
+func TestMailViewRepeatedUIDsKeepFetchOrder(t *testing.T) {
+	srv := &workflowServer{numberFetches: true, searchUIDs: "9 1 4 9 2 3 6 8 9 5 1 8 2 9 5 7 3 9 1 4"}
+	args := imapCommandArgs(t, newWorkflowServer(t, srv))
+	for _, path := range []string{"search messages", "search drafts", "draft list"} {
+		cmd := append(strings.Fields(path), "--fields", "uid,subject", "--limit", "3", "--cursor", "1")
+		code, out := runWorkflow(t, append(args, cmd...), "")
+		if code != 0 {
+			t.Fatal(code, out)
+		}
+		checkJSONPath(t, regressionData(t, out), "rows", `[{"uid":"9","subject":"row 4"},{"uid":"9","subject":"row 9"},{"uid":"9","subject":"row 14"}]`)
+	}
 }

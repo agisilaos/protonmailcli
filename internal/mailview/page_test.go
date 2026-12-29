@@ -61,3 +61,27 @@ func TestTagSortCountsDistinctKeywords(t *testing.T) {
 		t.Fatal(got)
 	}
 }
+
+func TestCaseFoldedTagCounts(t *testing.T) {
+	for _, test := range []struct {
+		args  string
+		total int
+	}{
+		{"--match tag=ΟΣ --report tag", 1},
+		{"--match min-tags=2 --report tag", 0},
+	} {
+		fs := flag.NewFlagSet("search", flag.ContinueOnError)
+		opts := Bind(fs, Scope{Local: true})
+		if err := fs.Parse(strings.Fields(test.args)); err != nil {
+			t.Fatal(err)
+		}
+		plan, err := opts.Compile(fs)
+		if err != nil {
+			t.Fatal(err)
+		}
+		data := plan.Run([]Record{{ID: "a", Tags: []string{"ΟΣ", "ος"}}}, "")
+		if data["total"] != test.total || len(data["groups"].([]group)) != test.total {
+			t.Errorf("%s: %#v", test.args, data)
+		}
+	}
+}

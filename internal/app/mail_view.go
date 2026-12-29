@@ -59,3 +59,10 @@ func (r commandRoute) imapView(items []bridge.DraftMessage, mailbox, since strin
 	}
 	return r.plan.Run(records, mailbox)
 }
+
+func (r commandRoute) readMatches(c *bridge.IMAPClient, mailbox, criteria string) ([]bridge.DraftMessage, error) {
+	if r.plan != nil {
+		return c.FetchMatches(mailbox, criteria)
+	}
+	return c.ListMessages(mailbox, criteria)
+}

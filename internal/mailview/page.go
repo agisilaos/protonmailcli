@@ -43,11 +43,11 @@ func (p *Plan) compare(a, b *Record) int {
 		}
 		order = x.Compare(y)
 	case "subject":
-		order = strings.Compare(strings.ToLower(a.Subject), strings.ToLower(b.Subject))
+		order = strings.Compare(Fold(a.Subject), Fold(b.Subject))
 	case "from":
-		order = strings.Compare(strings.ToLower(a.sender), strings.ToLower(b.sender))
+		order = strings.Compare(Fold(a.sender), Fold(b.sender))
 	case "to":
-		order = strings.Compare(strings.ToLower(first(a.recipients)), strings.ToLower(first(b.recipients)))
+		order = strings.Compare(Fold(first(a.recipients)), Fold(first(b.recipients)))
 	case "recipients":
 		order = cmp.Compare(len(a.To), len(b.To))
 	case "bytes":

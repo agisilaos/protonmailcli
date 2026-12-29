@@ -70,7 +70,7 @@ does not add an extra line.
 Dates use the sender-supplied Date header on Bridge, the send timestamp on
 local messages and the creation timestamp on local drafts. This differs
 from server date criteria. Use `YYYY-MM-DD` for midnight UTC or RFC3339
-for an instant. Missing dates do not match time bounds.
+for an instant with up to nine fractional digits. Missing dates do not match time bounds.
 
 ## Order and page
 
@@ -138,4 +138,4 @@ remaining groups. Both take positive integers.
   token of References, then In-Reply-To, then Message-ID. Thread grouping
   is a header-based approximation.
 
-Address, domain, tag and system flag keys are lowercase.
+Address, domain, tag and system flag keys use Unicode simple case folding\nwith lowercase ASCII. For example, Greek final sigma and sigma group together.

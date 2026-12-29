@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strings"
 
+	"protonmailcli/internal/mailview"
 	"protonmailcli/internal/model"
 )
 
@@ -51,11 +52,11 @@ func (o *inventoryFlags) validate(path string, fs *flag.FlagSet) error {
 }
 
 func (o *inventoryFlags) includes(name string) bool {
-	return strings.Contains(strings.ToLower(name), strings.ToLower(o.query))
+	return strings.Contains(mailview.Fold(name), mailview.Fold(o.query))
 }
 
 func (o *inventoryFlags) starts(name string) bool {
-	return strings.HasPrefix(strings.ToLower(name), strings.ToLower(o.prefix))
+	return strings.HasPrefix(mailview.Fold(name), mailview.Fold(o.prefix))
 }
 
 // Filter only fresh result slices. The underlying state and mailbox resolution
@@ -85,7 +86,7 @@ func (o *inventoryFlags) rules(rules []model.Filter) []model.Filter {
 		return rules
 	}
 	rules = slices.DeleteFunc(rules, func(f model.Filter) bool {
-		return !o.includes(f.Name) || o.tag != "" && o.tag != f.AddTag || !strings.Contains(strings.ToLower(f.Contains), strings.ToLower(o.pattern))
+		return !o.includes(f.Name) || o.tag != "" && o.tag != f.AddTag || !strings.Contains(mailview.Fold(f.Contains), mailview.Fold(o.pattern))
 	})
 	slices.SortFunc(rules, func(a, b model.Filter) int {
 		if o.order == "created" {

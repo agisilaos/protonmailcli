@@ -83,13 +83,13 @@ func (r *Record) groupKeys(report string) []string {
 	var keys []string
 	switch report {
 	case "from":
-		return []string{strings.ToLower(r.sender)}
+		return []string{Fold(r.sender)}
 	case "to", "contacts":
 		if report == "contacts" {
-			keys = append(keys, strings.ToLower(r.sender))
+			keys = append(keys, Fold(r.sender))
 		}
 		for _, a := range r.recipients {
-			keys = append(keys, strings.ToLower(a))
+			keys = append(keys, Fold(a))
 		}
 	case "from-domain":
 		return []string{r.domain}
@@ -103,12 +103,12 @@ func (r *Record) groupKeys(report string) []string {
 		}
 	case "tag":
 		for _, tag := range r.Tags {
-			keys = append(keys, strings.ToLower(tag))
+			keys = append(keys, Fold(tag))
 		}
 	case "flag":
 		for _, flag := range r.Flags {
 			if strings.HasPrefix(flag, "\\") {
-				keys = append(keys, strings.ToLower(flag))
+				keys = append(keys, Fold(flag))
 			}
 		}
 	case "subject":

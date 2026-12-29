@@ -60,7 +60,7 @@ var switches = map[string]predicate{
 	},
 	"self-copy": func(r *Record) bool { return r.sender != "" && has(r.recipients, r.sender) },
 	"has-link": func(r *Record) bool {
-		body := strings.ToLower(r.Body)
+		body := Fold(r.Body)
 		return strings.Contains(body, "http://") || strings.Contains(body, "https://")
 	},
 	"flagged":  flagged("Flagged"),
@@ -120,7 +120,7 @@ func (s Scope) compile(input string) (predicate, error) {
 			return func(r *Record) bool { return re.MatchString(r.Body) }, nil
 		}
 	}
-	lower := strings.ToLower(value)
+	lower := Fold(value)
 	switch key {
 	case "from-is":
 		return func(r *Record) bool { return strings.EqualFold(r.sender, value) }, nil
@@ -133,11 +133,11 @@ func (s Scope) compile(input string) (predicate, error) {
 	case "to-domain":
 		return func(r *Record) bool { return slices.Contains(r.domains, lower) }, nil
 	case "subject":
-		return func(r *Record) bool { return strings.Contains(strings.ToLower(r.Subject), lower) }, nil
+		return func(r *Record) bool { return strings.Contains(Fold(r.Subject), lower) }, nil
 	case "from-name":
-		return func(r *Record) bool { return strings.Contains(strings.ToLower(r.name), lower) }, nil
+		return func(r *Record) bool { return strings.Contains(Fold(r.name), lower) }, nil
 	case "body":
-		return func(r *Record) bool { return strings.Contains(strings.ToLower(r.Body), lower) }, nil
+		return func(r *Record) bool { return strings.Contains(Fold(r.Body), lower) }, nil
 	case "tag":
 		return func(r *Record) bool { return has(r.Tags, value) }, nil
 	case "draft-id":
@@ -162,9 +162,13 @@ func (s Scope) compile(input string) (predicate, error) {
 	}
 }
 
+// time.Parse alone also accepts single-digit hours, comma fractions and
+// offsets such as +00:60. Check the timestamp shape before parsing dates.
+var timestampShape = regexp.MustCompile(`^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(\.\d{1,9})?(Z|[+-]([01]\d|2[0-3]):[0-5]\d)$`)
+
 func timeCondition(key, value string) (predicate, error) {
 	bound, err := time.Parse(time.DateOnly, value)
-	if err != nil {
+	if err != nil && timestampShape.MatchString(value) {
 		bound, err = time.Parse(time.RFC3339, value)
 	}
 	if err != nil {

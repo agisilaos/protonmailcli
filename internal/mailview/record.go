@@ -4,6 +4,7 @@ import (
 	"net/mail"
 	"strings"
 	"time"
+	"unicode"
 )
 
 // Record contains only the fields available on read commands. Date is the
@@ -47,7 +48,7 @@ func (r *Record) prepare(local bool) {
 
 func addressDomain(addr string) string {
 	if i := strings.LastIndexByte(addr, '@'); i >= 0 {
-		return strings.ToLower(addr[i+1:])
+		return Fold(addr[i+1:])
 	}
 	return ""
 }
@@ -56,7 +57,7 @@ func unique(values []string) []string {
 	out := make([]string, 0, len(values))
 	seen := make(map[string]bool, len(values))
 	for _, v := range values {
-		key := strings.ToLower(v)
+		key := Fold(v)
 		if !seen[key] {
 			seen[key] = true
 			out = append(out, v)
@@ -77,4 +78,24 @@ func stamp(t time.Time) string {
 		return ""
 	}
 	return t.UTC().Format(time.RFC3339Nano)
+}
+
+// Fold gives all members of one unicode.SimpleFold cycle the same key,
+// preserving the equivalence classes of strings.EqualFold for lookups.
+// Prefer lowercase so ASCII report keys stay familiar.
+func Fold(s string) string {
+	return strings.Map(func(r rune) rune {
+		if r < 128 {
+			return unicode.ToLower(r)
+		}
+		next := unicode.SimpleFold(r)
+		if next == r {
+			return r
+		}
+		smallest := r
+		for ; next != r; next = unicode.SimpleFold(next) {
+			smallest = min(smallest, next)
+		}
+		return unicode.ToLower(smallest)
+	}, s)
 }

@@ -64,6 +64,17 @@ func (c *IMAPClient) GetMessage(mailbox, uid string) (DraftMessage, error) {
 }
 
 func (c *IMAPClient) ListMessages(mailbox, criteria string) ([]DraftMessage, error) {
+	msgs, err := c.FetchMatches(mailbox, criteria)
+	if err != nil {
+		return nil, err
+	}
+	sort.Slice(msgs, func(i, j int) bool { return uidInt(msgs[i].UID) < uidInt(msgs[j].UID) })
+	return msgs, nil
+}
+
+// FetchMatches returns decoded messages in server SEARCH order. Clients
+// that do their own stable sort need the original order of repeated UIDs.
+func (c *IMAPClient) FetchMatches(mailbox, criteria string) ([]DraftMessage, error) {
 	uids, err := c.SearchUIDs(mailbox, criteria)
 	if err != nil {
 		return nil, err
@@ -76,7 +87,6 @@ func (c *IMAPClient) ListMessages(mailbox, criteria string) ([]DraftMessage, err
 		}
 		msgs = append(msgs, m)
 	}
-	sort.Slice(msgs, func(i, j int) bool { return uidInt(msgs[i].UID) < uidInt(msgs[j].UID) })
 	return msgs, nil
 }
 

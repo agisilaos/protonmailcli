@@ -69,7 +69,7 @@ func (a App) listIMAPDrafts(route commandRoute, cfg config.Config, st *model.Sta
 	if err != nil {
 		return nil, false, cliError{exit: 4, code: "imap_draft_list_failed", msg: err.Error()}
 	}
-	drafts, err := c.ListMessages(mailbox, criteria)
+	drafts, err := route.readMatches(c, mailbox, criteria)
 	if err != nil {
 		return nil, false, cliError{exit: 4, code: "imap_draft_list_failed", msg: err.Error()}
 	}
