@@ -93,7 +93,7 @@ func parseContacts(h mail.Header, role string) ([]contact, error) {
 	out := []contact{}
 	parser := mail.AddressParser{WordDecoder: &decoder}
 	for _, v := range h[textproto.CanonicalMIMEHeaderKey(role)] {
-		if strings.TrimSpace(v) == "" && (role == "cc" || role == "bcc") {
+		if strings.TrimSpace(v) == "" && role == "bcc" {
 			continue
 		}
 		list, err := parser.ParseList(v)
@@ -175,6 +175,13 @@ func contacts(fs *flag.FlagSet) (action, func() error) {
 			}
 			return result, nil
 		}, func() error {
+			if *exclude != "" {
+				addr, err := mail.ParseAddress(*exclude)
+				if err != nil {
+					return fmt.Errorf("--exclude requires a mailbox")
+				}
+				*exclude = addr.Address
+			}
 			if !choice(*role, fields+" all reply reply-all visible recipients") || !choice(*order, "name address") || *domains && *addresses {
 				return fmt.Errorf("invalid contact role, order or output combination")
 			}

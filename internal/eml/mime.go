@@ -5,7 +5,6 @@ import (
 	"encoding/base64"
 	"fmt"
 	"io"
-	"mime"
 	"mime/multipart"
 	"mime/quotedprintable"
 	"net/textproto"
@@ -14,15 +13,16 @@ import (
 )
 
 type part struct {
-	ID        string `json:"id"`
-	Kind      string `json:"kind"`
-	Type      string `json:"type"`
-	Charset   string `json:"charset,omitempty"`
-	Encoding  string `json:"encoding"`
-	Name      string `json:"name,omitempty"`
-	CID       string `json:"cid,omitempty"`
-	Bytes     int    `json:"bytes"`
-	raw, data []byte
+	ID          string `json:"id"`
+	Kind        string `json:"kind"`
+	Type        string `json:"type"`
+	Charset     string `json:"charset,omitempty"`
+	Encoding    string `json:"encoding"`
+	Name        string `json:"name,omitempty"`
+	CID         string `json:"cid,omitempty"`
+	Bytes       int    `json:"bytes"`
+	disposition string
+	raw, data   []byte
 }
 
 func (m *message) walk(h textproto.MIMEHeader, r io.Reader, id string, depth int, digest bool) error {
@@ -36,7 +36,7 @@ func (m *message) walk(h textproto.MIMEHeader, r io.Reader, id string, depth int
 			value = "message/rfc822"
 		}
 	}
-	typ, params, err := mime.ParseMediaType(value)
+	typ, params, err := mediaType(value, "name")
 	if err != nil || !strings.Contains(typ, "/") {
 		return fmt.Errorf("invalid content type")
 	}
@@ -44,7 +44,7 @@ func (m *message) walk(h textproto.MIMEHeader, r io.Reader, id string, depth int
 	name := params["name"]
 	if v := h.Get("Content-Disposition"); v != "" {
 		var attrs map[string]string
-		disp, attrs, err = mime.ParseMediaType(v)
+		disp, attrs, err = mediaType(v, "filename")
 		if err != nil {
 			return fmt.Errorf("invalid content disposition")
 		}
@@ -90,6 +90,10 @@ func (m *message) walk(h textproto.MIMEHeader, r io.Reader, id string, depth int
 						return fmt.Errorf("ambiguous related root")
 					}
 					foundRoot = true
+					root := &m.parts[first]
+					if root.ID == path && root.disposition == "inline" && (root.Type == "text/html" || root.Type == "text/plain") {
+						root.Kind = "body"
+					}
 				} else {
 					for j := first; j < len(m.parts); j++ {
 						m.parts[j].Kind = "inline"
@@ -104,7 +108,7 @@ func (m *message) walk(h textproto.MIMEHeader, r io.Reader, id string, depth int
 	if id == "" {
 		id = "1"
 	}
-	p := part{ID: id, Type: typ, Charset: strings.ToLower(params["charset"]), Encoding: enc, Name: decode(name), CID: strings.Trim(strings.TrimSpace(h.Get("Content-ID")), "<>")}
+	p := part{disposition: disp, ID: id, Type: typ, Charset: strings.ToLower(params["charset"]), Encoding: enc, Name: decode(name), CID: strings.Trim(strings.TrimSpace(h.Get("Content-ID")), "<>")}
 	switch {
 	case disp != "" && disp != "inline":
 		p.Kind = "attachment"

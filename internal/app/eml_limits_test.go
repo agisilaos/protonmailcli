@@ -129,3 +129,25 @@ func TestEMLRelatedRootAndValidation(t *testing.T) {
 		}
 	}
 }
+func TestEMLNamedRootsAndRecipients(t *testing.T) {
+	const related = "Content-Type: multipart/related; boundary=m\n\n--m\nContent-Type: text/html\nContent-ID: <main>\nContent-Disposition: inline; filename=index.html\n\nHello\n--m--"
+	const file = "Content-Disposition: attachment; filename*=iso-8859-1''caf%E9.txt\n\nHi"
+	const quoted = `To: "first last"@example.org` + "\n\nHi"
+	for _, tc := range []struct {
+		args         []string
+		input, match string
+		exit         int
+	}{
+		{[]string{"body"}, related, `"text":"Hello"`, 0},
+		{[]string{"parts"}, file, `"name":"café.txt"`, 0},
+		{[]string{"contacts", "--exclude", `"first last"@example.org`}, quoted, `"total":0`, 0},
+		{[]string{"contacts", "--role", "cc"}, "Cc:\n\nx", "validation_error", 2},
+		{[]string{"check"}, "Cc:\n\nx", "invalid_address", 0},
+	} {
+		var out, stderr bytes.Buffer
+		args := append([]string{"--json", "eml"}, tc.args...)
+		if Run(append(args, "--stdin"), strings.NewReader(tc.input), &out, &stderr) != tc.exit || !strings.Contains(out.String(), tc.match) {
+			t.Errorf("%v %s", args, &out)
+		}
+	}
+}
