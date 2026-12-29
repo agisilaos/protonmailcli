@@ -578,3 +578,8 @@ func TestEMLURLBeforeDescription(t *testing.T) {
 		{"lists", "List-Help: <https://a.example/a,(b>, \"topic)\" <https://b.example/>\n\nx", `"total":2`, 0},
 	})
 }
+func TestEMLFoldedSchemes(t *testing.T) {
+	checkSavedMessages(t, []emlExample{
+		{"lists", "List-Help: <https:\r\n //a.example/a,(b>, <https:\r\n //b.example/c)>\r\n\r\nx", `"total":2`, 0},
+	})
+}

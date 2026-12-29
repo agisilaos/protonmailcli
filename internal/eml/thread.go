@@ -46,7 +46,7 @@ func ids(value string) []string {
 	return out
 }
 
-var listURL = regexp.MustCompile("(?i)<(?:https?://|mailto:)[^<>]+>")
+var listURL = regexp.MustCompile("<[^<>]+>")
 
 // Index balanced pairs once so malformed list entries can be skipped
 // without rescanning the rest of the field at each potential separator.
@@ -64,7 +64,7 @@ func commentEnds(s string) []int {
 			spans = spans[1:]
 			raw := strings.ReplaceAll(strings.ReplaceAll(s[i+1:end-1], " ", ""), "\t", "")
 			if u, err := url.Parse(raw); err == nil {
-				valid := validWebTarget(u)
+				valid := (u.Scheme == "http" || u.Scheme == "https") && validWebTarget(u)
 				if u.Scheme == "mailto" {
 					_, _, valid = mailTarget(u)
 				}
