@@ -165,7 +165,7 @@ func contacts(fs *flag.FlagSet) (action, func() error) {
 			if *duplicates {
 				rows = slices.DeleteFunc(rows, func(c contact) bool { return counts[foldKey(c.Address)] < 2 })
 			}
-			if *order != "" {
+			if *order != "" && !*domains {
 				slices.SortStableFunc(rows, func(a, b contact) int {
 					if *order == "name" {
 						return cmp.Compare(a.Name, b.Name)

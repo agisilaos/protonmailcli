@@ -51,6 +51,7 @@ These actions can inspect headers even if the body cannot be decoded.
 
 ## Content
 
+Content actions reject duplicate MIME classification fields and malformed child field names.
 MIME traversal accepts up to 256 leaves and 12 nested multipart levels.
 A standalone part is 1. Mixed children are 1, 2 and so on. Nested IDs
 use dots. Named or attached multipart containers and forwarded messages

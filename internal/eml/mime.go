@@ -29,6 +29,16 @@ func (m *message) walk(h textproto.MIMEHeader, r io.Reader, id string, depth int
 	if depth > 12 {
 		return fmt.Errorf("MIME depth exceeds 12")
 	}
+	for key := range h {
+		if !validField(key) {
+			return fmt.Errorf("invalid MIME header name")
+		}
+	}
+	for _, key := range []string{"Content-Type", "Content-Disposition", "Content-Transfer-Encoding", "Content-Id"} {
+		if len(h[key]) > 1 {
+			return fmt.Errorf("duplicate MIME field %s", key)
+		}
+	}
 	value := h.Get("Content-Type")
 	if len(h["Content-Type"]) == 0 {
 		value = "text/plain"

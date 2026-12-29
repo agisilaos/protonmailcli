@@ -125,7 +125,7 @@ func (o *Options) Run(in io.Reader) (report, error) {
 			continue
 		}
 		name, _, found := strings.Cut(line, ":")
-		if !found || name == "" || strings.IndexFunc(name, func(r rune) bool { return r < 33 || r > 126 }) >= 0 {
+		if !found || !validField(name) {
 			return nil, fmt.Errorf("invalid header name")
 		}
 		m.order = append(m.order, textproto.CanonicalMIMEHeaderKey(name))
@@ -141,6 +141,9 @@ func (o *Options) Run(in io.Reader) (report, error) {
 	return o.run(m)
 }
 
+func validField(name string) bool {
+	return name != "" && strings.IndexFunc(name, func(r rune) bool { return r < 33 || r > 126 || r == ':' }) < 0
+}
 func charsetReader(charset string, in io.Reader) (io.Reader, error) {
 	enc, err := ianaindex.MIME.Encoding(charset)
 	if err != nil || enc == nil {

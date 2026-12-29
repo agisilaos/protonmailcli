@@ -233,3 +233,10 @@ func TestEMLMailtoAndDomainGroups(t *testing.T) {
 		{"contacts --domain i.example", "To: a@İ.example\n\nx", `"total":0`, 0},
 	})
 }
+func TestEMLChildHeadersAndSpelling(t *testing.T) {
+	checkSavedMessages(t, []emlExample{
+		{"body", "Content-Type: multipart/mixed; boundary=z\n\n--z\nContent-Disposition : attachment\n\nx\n--z--", "validation_error", 2},
+		{"parts", "Content-Disposition: attachment; filename=\"=?UTF-8?B?/w==?=\"\n\nx", "validation_error", 2},
+		{"contacts --domains --sort address", "To: z@Example.org, a@example.org\n\nx", "Example.org", 0},
+	})
+}
