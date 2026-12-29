@@ -696,3 +696,9 @@ func TestEMLTerminalQuoteAndNeighbors(t *testing.T) {
 		{"lists", "List-Unsubscribe: \"hidden, <https://old.example>,\" <mailto:a@b>, \"\nList-Unsubscribe-Post: List-Unsubscribe=One-Click\n\nx", `"oneClick":false`, 0},
 	})
 }
+func TestEMLInertNotesAndURLBoundaries(t *testing.T) {
+	checkSavedMessages(t, []emlExample{
+		{"thread", "References: <\"bad@x> (quote \"@y > <fake@x> \"note\") <real@x>\n\nx", `"root":"real@x"`, 0},
+		{"lists", "List-Unsubscribe: <mailto:bad,(x>, <https://good.example/)>\nList-Unsubscribe-Post: List-Unsubscribe=One-Click\n\nx", `"oneClick":true`, 0},
+	})
+}

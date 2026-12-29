@@ -56,13 +56,13 @@ func quotedIDEnd(s string, i int, ends []int) int {
 			// A malformed reference can end before a comment that
 			// contains a quote. Never skip across that comment boundary.
 			// Only recover at an apparent earlier mailbox. A right
-			// parenthesis inside a later quoted ID is unrelated.
+			// parenthesis alone is insufficient to identify a comment.
 			if pos := strings.IndexByte(local, '>'); pos > 1 && messageID.MatchString(local[1:pos]) {
 				j := i + pos + 1
 				for j < len(s) && (s[j] == ' ' || s[j] == '\t') {
 					j++
 				}
-				if j < len(s) && s[j] == '(' && ends[j] > end && !strings.Contains(s[end+1:ends[j]], "\"") {
+				if j < len(s) && s[j] == '(' && ends[j] > end {
 					return 0
 				}
 			}
@@ -230,6 +230,18 @@ func hasClosingQuote(s string, start int, ends []int, odd []bool) bool {
 	return false
 }
 
+// A parenthesis in a malformed entry cannot be closed by URL data
+// inside a subsequent well-formed target.
+func endsInsideTarget(s string, start, end int) bool {
+	span := s[start:end]
+	last := strings.LastIndexAny(span, "<>")
+	if last < 0 || span[last] != '<' {
+		return false
+	}
+	pos := start + last + 1
+	return pos+listTargetLength(s[pos:]) > end
+}
+
 func outerTokens(clean string, allowLiteral bool) []token {
 	out := []token{}
 	depth, start, comment := 0, 0, 0
@@ -276,7 +288,7 @@ func outerTokens(clean string, allowLiteral bool) []token {
 				comment = 1
 				continue
 			}
-			if afterComma && ends[i] > 0 {
+			if afterComma && ends[i] > 0 && !endsInsideTarget(clean, i, ends[i]) {
 				i = ends[i]
 				continue
 			}
