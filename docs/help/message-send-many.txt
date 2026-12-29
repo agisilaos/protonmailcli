@@ -9,6 +9,8 @@ Use --no-input to check noninteractive confirmation policy during a fresh previe
 IMAP previews may read Bridge. For partial success (exit 10), inspect results before retrying.
 Bridge sends use plain text and only the addresses in the To field.
 They omit attachments, HTML formatting and Cc/Bcc recipients, even after a successful preview.
+Inspect the decoded body with draft get first. In HTML-only drafts,
+raw markup and hidden comments can become visible as plain text.
 Use a distinct idempotency_key per row from the first attempt for individual retries.
 Keep the same state and account. Reconcile earlier outcomes first because new keys
 cannot identify earlier successes. Omit the command key for individual retries.

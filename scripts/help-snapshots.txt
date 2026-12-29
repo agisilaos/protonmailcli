@@ -56,6 +56,7 @@ bridge-mode-message-follow-up.txt	message follow-up --help
 bridge-mode-message-get.txt	message get --help
 bridge-mode-message-send.txt	message send --help
 bridge-mode-message-send-many.txt	message send-many --help
+bridge-mode-root.txt	--help
 bridge-mode-search-drafts.txt	search drafts --help
 bridge-mode-search-messages.txt	search messages --help
 bridge-mode-tag-add.txt	tag add --help

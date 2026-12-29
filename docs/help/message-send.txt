@@ -14,6 +14,8 @@ A fresh preview checks policy and may read Bridge without sending mail.
 A matching Bridge key can replay a saved receipt before that policy check.
 Bridge sends use plain text and only the addresses in the To field.
 They omit attachments, HTML formatting and Cc/Bcc recipients, even after a successful preview.
+Inspect the decoded body with draft get first. In HTML-only drafts,
+raw markup and hidden comments can become visible as plain text.
 Local example. Replace any sample IDs with your own.
 Example: protonmailcli --no-input --dry-run message send --draft-id d_123 --confirm-send d_123
 ok

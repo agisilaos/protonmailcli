@@ -39,6 +39,7 @@ In Bridge mail examples, replace the example account with the exact Bridge
 username. Keep the same configuration, profile and state across commands.
 Use the full ID from the relevant listing in place of example IDs. Run send
 previews with `--no-input` to check noninteractive confirmation policy.
+In local mode the root guide shows a simulated listing instead of an IMAP login check.
 Local simulations use local IDs such as `d_123` and `m_123`.
 
 ### Shell completion
@@ -243,6 +244,10 @@ Local `draft create` accepts repeatable `--tag`. Only Bridge accepts
 See [manifest formats and key scope](agent-manifest-schemas.md) for both batch commands. Command-level keys require Bridge mode.
 
 ### `draft update`
+
+Before updating or sending a Bridge draft, inspect its decoded body with
+`draft get`. If the only available body is HTML, the CLI can expose raw
+markup and hidden comments as readable plain text.
 
 **Bridge replaces the original draft with a plain text message.** Even a
 subject-only edit drops attachments, HTML formatting and Cc/Bcc recipients.

@@ -70,8 +70,12 @@ func groupHelp(args []string) string {
 	return ""
 }
 
+const inspectDraftBody = `Inspect the decoded body with draft get first. In HTML-only drafts,
+raw markup and hidden comments can become visible as plain text.`
+
 const bridgeSendLimits = `Bridge sends use plain text and only the addresses in the To field.
-They omit attachments, HTML formatting and Cc/Bcc recipients, even after a successful preview.`
+They omit attachments, HTML formatting and Cc/Bcc recipients, even after a successful preview.
+` + inspectDraftBody
 
 const batchRecovery = `Use a distinct idempotency_key per row from the first attempt for individual retries.
 Keep the same state and account. Reconcile earlier outcomes first because new keys
@@ -115,6 +119,7 @@ A fresh preview has no saved draft ID. IMAP previews may read Bridge.
 	case "draft update":
 		return `Use the full ID from draft list. Bridge replaces the original with plain text.
 The replacement drops attachments, HTML formatting and Cc/Bcc recipients.
+` + inspectDraftBody + `
 Omit --subject or the body options to reuse the decoded subject or body.
 Use --subject '' or --body '' to clear that field.
 ` + mailExample("--dry-run draft update --draft-id imap-v2:Drafts:123 --subject Example")
@@ -233,6 +238,18 @@ Example: protonmailcli --dry-run filter apply --filter-id f_123`
 }
 
 func printHelp(w io.Writer) {
+	gettingStarted := `Getting started:
+  protonmailcli doctor                Check local Bridge ports before setup
+  protonmailcli setup --interactive   Enter settings from Proton Mail Bridge
+  protonmailcli doctor                Check the saved settings
+  To test IMAP login, replace user@example.invalid with the exact Bridge username.
+  protonmailcli --expect-account user@example.invalid mailbox list`
+	if useLocalStateMode() {
+		gettingStarted = `Local simulation (PMAIL_USE_LOCAL_STATE=1):
+  Use separate config and state files for simulations. With local settings in place,
+  list simulated mailboxes without testing Bridge login.
+  PMAIL_USE_LOCAL_STATE=1 protonmailcli mailbox list`
+	}
 	fmt.Fprintln(w, `protonmailcli - Proton Mail Bridge CLI
 
 Usage:
@@ -241,12 +258,7 @@ Usage:
   protonmailcli doctor
   protonmailcli completion <bash|zsh|fish>
 
-Getting started:
-  protonmailcli doctor                Check local Bridge ports before setup
-  protonmailcli setup --interactive   Enter settings from Proton Mail Bridge
-  protonmailcli doctor                Check the saved settings
-  To test IMAP login, replace user@example.invalid with the exact Bridge username.
-  protonmailcli --expect-account user@example.invalid mailbox list
+`+gettingStarted+`
 
 Resources:
   setup

@@ -69,7 +69,7 @@ func TestDraftUpdateHelpWarnsAboutReplacement(t *testing.T) {
 	if exit := Run(args, strings.NewReader(""), &out, &stderr); exit != 0 {
 		t.Fatal(exit)
 	}
-	for _, term := range []string{"plain text", "attachments", "Cc", "Bcc", "HTML"} {
+	for _, term := range []string{"plain text", "attachments", "Cc", "Bcc", "HTML", "draft get", "hidden comments"} {
 		if !strings.Contains(out.String(), term) {
 			t.Errorf("missing %q in %s", term, &out)
 		}
@@ -81,8 +81,8 @@ func TestMailHelpLimits(t *testing.T) {
 	for path, terms := range map[string][]string{
 		"auth":              {"mail access"},
 		"auth logout":       {"mail access"},
-		"message send":      {"plain text", "attachments", "Cc/Bcc"},
-		"message send-many": {"plain text", "attachments", "Cc/Bcc", "confirmed unsent", "new keys", "pending item key", "undispatched"},
+		"message send":      {"plain text", "attachments", "Cc/Bcc", "draft get", "hidden comments"},
+		"message send-many": {"plain text", "attachments", "Cc/Bcc", "draft get", "hidden comments", "confirmed unsent", "new keys", "pending item key", "undispatched"},
 		"draft create-many": {"confirmed missing", "new keys", "uncertain or interrupted", "INBOX, Drafts and the original destination"},
 	} {
 		var out, stderr bytes.Buffer
@@ -124,6 +124,12 @@ func TestGuardedMailExamples(t *testing.T) {
 		}
 	}
 	var out bytes.Buffer
+	printHelp(&out)
+	if !strings.Contains(out.String(), "protonmailcli mailbox list") || strings.Contains(out.String(), "--expect-account user@example.invalid mailbox list") {
+		t.Error("wrong local mailbox example")
+	}
+	out.Reset()
+	t.Setenv("PMAIL_USE_LOCAL_STATE", "0")
 	printHelp(&out)
 	if !strings.Contains(out.String(), "--expect-account user@example.invalid mailbox list") {
 		t.Error("unguarded IMAP check")

@@ -6,12 +6,10 @@ Usage:
   protonmailcli doctor
   protonmailcli completion <bash|zsh|fish>
 
-Getting started:
-  protonmailcli doctor                Check local Bridge ports before setup
-  protonmailcli setup --interactive   Enter settings from Proton Mail Bridge
-  protonmailcli doctor                Check the saved settings
-  To test IMAP login, replace user@example.invalid with the exact Bridge username.
-  protonmailcli --expect-account user@example.invalid mailbox list
+Local simulation (PMAIL_USE_LOCAL_STATE=1):
+  Use separate config and state files for simulations. With local settings in place,
+  list simulated mailboxes without testing Bridge login.
+  PMAIL_USE_LOCAL_STATE=1 protonmailcli mailbox list
 
 Resources:
   setup
