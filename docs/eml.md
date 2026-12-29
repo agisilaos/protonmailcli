@@ -66,7 +66,7 @@ transfer encoding or malformed multipart can fail even a filtered request.
   Use `--type 'text/*'` to select a family. Names are decoded metadata. Extended filenames can use legacy charsets. Continuations are
   assembled before charset conversion. Repeated parameters, empty names including fallbacks, empty continuation segments and malformed segments fail the command.
 - `body` selects the first plain body or falls back to HTML source.
-  Explicit format disables fallback. Text uses UTF-8 by default and
+  Explicit format disables fallback. Text rejects lossy legacy decoding, uses UTF-8 by default and
   normalizes CRLF. Quote and signature removal are line heuristics.
   Quoting an empty body leaves it empty. Line filters discard a final newline. The character limit applies after
   line selection and quoting. Stats count the resulting text.

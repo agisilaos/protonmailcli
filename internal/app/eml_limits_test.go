@@ -393,3 +393,10 @@ func TestEMLExactIdsAndMailtoLists(t *testing.T) {
 		{"thread --id <<a@b>", "Message-ID: <a@b>\n\nx", "validation_error", 2},
 	})
 }
+func TestEMLLegacyBodyAndNestedIDs(t *testing.T) {
+	checkSavedMessages(t, []emlExample{
+		{"body", "Content-Type: text/plain; charset=Shift_JIS\n\n\x81", "validation_error", 2},
+		{"lists", "List-Help: <mailto:a@b,,c@d>\n\nx", `"total":0`, 0},
+		{"thread", "References: <<false@x>><one@x><two@x>\n\nx", `"ancestors":2`, 0},
+	})
+}

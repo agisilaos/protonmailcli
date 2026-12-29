@@ -31,10 +31,12 @@ var idTokens = regexp.MustCompile("\"(?:[^\"\\\\]|\\\\.)*\"|<(" + dotAtom + "@(?
 
 func ids(value string) []string {
 	out := []string{}
-	for _, m := range idTokens.FindAllStringSubmatch(withoutComments(value), -1) {
-		if m[1] != "" {
-			out = append(out, m[1])
+	clean := withoutComments(value)
+	for _, loc := range idTokens.FindAllStringSubmatchIndex(clean, -1) {
+		if loc[2] < 0 || loc[0] > 0 && clean[loc[0]-1] == '<' || loc[1] < len(clean) && clean[loc[1]] == '>' {
+			continue
 		}
+		out = append(out, clean[loc[2]:loc[3]])
 	}
 	return out
 }
@@ -136,6 +138,35 @@ func thread(fs *flag.FlagSet) action {
 
 const listActions = "unsubscribe subscribe help archive post owner"
 
+func validRecipients(value string) bool {
+	if strings.ContainsAny(value, "\r\n\x00") {
+		return false
+	}
+	quoted, escaped := false, false
+	start := 0
+	for i := 0; i <= len(value); i++ {
+		if i == len(value) || (!quoted && value[i] == ',') {
+			item := value[start:i]
+			if _, err := mail.ParseAddress(item); err != nil || strings.HasSuffix(strings.TrimSpace(item), ";") {
+				return false
+			}
+			start = i + 1
+			continue
+		}
+		if escaped {
+			escaped = false
+			continue
+		}
+		if value[i] == '\\' && quoted {
+			escaped = true
+		}
+		if value[i] == '"' {
+			quoted = !quoted
+		}
+	}
+	return !quoted
+}
+
 func mailTarget(u *url.URL) (string, string, bool) {
 	if u.Host != "" || u.Path != "" {
 		return "", "", false
@@ -167,8 +198,7 @@ func mailTarget(u *url.URL) (string, string, bool) {
 		}
 	}
 	for _, value := range recipients {
-		list, err := mail.ParseAddressList(value)
-		if err != nil || len(list) == 0 || strings.ContainsAny(value, "\r\n\x00") {
+		if !validRecipients(value) {
 			return "", "", false
 		}
 	}

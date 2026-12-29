@@ -1,7 +1,6 @@
 package eml
 
 import (
-	"bytes"
 	"fmt"
 	"io"
 	"mime"
@@ -10,8 +9,6 @@ import (
 	"strconv"
 	"strings"
 	"unicode/utf8"
-
-	"golang.org/x/text/encoding/ianaindex"
 )
 
 // Check parameter names before ParseMediaType coalesces identical duplicates.
@@ -152,23 +149,7 @@ func assembleName(parts map[string]string) (string, error) {
 }
 
 func filenameText(charset string, raw []byte) (string, error) {
-	name, err := decodeText(part{Charset: charset, data: raw})
-	if err != nil || !utf8.ValidString(name) {
-		return "", fmt.Errorf("cannot decode filename")
-	}
-	// x/text uses RuneError for malformed input. Require lossless recovery
-	// only when the decoded value actually contains a replacement character.
-	if strings.ContainsRune(name, utf8.RuneError) && !strings.EqualFold(charset, "utf-8") && !strings.EqualFold(charset, "utf8") {
-		enc, err := ianaindex.MIME.Encoding(charset)
-		if err != nil || enc == nil {
-			return "", fmt.Errorf("unknown filename charset")
-		}
-		encoded, err := enc.NewEncoder().String(name)
-		if err != nil || !bytes.Equal([]byte(encoded), raw) {
-			return "", fmt.Errorf("invalid filename bytes")
-		}
-	}
-	return name, nil
+	return decodeText(part{Charset: charset, data: raw})
 }
 
 var wordStart = regexp.MustCompile("(?i)=\\?([^?[:space:]]+)\\?([bq])\\?")

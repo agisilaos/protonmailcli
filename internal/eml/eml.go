@@ -239,6 +239,16 @@ func decodeText(p part) (string, error) {
 		if err != nil || len(b) > 3*maxBytes {
 			return "", fmt.Errorf("cannot decode text")
 		}
+		if bytes.Contains(b, []byte(string(utf8.RuneError))) {
+			enc, err := ianaindex.MIME.Encoding(p.Charset)
+			if err != nil || enc == nil {
+				return "", fmt.Errorf("unknown charset")
+			}
+			encoded, err := enc.NewEncoder().Bytes(b)
+			if err != nil || !bytes.Equal(encoded, p.data) {
+				return "", fmt.Errorf("invalid bytes for charset")
+			}
+		}
 	}
 	return string(b), nil
 }
