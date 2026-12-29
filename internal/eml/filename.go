@@ -4,12 +4,13 @@ import (
 	"fmt"
 	"mime"
 	"net/url"
+	"strconv"
 	"strings"
 	"unicode/utf8"
 )
 
-// ParseMediaType silently drops extended parameters with legacy charsets.
-// Inspect starred parameters as ordinary tokens too, preserving quoted values.
+// ParseMediaType silently drops unsupported encoded segments. Also parse
+// starred parameters as ordinary tokens so every segment can be validated.
 func mediaType(value, key string) (string, map[string]string, error) {
 	typ, params, err := mime.ParseMediaType(value)
 	if err != nil || !strings.Contains(value, "*") {
@@ -21,27 +22,61 @@ func mediaType(value, key string) (string, map[string]string, error) {
 	if err != nil {
 		return "", nil, err
 	}
-	extended, ok := literal[key+"_s"]
-	if !ok {
-		// Let the standard library assemble UTF-8/ASCII continuations.
-		if first, exists := literal[key+"_s0_s"]; exists {
-			charset, _, found := strings.Cut(first, "'")
-			if !found || (!strings.EqualFold(charset, "utf-8") && !strings.EqualFold(charset, "us-ascii")) {
-				return "", nil, fmt.Errorf("unsupported continued filename")
+	pieces := map[string]string{}
+	for k, v := range literal {
+		if suffix, ok := strings.CutPrefix(unescape.Replace(k), key+"*"); ok {
+			pieces[suffix] = unescape.Replace(v)
+		}
+	}
+	if len(pieces) > 0 {
+		name, err := assembleName(pieces)
+		if err != nil {
+			return "", nil, err
+		}
+		params[key] = name
+	}
+	return typ, params, nil
+}
+
+func assembleName(parts map[string]string) (string, error) {
+	if v, ok := parts[""]; ok {
+		if len(parts) != 1 {
+			return "", fmt.Errorf("conflicting filename parameters")
+		}
+		parts = map[string]string{"0*": v}
+	}
+	var b strings.Builder
+	charset := "utf-8"
+	for i := 0; i < len(parts); i++ {
+		n := strconv.Itoa(i)
+		raw, plain := parts[n]
+		encoded, star := parts[n+"*"]
+		if plain == star {
+			return "", fmt.Errorf("invalid filename continuation")
+		}
+		if star {
+			if i == 0 {
+				var ok bool
+				charset, encoded, ok = strings.Cut(encoded, "'")
+				if !ok || charset == "" {
+					return "", fmt.Errorf("missing filename charset")
+				}
+				_, encoded, ok = strings.Cut(encoded, "'")
+				if !ok {
+					return "", fmt.Errorf("missing filename language separator")
+				}
+			}
+			var err error
+			raw, err = url.PathUnescape(encoded)
+			if err != nil {
+				return "", fmt.Errorf("invalid filename escape")
 			}
 		}
-		return typ, params, nil
+		b.WriteString(raw)
 	}
-	charset, rest, found := strings.Cut(unescape.Replace(extended), "'")
-	_, payload, valid := strings.Cut(rest, "'")
-	raw, err := url.PathUnescape(payload)
-	if !found || !valid || charset == "" || err != nil {
-		return "", nil, fmt.Errorf("invalid extended filename")
-	}
-	name, err := textOf(part{Charset: charset, data: []byte(raw)})
+	name, err := textOf(part{Charset: charset, data: []byte(b.String())})
 	if err != nil || !utf8.ValidString(name) {
-		return "", nil, fmt.Errorf("cannot decode extended filename")
+		return "", fmt.Errorf("cannot decode extended filename")
 	}
-	params[key] = name
-	return typ, params, nil
+	return name, nil
 }

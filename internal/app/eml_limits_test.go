@@ -169,3 +169,25 @@ func TestEMLReplyAndRelatedNames(t *testing.T) {
 		}
 	}
 }
+func TestEMLContinuedNamesAndMailboxIdentity(t *testing.T) {
+	const file = "Content-Disposition: attachment; filename*0*=utf-8''bad%FF; filename*1*=.txt\n\nx"
+	const sender = "Sender: a@example.org, b@example.org\n\nx"
+	const repeated = "To: Σ@example.org, ς@example.org\n\nx"
+	for _, tc := range []struct {
+		args, input, match string
+		exit               int
+	}{
+		{"parts", file, "validation_error", 2},
+		{"parts", strings.Replace(file, "%FF", "%C3%A9", 1), "badé.txt", 0},
+		{"contacts", sender, "validation_error", 2},
+		{"check", sender, "invalid_address", 0},
+		{"contacts --unique", repeated, `"total":1`, 0},
+		{"check", repeated, "repeated_recipient", 0},
+	} {
+		var out, stderr bytes.Buffer
+		args := append([]string{"--json", "eml"}, strings.Fields(tc.args)...)
+		if Run(append(args, "--stdin"), strings.NewReader(tc.input), &out, &stderr) != tc.exit || !strings.Contains(out.String(), tc.match) {
+			t.Errorf("%v %s", args, &out)
+		}
+	}
+}

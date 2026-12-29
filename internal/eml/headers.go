@@ -8,6 +8,7 @@ import (
 	"net/textproto"
 	"slices"
 	"strings"
+	"unicode"
 )
 
 func headers(fs *flag.FlagSet) (action, func() error) {
@@ -96,12 +97,27 @@ func mailbox(address string) string {
 	return wrapped[1 : len(wrapped)-1]
 }
 
+// Pick a stable representative from each EqualFold equivalence class.
+func mailboxKey(value string) string {
+	return strings.Map(func(r rune) rune {
+		minRune := r
+		for next := unicode.SimpleFold(r); next != r; next = unicode.SimpleFold(next) {
+			minRune = min(minRune, next)
+		}
+		return minRune
+	}, value)
+}
 func parseContacts(h mail.Header, role string) ([]contact, error) {
 	out := []contact{}
 	parser := mail.AddressParser{WordDecoder: &decoder}
 	for _, v := range h[textproto.CanonicalMIMEHeaderKey(role)] {
 		if strings.TrimSpace(v) == "" && role == "bcc" {
 			continue
+		}
+		if role == "sender" {
+			if _, err := parser.Parse(v); err != nil {
+				return nil, fmt.Errorf("invalid sender mailbox")
+			}
 		}
 		list, err := parser.ParseList(v)
 		if err != nil {
@@ -136,7 +152,7 @@ func contacts(fs *flag.FlagSet) (action, func() error) {
 					if strings.EqualFold(c.Address, *exclude) || (*domain != "" && !strings.EqualFold(c.Domain, *domain)) || (!contains(c.Name, *search) && !contains(c.Address, *search)) {
 						continue
 					}
-					key := strings.ToLower(c.Address)
+					key := mailboxKey(c.Address)
 					counts[key]++
 					if !*unique || counts[key] == 1 {
 						rows = append(rows, c)
@@ -144,7 +160,7 @@ func contacts(fs *flag.FlagSet) (action, func() error) {
 				}
 			}
 			if *duplicates {
-				rows = slices.DeleteFunc(rows, func(c contact) bool { return counts[strings.ToLower(c.Address)] < 2 })
+				rows = slices.DeleteFunc(rows, func(c contact) bool { return counts[mailboxKey(c.Address)] < 2 })
 			}
 			if *order != "" {
 				slices.SortStableFunc(rows, func(a, b contact) int {

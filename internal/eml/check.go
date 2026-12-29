@@ -49,7 +49,7 @@ func check(fs *flag.FlagSet) (action, func() error) {
 				}
 				if role == "to" || role == "cc" || role == "bcc" {
 					for _, c := range list {
-						key := strings.ToLower(c.Address)
+						key := mailboxKey(c.Address)
 						repeated = repeated || recipients[key]
 						recipients[key] = true
 					}

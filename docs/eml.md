@@ -39,7 +39,7 @@ These actions can inspect headers even if the body cannot be decoded.
   Review the results before use. Matching and deduplication are case-insensitive
   across the whole mailbox. Exclude yourself explicitly. Duplicates are
   counted after filtering. Unique keeps the first before sorting. Domain
-  counts are alphabetical. Bad selected address lists fail the action. Only Bcc can be blank.
+  counts are alphabetical. Bad selected address lists fail the action. Only Bcc can be blank. Sender takes one mailbox.
   Export preserves required mailbox quotes. Supply a complete mailbox with any required quotes to `--exclude`.
 - `thread` uses bracketed IDs, the last In-Reply-To ID or last reference
   for parent, and the first distinct ancestor or current ID for root.
@@ -60,8 +60,8 @@ transfer encoding or malformed multipart can fail even a filtered request.
 
 - `parts` filters before stable sorting and limiting. Ties keep message
   order. Counts and byte totals describe returned leaves after the limit.
-  Use `--type 'text/*'` to select a family. Names are decoded metadata. Single extended filenames can use legacy
-  charsets. Continued extended filenames require UTF-8 or US-ASCII.
+  Use `--type 'text/*'` to select a family. Names are decoded metadata. Extended filenames can use legacy charsets. Continuations are
+  assembled before charset conversion. Malformed segments fail the command.
 - `body` selects the first plain body or falls back to HTML source.
   Explicit format disables fallback. Text uses UTF-8 by default and
   normalizes CRLF. Quote and signature removal are line heuristics.
