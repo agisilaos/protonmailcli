@@ -474,3 +474,8 @@ func TestEMLPartialContacts(t *testing.T) {
 		{"check", "To: a@b\nTo: broken\nCc: a@b\n\nx", "repeated_recipient", 0},
 	})
 }
+func TestEMLListRecovery(t *testing.T) {
+	checkSavedMessages(t, []emlExample{
+		{"lists", "List-Unsubscribe: <mailto:bad\"@example.org>, <https://example.org/leave>\nList-Unsubscribe-Post: List-Unsubscribe=One-Click\n\nx", `"oneClick":true`, 0},
+	})
+}

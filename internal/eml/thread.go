@@ -65,7 +65,7 @@ func outerTokens(clean string, allowLiteral bool) []token {
 			escaped = true
 			continue
 		}
-		if c == '"' {
+		if c == '"' && (depth == 0 || allowLiteral) {
 			quoted = !quoted
 			continue
 		}
