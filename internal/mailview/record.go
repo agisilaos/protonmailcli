@@ -21,7 +21,14 @@ type Record struct {
 }
 
 func (r *Record) prepare(local bool) {
-	r.tagCount = len(unique(r.Tags))
+	// Group reports skip empty keys. Match that convention for counts
+	// without removing any raw tag from a projected record.
+	r.tagCount = 0
+	for _, tag := range unique(r.Tags) {
+		if tag != "" {
+			r.tagCount++
+		}
+	}
 	r.sender, r.name, r.domain = "", "", ""
 	r.recipients, r.domains = nil, nil
 	if a, err := mail.ParseAddress(r.From); err == nil {

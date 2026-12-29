@@ -137,3 +137,16 @@ func TestMailViewRepeatedUIDsKeepFetchOrder(t *testing.T) {
 		checkJSONPath(t, regressionData(t, out), "rows", `[{"uid":"9","subject":"row 4"},{"uid":"9","subject":"row 9"},{"uid":"9","subject":"row 14"}]`)
 	}
 }
+
+func TestMailViewEmptyTags(t *testing.T) {
+	c := newRegressionCLI(t)
+	code, out := c.run("", "draft", "create", "--body", "Example", "--to", "team@example.invalid", "--tag", "")
+	if code != 0 {
+		t.Fatal(code, out)
+	}
+	code, out = c.run("", "draft", "list", "--match", "min-tags=1", "--report", "count")
+	if code != 0 {
+		t.Fatal(code, out)
+	}
+	checkJSONPath(t, regressionData(t, out), "total", "0")
+}

@@ -46,7 +46,7 @@ configuration or mail access.
 | All | `no-body`, `no-subject`, `undated` | Blank after trimming whitespace, or no usable date. |
 | All | `plus-to`, `duplicate-to`, `multi-domain` | A plus in a recipient's local part, a repeated address ignoring case, or multiple recipient domains. |
 | All | `has-link`, `quoted` | Body contains HTTP(S) followed by `://`, ignoring case, or a line starts with `>`. These are text checks. No links are opened. |
-| All | `min-to=`, `max-to=`, `min-tags=` | Inclusive bounds on To entries or distinct user tags ignoring case. |
+| All | `min-to=`, `max-to=`, `min-tags=` | Inclusive bounds on To entries or distinct nonempty user tags ignoring case. |
 | All | `min-bytes=`, `max-bytes=`, `min-lines=`, `max-line-over=` | Inclusive bounds on decoded body bytes or lines. The last condition selects a line strictly longer than the given number of Unicode code points. |
 | All | `weekday=`, `date-since=`, `date-before=` | Full English weekday, inclusive start or exclusive end. |
 | All except local drafts | `from-is=`, `from-domain=`, `participant=` | Exact parsed sender, sending domain or address in From or To, ignoring case. |
@@ -75,7 +75,7 @@ for an instant with up to nine fractional digits. Missing dates do not match tim
 ## Order and page
 
 Use `--sort date`, `subject`, `from`, `to` (first recipient), `recipients`
-(To count), `bytes` or `tags` (distinct tags ignoring case). Local drafts also support
+(To count), `bytes` or `tags` (distinct nonempty tags ignoring case). Local drafts also support
 `updated` and have no `from`. Prefix with a minus for descending order,
 as in `--sort=-bytes`. Text sorts ignore case. Missing dates sort last
 in either direction. Default order and tie breaks use descending numeric
