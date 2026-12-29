@@ -69,17 +69,29 @@ func TestGeneratedCompletion(t *testing.T) {
 				{"bridge account ", "list\nuse"},
 				{"--config draft --profile message --state tag --expect-account search --json draft ", "create\ncreate-many\nupdate\nget\nlist\ndelete"},
 				{"completion ", "bash\nzsh\nfish"},
-				{"tag add ", ""}, {"-- ", ""}, {"--bad ", ""}, {"--profile ", ""}, {"auth -- ", ""},
+				{"tag add ", ""}, {"-- ", ""}, {"--bad ", ""}, {"--profile ", ""}, {"-n --dry-run --no-input --plain auth ", "login\nstatus\nlogout\nmigrate"}, {"auth -- ", ""},
 				{"--config ", ""}, {"--dr", "--dry-run"}, {"--zzz", ""}, {"--config my", "my file"}, {"--state my", "my file"},
 			} {
 				args := append(options, "-c", script, "test", file, "protonmailcli")
 				cmd := exec.Command(bin, append(args, strings.Split(tc.input, " ")...)...)
 				cmd.Dir = dir
+				if shell == "bash" && tc.want == "my file" {
+					tc.want = `my\ file`
+				}
 				out, err := cmd.CombinedOutput()
 				if err != nil || strings.TrimSuffix(string(out), "\n") != tc.want {
 					t.Errorf("%q: %v %q want %q", tc.input, err, out, tc.want)
 				}
 			}
 		})
+	}
+}
+
+func TestBashCommandsAreNotFilenames(t *testing.T) {
+	// On macOS Bash 3, a directory named draft must not turn a command into draft/.
+	script := bashCompletion() + "\ncomplete -p protonmailcli"
+	out, err := exec.Command("bash", "--noprofile", "--norc", "-c", script).CombinedOutput()
+	if err != nil || strings.Contains(string(out), "filenames") {
+		t.Fatalf("global filename handling: %v %s", err, out)
 	}
 }

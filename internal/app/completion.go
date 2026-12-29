@@ -52,8 +52,11 @@ _protonmailcli_completions() {
         i=$((i+1))
         if ((i == COMP_CWORD)); then
           if [[ -n "$cur" && ( "$word" == --config || "$word" == --state ) ]]; then
-            if type compopt >/dev/null 2>&1; then compopt -o filenames 2>/dev/null || :; fi
-            while IFS= read -r match; do COMPREPLY+=("$match"); done < <(compgen -f -- "$cur")
+            while IFS= read -r match; do
+              if [[ -d "$match" ]]; then match="$match/"; fi
+              printf -v match '%q' "$match"
+              COMPREPLY+=("$match")
+            done < <(compgen -f -- "$cur")
           fi
           return 0
         fi ;;
@@ -69,11 +72,7 @@ _protonmailcli_completions() {
   if [[ -z "$route" && "$cur" == -* ]]; then candidates="` + globalFlags + `"; fi
   while IFS= read -r match; do COMPREPLY+=("$match"); done < <(compgen -W "$candidates" -- "$cur")
 }
-if type compopt >/dev/null 2>&1; then
-  complete -F _protonmailcli_completions protonmailcli
-else
-  complete -o filenames -F _protonmailcli_completions protonmailcli
-fi
+complete -F _protonmailcli_completions protonmailcli
 `
 }
 

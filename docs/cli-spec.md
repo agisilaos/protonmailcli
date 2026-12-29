@@ -31,11 +31,12 @@ access. For example, `draft create --help` shows usage. In
 `draft create --subject --help`, the parser consumes `--help` as the subject
 value. A `--` terminator also ends flag parsing. Offline help uses explicit output
 and profile flags or human output by default.
+It does not load saved preferences. Machine help includes `help` and `usage`.
+
 Use a group name followed by `-h` or `--help` to see its actions offline, including
 `bridge account --help`. Group help uses the same machine envelope as leaf help.
 Use the full ID from the relevant listing in place of example IDs.
 Local simulations use local IDs such as `d_123` and `m_123`.
-It does not load saved preferences. Machine help includes `help` and `usage`.
 
 ### Shell completion
 

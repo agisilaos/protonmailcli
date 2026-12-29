@@ -18,7 +18,7 @@ type setupFlags struct {
 func newSetupFlags() (*flag.FlagSet, *setupFlags) {
 	opts := &setupFlags{}
 	fs := newLeafFlagSet("setup")
-	fs.StringVar(&opts.credentialStore, "credential-store", "", "keychain or file (new interactive macOS setups use keychain)")
+	fs.StringVar(&opts.credentialStore, "credential-store", "", "keychain or file (local simulations use file)")
 	fs.StringVar(&opts.certFile, "tls-cert-file", "", "trusted Bridge public certificate PEM path")
 	fs.BoolVar(&opts.interactive, "interactive", false, "interactive prompts")
 	fs.BoolVar(&opts.nonInteractive, "non-interactive", false, "disable prompts")

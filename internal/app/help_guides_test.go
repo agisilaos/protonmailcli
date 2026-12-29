@@ -8,11 +8,17 @@ import (
 	"testing"
 )
 
+func helpPaths(t *testing.T) []string {
+	t.Helper()
+	dir := t.TempDir()
+	return []string{"--config", filepath.Join(dir, "missing"), "--state", filepath.Join(dir, "state")}
+}
+
 func TestOfflineGroupGuides(t *testing.T) {
 	for _, path := range []string{"bridge", "bridge account", "auth", "draft", "message", "mailbox", "search", "filter", "tag"} {
 		for _, flag := range []string{"-h", "--help"} {
 			for _, mode := range []string{"--json", "--plain", ""} {
-				args := []string{"--config", filepath.Join(t.TempDir(), "missing")}
+				args := helpPaths(t)
 				if mode != "" {
 					args = append(args, mode)
 				}
@@ -36,7 +42,7 @@ func TestOfflineGroupGuides(t *testing.T) {
 func TestActionExamples(t *testing.T) {
 	for _, path := range []string{"tag remove", "filter apply", "filter delete", "draft delete", "bridge account use", "search drafts"} {
 		var out, stderr bytes.Buffer
-		exit := Run(append(strings.Fields(path), "--help"), strings.NewReader(""), &out, &stderr)
+		exit := Run(append(append(helpPaths(t), strings.Fields(path)...), "--help"), strings.NewReader(""), &out, &stderr)
 		prefix := "Example: protonmailcli "
 		if path != "search drafts" {
 			prefix += "--dry-run "
@@ -44,5 +50,13 @@ func TestActionExamples(t *testing.T) {
 		if exit != 0 || !strings.Contains(out.String(), prefix+path+" ") {
 			t.Errorf("%s: %s", path, &out)
 		}
+	}
+}
+
+func TestSendHelpDistinguishesReplay(t *testing.T) {
+	t.Setenv("PMAIL_USE_LOCAL_STATE", "0")
+	var out, stderr bytes.Buffer
+	if exit := Run(append(helpPaths(t), "message", "send", "--help"), strings.NewReader(""), &out, &stderr); exit != 0 || !strings.Contains(out.String(), "fresh preview") || !strings.Contains(out.String(), "receipt") {
+		t.Fatalf("send help must distinguish fresh previews from replays: %s", &out)
 	}
 }

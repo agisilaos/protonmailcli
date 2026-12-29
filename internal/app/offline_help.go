@@ -74,7 +74,8 @@ func commandHelpNotes(name string) string {
 	switch name {
 	case "setup":
 		return `Start Proton Mail Bridge and open your account’s mailbox details.
-New interactive macOS setups with Keychain support default to Keychain.
+New interactive Bridge setups in a macOS terminal default to Keychain
+when supported and no password file is supplied.
 Enter the Bridge password only at the hidden prompt.
 Example: protonmailcli setup --interactive
 Noninteractive setup requires --username. For file credentials pass a path to --smtp-password-file.
@@ -115,7 +116,9 @@ Example: protonmailcli --dry-run draft create-many --file manifest.json`
 Example: protonmailcli message get --message-id imap:INBOX:123`
 	case "message send":
 		return `Copy the reviewed draft ID unchanged into --draft-id and --confirm-send.
-Policy can disable --force. A preview checks policy and may read Bridge without sending mail.
+Noninteractive sends require confirmation by default. Policy can disable --force.
+A fresh preview checks policy and may read Bridge without sending mail.
+A matching Bridge key can replay a saved receipt before that policy check.
 Example: protonmailcli --dry-run message send --draft-id imap-v2:Drafts:123 --confirm-send imap-v2:Drafts:123`
 	case "message send-many":
 		return `Supply a JSON array via --file or --stdin. Copy each reviewed draft_id into confirm_send.

@@ -6,7 +6,7 @@ Usage of setup:
   -bridge-smtp-port int
     	Bridge SMTP port (1-65535) (default 1025)
   -credential-store string
-    	keychain or file (new interactive macOS setups use keychain)
+    	keychain or file (local simulations use file)
   -interactive
     	interactive prompts
   -non-interactive
@@ -23,7 +23,8 @@ Usage of setup:
     	Bridge username/email
 
 Start Proton Mail Bridge and open your account’s mailbox details.
-New interactive macOS setups with Keychain support default to Keychain.
+New interactive Bridge setups in a macOS terminal default to Keychain
+when supported and no password file is supplied.
 Enter the Bridge password only at the hidden prompt.
 Example: protonmailcli setup --interactive
 Noninteractive setup requires --username. For file credentials pass a path to --smtp-password-file.
