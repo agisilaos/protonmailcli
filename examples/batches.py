@@ -27,6 +27,8 @@ def checked_rows(result, count, status=0, *, send=False, dry=False):
     rows = result["results"]
     check(result["count"], count)
     check(len(rows), count)
+    # All draft creation exercises use distinct items. Send exercises may replay one.
+    created = set()
     for index, row in enumerate(rows):
         check(row["index"], index)
         check(isinstance(row["ok"], bool), True)
@@ -36,6 +38,10 @@ def checked_rows(result, count, status=0, *, send=False, dry=False):
                 check(row.get("sendPath"), "local_state")
             elif not dry:
                 check(row.get("createPath"), "local_state")
+                key = row.get("draftId")
+                check(isinstance(key, str) and bool(key.strip()), True)
+                check(key in created, False)
+                created.add(key)
     check(result["source"], "local")
     failures = sum(row["ok"] is False for row in rows)
     check(result["failed"], failures)
@@ -59,7 +65,6 @@ def ex61(s):
     s.write("drafts.json", json.dumps(items))
     result = s.call("draft", "create-many", "--file", "drafts.json")
     rows = checked_rows(result, len(items))
-    check(len({row["draftId"] for row in rows}), len(items))
     for row in rows:
         check(get(s, row["draftId"])["subject"], items[row["index"]]["subject"])
 
@@ -111,9 +116,15 @@ def ex67(s):
     partial = batch(s, items, status=10)
     check([row["ok"] for row in partial], [True, False])
     check(partial[1]["errorCode"], "validation_error")
+    key = partial[0]["draftId"]
+    original = get(s, key)
+    check(original["id"], key)
+    for field in ("to", "subject", "body"):
+        check(original[field], items[0][field])
     s.write("later.txt", "Recovered body")
     repaired = batch(s, items)
-    check(repaired[0]["draftId"], partial[0]["draftId"])
+    check(repaired[0]["draftId"], key)
+    check(get(s, key), original)
     check(get(s, repaired[1]["draftId"])["body"], "Recovered body")
     check(s.call("draft", "list")["count"], 2)
 

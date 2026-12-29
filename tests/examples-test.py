@@ -112,6 +112,31 @@ class SandboxTests(unittest.TestCase):
         with patch.object(self.box, "call", return_value=data), self.assertRaises(AssertionError):
             batches.batch(self.box, [batches.send_row("a", "key")], send=True)
 
+    def test_prepare_requires_two_distinct_real_ids(self):
+        first = {"index": 0, "ok": True, "draftId": "a", "createPath": "local_state"}
+        for key in ("a", None, "", "  ", 1):
+            data = {"source": "local", "count": 2, "success": 2, "failed": 0,
+                    "results": [first, dict(first, index=1, draftId=key)]}
+            with self.subTest(key=key), patch.object(self.box, "call", return_value=data), \
+                    self.assertRaises(AssertionError):
+                batches.prepare(self.box)
+
+    def test_repair_rejects_stale_or_changed_draft(self):
+        first = {"ok": True, "draftId": "a"}
+        partial = [first, {"ok": False, "errorCode": "validation_error"}]
+        repaired = [first, {"ok": True, "draftId": "b"}]
+        original = {"id": "a", "subject": "Agenda", "body": "Morning", "to": ["reader@example.invalid"]}
+        for bad in (dict(original, id="wrong"), dict(original, body="Changed")):
+            reads = iter([original, bad])
+
+            def get(box, key):
+                return next(reads) if key == "a" else {"id": "b", "body": "Recovered body"}
+
+            with self.subTest(bad=bad), patch.object(self.box, "call", return_value={"count": 2}), \
+                    patch("batches.batch", side_effect=[partial, repaired]), patch("batches.get", side_effect=get), \
+                    self.assertRaises(AssertionError):
+                batches.ex67(self.box)
+
     def test_isolation(self):
         with patch.dict("os.environ", {"PMAIL_USE_LOCAL_STATE": "0", "PMAIL_OUTPUT": "invalid",
                                        "PMAIL_TIMEOUT": "invalid", "PMAIL_SMTP_PASSWORD": "fake"}):
