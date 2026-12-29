@@ -124,6 +124,9 @@ func assembleName(parts map[string]string) (string, error) {
 			return "", fmt.Errorf("invalid filename continuation")
 		}
 		if star {
+			if _, ok := parts["0*"]; !ok {
+				return "", fmt.Errorf("missing initial charset declaration")
+			}
 			if i == 0 {
 				var ok bool
 				charset, encoded, ok = strings.Cut(encoded, "'")

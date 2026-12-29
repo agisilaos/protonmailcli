@@ -520,3 +520,9 @@ func TestEMLMalformedTransferAndQuoteRecovery(t *testing.T) {
 		{"extract --digest --part 1", "Content-Transfer-Encoding: quoted-printable\n\nx=ZZ", "validation_error", 2},
 	})
 }
+func TestEMLTrailingCommentsAndEncodedSegments(t *testing.T) {
+	checkSavedMessages(t, []emlExample{
+		{"lists", "List-Unsubscribe: \"broken, <https://example.org/leave> (see \"notes\")\nList-Unsubscribe-Post: List-Unsubscribe=One-Click\n\nx", `"oneClick":true`, 0},
+		{"parts", "Content-Disposition: attachment; filename*0=report; filename*1*=%C3%A9.txt\n\nx", "validation_error", 2},
+	})
+}

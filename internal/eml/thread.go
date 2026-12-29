@@ -47,7 +47,7 @@ func ids(value string) []string {
 }
 func hasClosingQuote(s string) bool {
 	// A later entry's comment may itself contain quoted prose.
-	afterComma := false
+	afterEntry := false
 	comment := 0
 	for i := 0; i < len(s); i++ {
 		c := s[i]
@@ -70,11 +70,11 @@ func hasClosingQuote(s string) bool {
 		if c == ' ' || c == '\t' {
 			continue
 		}
-		if c == '(' && afterComma {
+		if c == '(' && afterEntry {
 			comment++
 			continue
 		}
-		afterComma = c == ','
+		afterEntry = c == ',' || c == '>'
 	}
 	return false
 }
