@@ -55,10 +55,14 @@ func quotedIDEnd(s string, i int, ends []int) int {
 		if end < len(s) && s[end] == '>' {
 			// A malformed reference can end before a comment that
 			// contains a quote. Never skip across that comment boundary.
-			closed := false
-			for j := i + 1; j < i+len(local); j++ {
-				closed = closed || s[j] == '>'
-				if s[j] == '(' && ends[j] > end && closed {
+			// Only recover at an apparent earlier mailbox. A right
+			// parenthesis inside a later quoted ID is unrelated.
+			if pos := strings.IndexByte(local, '>'); pos > 1 && messageID.MatchString(local[1:pos]) {
+				j := i + pos + 1
+				for j < len(s) && (s[j] == ' ' || s[j] == '\t') {
+					j++
+				}
+				if j < len(s) && s[j] == '(' && ends[j] > end && !strings.Contains(s[end+1:ends[j]], "\"") {
 					return 0
 				}
 			}
@@ -188,6 +192,11 @@ func hasClosingQuote(s string, start int, ends []int, odd []bool) bool {
 			// A later unfinished entry cannot invalidate a closed one.
 			desc := quotedPart.FindString(s[i:])
 			if desc == "" {
+				return true
+			}
+			// A separator before both quotes places the second
+			// quote at the start of a different list entry.
+			if strings.HasSuffix(strings.TrimRight(desc[1:len(desc)-1], " \t"), ",") {
 				return true
 			}
 			next := skipListSpace(s, i+len(desc), ends)

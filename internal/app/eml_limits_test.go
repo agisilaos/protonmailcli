@@ -690,3 +690,9 @@ func TestEMLLeadingNotesAndMailFragments(t *testing.T) {
 		{"lists", "List-Help: <mailto:user@example.org?subject=hello%23>\n\nx", "hello#", 0},
 	})
 }
+func TestEMLTerminalQuoteAndNeighbors(t *testing.T) {
+	checkSavedMessages(t, []emlExample{
+		{"thread", "References: <\"a>(b\"@x> <real@x> <\"c)\"@x>\n\nx", "real@x", 0},
+		{"lists", "List-Unsubscribe: \"hidden, <https://old.example>,\" <mailto:a@b>, \"\nList-Unsubscribe-Post: List-Unsubscribe=One-Click\n\nx", `"oneClick":false`, 0},
+	})
+}
