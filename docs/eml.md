@@ -46,7 +46,7 @@ These actions can inspect headers even if the body cannot be decoded.
   Reply references put the current ID last. Topic drops initial Re, Fw
   and Fwd prefixes. Timestamps require a parseable date with a numeric zone, UT, UTC, GMT
   or a standard US mail abbreviation such as EST or PDT.
-- `lists` reads bracketed HTTP, HTTPS and mailto targets. Mailto subjects preserve literal plus signs. One-click
+- `lists` reads bracketed HTTP, HTTPS and mailto targets. Folded URLs ignore spaces and tabs. Mailto subjects preserve literal plus signs. One-click
   indicates a matching declaration with an HTTPS unsubscribe target.
   It does not verify sender identity or link safety.
 

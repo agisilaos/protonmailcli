@@ -128,7 +128,7 @@ func lists(fs *flag.FlagSet) (action, func() error) {
 			secure := false
 			for _, a := range strings.Fields(listActions) {
 				for _, v := range m.h["List-"+strings.ToUpper(a[:1])+a[1:]] {
-					for _, match := range angleValues(v) {
+					for _, match := range angleValues(strings.NewReplacer(" ", "", "\t", "").Replace(v)) {
 						u, err := url.Parse(match)
 						if err != nil || u.Scheme == "" || !choice(u.Scheme, "https http mailto") {
 							continue

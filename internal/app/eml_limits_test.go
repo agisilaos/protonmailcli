@@ -273,3 +273,10 @@ func TestEMLLiteralWordPrefix(t *testing.T) {
 		{"parts", "Content-Disposition: attachment; filename=\"=?utf-8?Q?literal\"\n\nx", "=?utf-8?Q?literal", 0},
 	})
 }
+func TestEMLFoldedPartAndList(t *testing.T) {
+	checkSavedMessages(t, []emlExample{
+		{"parts", "Content-Type: multipart/mixed; boundary=z\r\n\r\n--z\r\nContent-Disposition: attachment; filename=\"first\r\n  last.txt\"\r\n\r\nx\r\n--z--", `"name":"first  last.txt"`, 0},
+		{"contacts --role reply", "Reply-To: (desk) desk@example.org\n\nx", "desk@example.org", 0},
+		{"lists", "List-Unsubscribe: <https://news.invalid/\n leave>\n\nx", "https://news.invalid/leave", 0},
+	})
+}

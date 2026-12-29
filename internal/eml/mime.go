@@ -76,7 +76,7 @@ func (m *message) walk(h textproto.MIMEHeader, r io.Reader, id string, depth int
 		related := typ == "multipart/related"
 		start := contentID(params["start"])
 		foundRoot := false
-		reader := multipart.NewReader(r, params["boundary"])
+		reader := multipart.NewReader(unfoldParts(r, params["boundary"]), params["boundary"])
 		for i := 1; ; i++ {
 			child, err := reader.NextRawPart()
 			if err == io.EOF && i > 1 {

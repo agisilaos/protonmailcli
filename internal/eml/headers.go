@@ -127,6 +127,13 @@ func parseContacts(h mail.Header, role string) ([]contact, error) {
 		if role == "bcc" && emptyBlindField(v) {
 			continue
 		}
+		if strings.HasPrefix(strings.TrimSpace(v), "(") {
+			cleaned, ok := stripComments(v)
+			if !ok || cleaned == "" {
+				return nil, fmt.Errorf("invalid %s address list", role)
+			}
+			v = cleaned
+		}
 		if role == "sender" {
 			if _, err := parser.Parse(v); err != nil || strings.HasSuffix(strings.TrimSpace(withoutComments(v)), ";") {
 				return nil, fmt.Errorf("invalid sender mailbox")
