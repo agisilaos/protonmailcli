@@ -18,6 +18,7 @@ Omit --subject or the body options to reuse the decoded subject or body.
 Use --subject '' or --body '' to clear that field.
 In Bash, set BRIDGE_CONFIG and BRIDGE_STATE to absolute paths, BRIDGE_PROFILE to the profile
 and BRIDGE_ACCOUNT to the exact Bridge username. Record and reuse all four values.
-Run IFS= read -r DRAFT_ID in Bash, then paste the full ID on its own line.
+Use a JSON parser to decode the full ID before copying it from JSON output.
+Run IFS= read -r DRAFT_ID in Bash, then paste the decoded ID on its own line.
 Example: protonmailcli --config "${BRIDGE_CONFIG:?}" --state "${BRIDGE_STATE:?}" --profile "${BRIDGE_PROFILE:?}" --expect-account "${BRIDGE_ACCOUNT:?}" --dry-run draft update --draft-id "${DRAFT_ID:?}" --subject Example
 ok

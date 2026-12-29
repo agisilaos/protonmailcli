@@ -22,6 +22,8 @@ Usage of setup:
   -username string
     	Bridge username/email
 
+Saving setup replaces file-based settings, including certificate paths and safety options.
+To rename an existing profile, edit profile under [defaults] in the config file.
 Preview setup in a separate directory. Omit --dry-run to save the simulation config there.
 Use the same directory for the other local examples.
 Example: PMAIL_USE_LOCAL_STATE=1 protonmailcli --config ./simulation.toml --state ./simulation.json --dry-run --no-input setup --credential-store file --username user@example.invalid

@@ -7,6 +7,7 @@ Usage of tag add/remove:
 Use a full message ID to target its mailbox. Choose a user keyword without spaces or a system flag prefix.
 In Bash, set BRIDGE_CONFIG and BRIDGE_STATE to absolute paths, BRIDGE_PROFILE to the profile
 and BRIDGE_ACCOUNT to the exact Bridge username. Record and reuse all four values.
-Run IFS= read -r MESSAGE_ID in Bash, then paste the full ID on its own line.
+Use a JSON parser to decode the full ID before copying it from JSON output.
+Run IFS= read -r MESSAGE_ID in Bash, then paste the decoded ID on its own line.
 Example: protonmailcli --config "${BRIDGE_CONFIG:?}" --state "${BRIDGE_STATE:?}" --profile "${BRIDGE_PROFILE:?}" --expect-account "${BRIDGE_ACCOUNT:?}" --dry-run tag add --message-id "${MESSAGE_ID:?}" --tag Example
 ok

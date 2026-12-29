@@ -116,7 +116,7 @@ and %[1]s_ACCOUNT to the exact Bridge username. Record and reuse all four values
 	for _, command := range commands {
 		for _, id := range []string{"DRAFT_ID", "MESSAGE_ID"} {
 			if strings.Contains(command, id) {
-				fmt.Fprintf(&b, "\nRun IFS= read -r %s in Bash, then paste the full ID on its own line.", id)
+				fmt.Fprintf(&b, "\nUse a JSON parser to decode the full ID before copying it from JSON output.\nRun IFS= read -r %s in Bash, then paste the decoded ID on its own line.", id)
 			}
 		}
 		fmt.Fprintf(&b, `
@@ -125,15 +125,19 @@ Example: protonmailcli --config "${%[1]s_CONFIG:?}" --state "${%[1]s_STATE:?}" -
 	return b.String()
 }
 
+const setupWarning = `Saving setup replaces file-based settings, including certificate paths and safety options.
+To rename an existing profile, edit profile under [defaults] in the config file.
+`
+
 func commandHelpNotes(name string) string {
 	switch name {
 	case "setup":
 		if useLocalStateMode() {
-			return `Preview setup in a separate directory. Omit --dry-run to save the simulation config there.
+			return setupWarning + `Preview setup in a separate directory. Omit --dry-run to save the simulation config there.
 Use the same directory for the other local examples.
 Example: ` + localCLI + ` --dry-run --no-input setup --credential-store file --username user@example.invalid`
 		}
-		return `Start Proton Mail Bridge and open your account’s mailbox details.
+		return setupWarning + `Start Proton Mail Bridge and open your account’s mailbox details.
 New interactive Bridge setups in a macOS terminal default to Keychain
 when supported and no password file is supplied.
 Enter the Bridge password only at the hidden prompt.
@@ -314,6 +318,7 @@ Example: ` + exampleCLI() + ` --dry-run filter apply --filter-id f_123`
 func printHelp(w io.Writer) {
 	gettingStarted := `Getting started:
   protonmailcli doctor                Check local Bridge ports before setup
+  For a new config only (saving setup replaces existing file settings):
   protonmailcli setup --interactive   Enter settings from Proton Mail Bridge
   protonmailcli doctor                Check the saved settings
   To test IMAP login, replace user@example.invalid with the exact Bridge username.
@@ -355,7 +360,9 @@ Global flags (place before the resource):
   --no-input                   Disable interactive prompts and Keychain authorization UI
   -n, --dry-run                Preview changes (may read Bridge)
   --profile <name>             Set the profile in output metadata
-                               Use setup --profile <name> to save it
+                               New config: setup --profile <name>
+                               Saving setup replaces file settings.
+                               To rename, edit profile under [defaults].
   --config <path>              Read settings from this file
   --state <path>               Keep the same file for retries with saved keys
   --expect-account <username>  Bridge only: guard mail, logout or migration

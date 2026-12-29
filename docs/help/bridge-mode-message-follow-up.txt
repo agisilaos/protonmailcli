@@ -18,6 +18,7 @@ Creates a draft from the original message and one body source.
 Bridge needs its Message-ID header for threading. Repeat --to to override derived recipients.
 In Bash, set BRIDGE_CONFIG and BRIDGE_STATE to absolute paths, BRIDGE_PROFILE to the profile
 and BRIDGE_ACCOUNT to the exact Bridge username. Record and reuse all four values.
-Run IFS= read -r MESSAGE_ID in Bash, then paste the full ID on its own line.
+Use a JSON parser to decode the full ID before copying it from JSON output.
+Run IFS= read -r MESSAGE_ID in Bash, then paste the decoded ID on its own line.
 Example: protonmailcli --config "${BRIDGE_CONFIG:?}" --state "${BRIDGE_STATE:?}" --profile "${BRIDGE_PROFILE:?}" --expect-account "${BRIDGE_ACCOUNT:?}" --dry-run message follow-up --message-id "${MESSAGE_ID:?}" --to user@example.invalid --body Example
 ok

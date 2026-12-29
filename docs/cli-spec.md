@@ -17,7 +17,7 @@ protonmailcli completion <bash|zsh|fish>
 - `--plain`
 - `--no-input`
 - `-n, --dry-run`
-- `--profile <name>` sets output metadata. To save a profile name, use `setup --profile <name>`.
+- `--profile <name>` sets output metadata. Use `setup --profile <name>` for a new configuration. To rename an existing profile, edit `profile` under `[defaults]` in the TOML file.
 - `--config <path>`
 - `--state <path>`
 - `--expect-account <username>` requires an exact match with the effective Bridge username for draft, message, search, mailbox, tag, `auth logout` and `auth migrate` commands. File logout also checks the stored session username when present. A mismatch exits 2 before Bridge access or receipt replay. Local-state mode rejects this option.
@@ -48,7 +48,9 @@ In local mode the root guide shows a simulated listing instead of an IMAP login 
 Local mail examples repeat `PMAIL_USE_LOCAL_STATE=1` so they stay local when copied.
 From a separate directory, use `./simulation.toml` and `./simulation.json` for the
 configuration and state. Stay in that directory when copying examples. Replace
-sample IDs such as `d_123` and `m_123` with your own. For Bridge, run
+sample IDs such as `d_123` and `m_123` with your own. For Bridge, decode the
+ID from JSON with a JSON parser first. For example, the JSON string
+`"imap:R\u0026D:41"` represents `imap:R&D:41`. Run
 `IFS= read -r DRAFT_ID` in Bash and paste the full ID on its own line. Use
 `"${DRAFT_ID:?}"` for both the draft and its confirmation. Read message IDs
 the same way into `MESSAGE_ID`. This preserves spaces and apostrophes.
@@ -130,6 +132,9 @@ mailbox names keep `imap:<mailbox>:<uid>`. All ID flags and manifest fields acce
 both formats; reuse the returned ID unchanged.
 
 ### `setup`
+
+Saving setup replaces the file configuration. Review existing settings first,
+including custom certificate paths and send policy. Use `--dry-run` to preview.
 
 Non-interactive setup requires `--username`. The two mode flags are mutually
 exclusive. Global `--no-input` also conflicts with `--interactive`.

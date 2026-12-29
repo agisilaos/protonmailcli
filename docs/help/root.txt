@@ -32,7 +32,9 @@ Global flags (place before the resource):
   --no-input                   Disable interactive prompts and Keychain authorization UI
   -n, --dry-run                Preview changes (may read Bridge)
   --profile <name>             Set the profile in output metadata
-                               Use setup --profile <name> to save it
+                               New config: setup --profile <name>
+                               Saving setup replaces file settings.
+                               To rename, edit profile under [defaults].
   --config <path>              Read settings from this file
   --state <path>               Keep the same file for retries with saved keys
   --expect-account <username>  Bridge only: guard mail, logout or migration

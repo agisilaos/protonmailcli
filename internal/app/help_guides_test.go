@@ -201,7 +201,7 @@ func TestQuotedBridgeIDs(t *testing.T) {
 		if path == "message send" {
 			count = 2
 		}
-		if !strings.Contains(notes, "IFS= read -r "+variable) || strings.Count(example, `"${`+variable+`:?}"`) != count {
+		if !strings.Contains(notes, "JSON parser") || !strings.Contains(notes, "IFS= read -r "+variable) || strings.Count(example, `"${`+variable+`:?}"`) != count {
 			t.Errorf("unquoted IDs: %s", example)
 		}
 	}
@@ -243,7 +243,7 @@ func TestSingleSendRetryAndSetupProfileHelp(t *testing.T) {
 		t.Setenv("PMAIL_USE_LOCAL_STATE", local)
 		var out bytes.Buffer
 		printHelp(&out)
-		if !strings.Contains(out.String(), "output metadata") || !strings.Contains(out.String(), "setup --profile") {
+		if !strings.Contains(out.String(), "[defaults]") || !strings.Contains(out.String(), "replaces") || !strings.Contains(commandHelpNotes("setup"), "replaces") || !strings.Contains(out.String(), "output metadata") || !strings.Contains(out.String(), "setup --profile") {
 			t.Errorf("profile placement unclear in mode %s", local)
 		}
 		note := commandHelpNotes("message send")
