@@ -55,17 +55,20 @@ func (m *message) walk(h textproto.MIMEHeader, r io.Reader, id string, depth int
 	}
 	disp := ""
 	name := params["name"]
-	if v := h.Get("Content-Disposition"); v != "" {
+	if v := h.Get("Content-Disposition"); len(h["Content-Disposition"]) > 0 {
 		var attrs map[string]string
 		disp, attrs, err = mediaType(v, "filename")
-		if err != nil {
+		if err != nil || strings.Contains(disp, "/") {
 			return fmt.Errorf("invalid content disposition")
 		}
 		if attrs["filename"] != "" {
 			name = attrs["filename"]
 		}
 	}
-	enc := strings.ToLower(strings.TrimSpace(h.Get("Content-Transfer-Encoding")))
+	enc := strings.ToLower(strings.TrimSpace(withoutComments(h.Get("Content-Transfer-Encoding"))))
+	if enc == "" && len(h["Content-Transfer-Encoding"]) != 0 {
+		return fmt.Errorf("empty or malformed transfer encoding")
+	}
 	if enc == "" {
 		enc = "7bit"
 	}

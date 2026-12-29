@@ -287,3 +287,10 @@ func TestEMLOpaqueDispositionAndRepeatedParameters(t *testing.T) {
 		{"parts", "Content-Disposition: attachment; filename*0=a; filename*0=a; filename*1=b\n\nx", "validation_error", 2},
 	})
 }
+func TestEMLExtendedParameterValidation(t *testing.T) {
+	checkSavedMessages(t, []emlExample{
+		{"body", "Content-Type: text/plain; name=private.txt; name*=utf-8''\n\nx", "validation_error", 2},
+		{"parts", "Content-Type: text/plain; charset*0=utf-8; charset*2=other\n\nx", "validation_error", 2},
+		{"body", "Content-Transfer-Encoding: base64 (binary data)\n\neA==", `"text":"x"`, 0},
+	})
+}

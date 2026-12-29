@@ -54,6 +54,10 @@ func repeatedParameter(value string) bool {
 // ParseMediaType silently drops unsupported encoded segments. Also parse
 // starred parameters as ordinary tokens so every segment can be validated.
 func mediaType(value, key string) (string, map[string]string, error) {
+	value, ok := stripComments(value)
+	if !ok {
+		return "", nil, fmt.Errorf("invalid MIME comment")
+	}
 	if repeatedParameter(value) {
 		return "", nil, fmt.Errorf("duplicate MIME parameter")
 	}
@@ -67,19 +71,26 @@ func mediaType(value, key string) (string, map[string]string, error) {
 	if err != nil {
 		return "", nil, err
 	}
-	pieces := map[string]string{}
+	groups := map[string]map[string]string{}
 	for k, v := range literal {
-		if suffix, ok := strings.CutPrefix(unescape.Replace(k), key+"*"); ok {
-			pieces[suffix] = unescape.Replace(v)
+		if base, suffix, ok := strings.Cut(unescape.Replace(k), "*"); ok {
+			if base == "" {
+				return "", nil, fmt.Errorf("empty parameter name")
+			}
+			if groups[base] == nil {
+				groups[base] = map[string]string{}
+			}
+			groups[base][suffix] = unescape.Replace(v)
 		}
 	}
-	if len(pieces) > 0 {
-		name, err := assembleName(pieces)
-		if err != nil {
-			return "", nil, err
+	for base, pieces := range groups {
+		assembled, err := assembleName(pieces)
+		if err != nil || assembled == "" {
+			return "", nil, fmt.Errorf("invalid extended parameter")
 		}
-		params[key] = name
-	} else if params[key] != "" {
+		params[base] = assembled
+	}
+	if groups[key] == nil && params[key] != "" {
 		params[key], err = filenameWords(params[key])
 		if err != nil || !utf8.ValidString(params[key]) {
 			return "", nil, fmt.Errorf("invalid filename text")
