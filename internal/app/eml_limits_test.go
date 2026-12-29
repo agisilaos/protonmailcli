@@ -367,3 +367,10 @@ func TestEMLExplicitStartsAndEmptyBody(t *testing.T) {
 		{"body --quote --stats", "Subject: Test\n\n", `"characters":0`, 0},
 	})
 }
+func TestEMLRepeatedThreadFieldsAndLeadingFolds(t *testing.T) {
+	checkSavedMessages(t, []emlExample{
+		{"thread", "References: <one@x>\nReferences: <two@x>\nIn-Reply-To: <three@x>\nIn-Reply-To: <four@x>\n\nx", `"ancestors":4`, 0},
+		{"thread", "Date: Thu,2 Jan 2025 10:30 +0000\n\nx", "2025-01-02T10:30:00Z", 0},
+		{"headers --raw", "X-Note:\r\n\t  value\r\n\r\nx", `"value":"\t  value"`, 0},
+	})
+}

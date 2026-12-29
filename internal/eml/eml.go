@@ -19,6 +19,7 @@ import (
 type report = map[string]any
 type message struct {
 	h          mail.Header
+	unfolded   []string
 	body       io.Reader
 	order      []string
 	parts      []part
@@ -151,6 +152,7 @@ func (o *Options) Run(in io.Reader) (report, error) {
 	finish := func() {
 		if len(m.order) > 0 {
 			key := m.order[len(m.order)-1]
+			m.unfolded = append(m.unfolded, unfolded.String())
 			m.h[key] = append(m.h[key], strings.Trim(unfolded.String(), " \t"))
 			unfolded.Reset()
 		}
@@ -163,7 +165,7 @@ func (o *Options) Run(in io.Reader) (report, error) {
 		}
 		finish()
 		name, value, found := strings.Cut(line, ":")
-		unfolded.WriteString(value)
+		unfolded.WriteString(strings.TrimLeft(value, " \t"))
 		if !found || !validField(name) {
 			return nil, fmt.Errorf("invalid header name")
 		}

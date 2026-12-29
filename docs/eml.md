@@ -30,7 +30,7 @@ actions exit 2 with `usage_error`.
 These actions can inspect headers even if the body cannot be decoded.
 
 - `headers` preserves field order and repeats. Field names capitalize the first letter of each hyphen-separated token when it starts with a letter.
-  `--raw` keeps encoded words after unfolding. Unfolding preserves continuation whitespace. Combine case-insensitive
+  `--raw` keeps encoded words after unfolding. Raw values preserve continuation whitespace. Combine case-insensitive
   name, prefix, omit and substring filters. Repeated means repeated in
   the input. Select the first or last match or return just counts.
 - `contacts` parses From, Sender, Reply-To, To, Cc and Bcc in that order.
@@ -41,7 +41,7 @@ These actions can inspect headers even if the body cannot be decoded.
   counted after filtering. Unique keeps the first before sorting. Domain
   counts sort by folded domain and show the first spelling in each group. Bad selected address lists fail the action. Only Bcc can be blank or contain just comments. Sender takes one mailbox and cannot be a group.
   Export preserves required mailbox quotes. Supply a complete mailbox with any required quotes to `--exclude`.
-- `thread` uses bracketed IDs outside comments with dot-atom local parts and\n  dot-atom or bracketed domains, the last In-Reply-To ID or last reference
+- `thread` uses bracketed IDs outside comments with dot-atom local parts and\n  dot-atom or bracketed domains, all References followed by all In-Reply-To values in field order, the last In-Reply-To ID or last reference
   for parent, and the first distinct ancestor or current ID for root.
   Reply references put the current ID last. Topic drops initial Re, Fw
   and Fwd prefixes. Timestamps require a parseable date with one numeric zone, UT, UTC, GMT

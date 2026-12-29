@@ -70,7 +70,11 @@ func mailDate(raw string) (time.Time, error) {
 		}
 		fields[year] = prefix + fields[year]
 	}
-	return mail.ParseDate(strings.Join(fields, " "))
+	value := strings.Join(fields, " ")
+	if weekday, rest, found := strings.Cut(value, ","); found {
+		value = weekday + ", " + strings.TrimSpace(rest)
+	}
+	return mail.ParseDate(value)
 }
 
 func thread(fs *flag.FlagSet) action {
@@ -81,12 +85,18 @@ func thread(fs *flag.FlagSet) action {
 		if list := ids(m.h.Get("Message-ID")); len(list) > 0 {
 			current = list[0]
 		}
-		refs := ids(m.h.Get("References"))
+		refs := []string{}
 		parent := ""
-		if replies := ids(m.h.Get("In-Reply-To")); len(replies) > 0 {
-			parent = replies[len(replies)-1]
-			refs = append(refs, replies...)
-		} else if len(refs) > 0 {
+		for _, field := range []string{"References", "In-Reply-To"} {
+			for _, value := range m.h[field] {
+				list := ids(value)
+				if field == "In-Reply-To" && len(list) > 0 {
+					parent = list[len(list)-1]
+				}
+				refs = append(refs, list...)
+			}
+		}
+		if parent == "" && len(refs) > 0 {
 			parent = refs[len(refs)-1]
 		}
 		seen := map[string]bool{}

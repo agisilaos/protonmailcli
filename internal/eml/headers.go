@@ -25,7 +25,7 @@ func headers(fs *flag.FlagSet) (action, func() error) {
 			rows := []report{}
 			seen := map[string]int{}
 			freq := map[string]int{}
-			for _, key := range m.order {
+			for index, key := range m.order {
 				i := seen[key]
 				seen[key]++
 				values := m.h[key]
@@ -33,7 +33,9 @@ func headers(fs *flag.FlagSet) (action, func() error) {
 					continue
 				}
 				v := values[i]
-				if !*raw {
+				if *raw {
+					v = m.unfolded[index]
+				} else {
 					v = decode(v)
 				}
 				if !contains(v, *search) {
