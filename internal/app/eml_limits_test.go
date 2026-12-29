@@ -731,3 +731,8 @@ func TestEMLLiteralContextAndStarQuotes(t *testing.T) {
 		{"parts", "Content-Disposition: attachment; filename*0=\"report\"; filename*1=\".txt\"\n\nx", "report.txt", 0},
 	})
 }
+func TestEMLNotesInsideBadTargets(t *testing.T) {
+	checkSavedMessages(t, []emlExample{
+		{"lists", "List-Unsubscribe: <mailto:bad (see > <https://old.example>)>, <mailto:real@example.org>\nList-Unsubscribe-Post: List-Unsubscribe=One-Click\n\nx", `"oneClick":false`, 0},
+	})
+}

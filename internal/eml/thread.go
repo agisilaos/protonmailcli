@@ -317,14 +317,14 @@ func outerTokens(clean string, allowLiteral bool) []token {
 			}
 			continue
 		}
-		// A balanced comment following a separator may contain angle
+		// A balanced comment in a malformed target may contain angle
 		// brackets of its own. Preserve literal parentheses in complete URLs.
 		if !quoted && c == '(' {
 			if depth == 0 || allowLiteral {
 				comment = 1
 				continue
 			}
-			if afterComma && ends[i] > 0 && !endsInsideTarget(clean, i, ends[i]) {
+			if ends[i] > 0 && !endsInsideTarget(clean, i, ends[i]) {
 				i = ends[i]
 				continue
 			}
