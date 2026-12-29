@@ -21,8 +21,17 @@ for actual in "${TMP_DIR}"/*.txt; do
     drift=1
   fi
 done
-for expected in "${EXPECTED_DIR}"/*.txt; do
-  if [[ ( -L "$expected" || -f "$expected" ) && ! -f "${TMP_DIR}/${expected##*/}" ]]; then
+# Compare directory entry names literally even on case-insensitive volumes.
+for expected in "${EXPECTED_DIR}"/*.[tT][xX][tT]; do
+  [[ -e "$expected" || -L "$expected" ]] || continue
+  found=0
+  for actual in "${TMP_DIR}"/*.txt; do
+    if [ "${actual##*/}" = "${expected##*/}" ]; then
+      found=1
+      break
+    fi
+  done
+  if [[ "$found" == 0 ]]; then
     echo "obsolete help page: $expected" >&2
     drift=1
   fi

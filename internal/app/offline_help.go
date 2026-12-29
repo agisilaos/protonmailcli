@@ -99,6 +99,18 @@ func mailExample(command string) string {
 	return bridgeExamples("BRIDGE", command)
 }
 
+func draftCreationExample(command string) string {
+	if useLocalStateMode() {
+		return mailExample(command)
+	}
+	return `Set DRAFT_KEY to a unique key for this operation from the first attempt.
+Keep the key and state. After an interrupted or uncertain creation, SMTP fallback
+can leave a copy in INBOX. Check INBOX, Drafts and the original destination even
+if the Drafts role changed. Use a fresh key only for a draft confirmed missing
+from all those locations.
+` + mailExample(command+` --idempotency-key "${DRAFT_KEY:?}"`)
+}
+
 func batchExample(command string, inspect bool) string {
 	if useLocalStateMode() {
 		return mailExample(command)
@@ -162,7 +174,7 @@ Example: protonmailcli completion bash > protonmailcli.bash`
 	case "draft create":
 		return `Requires at least one --to and exactly one body source: --body, --body-file or --stdin.
 A fresh preview has no saved draft ID. IMAP previews may read Bridge.
-` + mailExample("--dry-run draft create --to user@example.invalid --body Example")
+` + draftCreationExample("--dry-run draft create --to user@example.invalid --body Example")
 	case "draft update":
 		return `Use the full ID from draft list. Bridge replaces the original with plain text.
 The replacement drops attachments, HTML formatting and Cc/Bcc recipients.
@@ -220,7 +232,7 @@ Keep the receipt. Use a fresh item key for that row only after verifying non-del
 	case "message follow-up":
 		return `Creates a draft from the original message and one body source.
 Bridge needs its Message-ID header for threading. Repeat --to to override derived recipients.
-` + mailExample(`--dry-run message follow-up --message-id "${MESSAGE_ID:?}" --to user@example.invalid --body Example`)
+` + draftCreationExample(`--dry-run message follow-up --message-id "${MESSAGE_ID:?}" --to user@example.invalid --body Example`)
 	case "mailbox list":
 		return `Use name for the exact mailbox spelling and id for the canonical identifier.
 ` + mailExample("mailbox list")

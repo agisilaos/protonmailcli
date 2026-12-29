@@ -14,7 +14,12 @@ Usage of draft create:
 
 Requires at least one --to and exactly one body source: --body, --body-file or --stdin.
 A fresh preview has no saved draft ID. IMAP previews may read Bridge.
+Set DRAFT_KEY to a unique key for this operation from the first attempt.
+Keep the key and state. After an interrupted or uncertain creation, SMTP fallback
+can leave a copy in INBOX. Check INBOX, Drafts and the original destination even
+if the Drafts role changed. Use a fresh key only for a draft confirmed missing
+from all those locations.
 In Bash, set BRIDGE_CONFIG and BRIDGE_STATE to absolute paths, BRIDGE_PROFILE to the profile
 and BRIDGE_ACCOUNT to the exact Bridge username. Record and reuse all four values.
-Example: protonmailcli --config "${BRIDGE_CONFIG:?}" --state "${BRIDGE_STATE:?}" --profile "${BRIDGE_PROFILE:?}" --expect-account "${BRIDGE_ACCOUNT:?}" --dry-run draft create --to user@example.invalid --body Example
+Example: protonmailcli --config "${BRIDGE_CONFIG:?}" --state "${BRIDGE_STATE:?}" --profile "${BRIDGE_PROFILE:?}" --expect-account "${BRIDGE_ACCOUNT:?}" --dry-run draft create --to user@example.invalid --body Example --idempotency-key "${DRAFT_KEY:?}"
 ok

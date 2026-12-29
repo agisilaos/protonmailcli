@@ -16,9 +16,14 @@ Usage of message follow-up:
 
 Creates a draft from the original message and one body source.
 Bridge needs its Message-ID header for threading. Repeat --to to override derived recipients.
+Set DRAFT_KEY to a unique key for this operation from the first attempt.
+Keep the key and state. After an interrupted or uncertain creation, SMTP fallback
+can leave a copy in INBOX. Check INBOX, Drafts and the original destination even
+if the Drafts role changed. Use a fresh key only for a draft confirmed missing
+from all those locations.
 In Bash, set BRIDGE_CONFIG and BRIDGE_STATE to absolute paths, BRIDGE_PROFILE to the profile
 and BRIDGE_ACCOUNT to the exact Bridge username. Record and reuse all four values.
 Use a JSON parser to decode the full ID before copying it from JSON output.
 Run IFS= read -r MESSAGE_ID in Bash, then paste the decoded ID on its own line.
-Example: protonmailcli --config "${BRIDGE_CONFIG:?}" --state "${BRIDGE_STATE:?}" --profile "${BRIDGE_PROFILE:?}" --expect-account "${BRIDGE_ACCOUNT:?}" --dry-run message follow-up --message-id "${MESSAGE_ID:?}" --to user@example.invalid --body Example
+Example: protonmailcli --config "${BRIDGE_CONFIG:?}" --state "${BRIDGE_STATE:?}" --profile "${BRIDGE_PROFILE:?}" --expect-account "${BRIDGE_ACCOUNT:?}" --dry-run message follow-up --message-id "${MESSAGE_ID:?}" --to user@example.invalid --body Example --idempotency-key "${DRAFT_KEY:?}"
 ok

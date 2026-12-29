@@ -145,6 +145,14 @@ class HelpScriptsTests(unittest.TestCase):
                 self.assertIn("root.txt", result.stderr)
                 self.assertTrue(page.is_symlink())
 
+    def test_check_requires_exact_snapshot_spelling(self) -> None:
+        page = self.repo / "docs/help/root.txt"
+        other = page.with_name("Root.TXT")
+        page.rename(other)
+        result = self.run_script("check-help.sh")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("Root.TXT", result.stderr)
+
     def test_check_reports_all_changes_and_stale_topics(self) -> None:
         (self.repo / "scripts/help-snapshots.txt").write_text("root.txt\t--help\nsetup.txt\tsetup --help")
         for topic in ("root.txt", "setup.txt", "orphan.txt"):

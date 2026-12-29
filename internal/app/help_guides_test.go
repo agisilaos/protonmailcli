@@ -260,3 +260,15 @@ func TestSingleSendRetryAndSetupProfileHelp(t *testing.T) {
 		}
 	}
 }
+
+func TestBridgeDraftRecoveryHelp(t *testing.T) {
+	t.Setenv("PMAIL_USE_LOCAL_STATE", "0")
+	for _, path := range []string{"draft create", "message follow-up"} {
+		notes := commandHelpNotes(path)
+		for _, term := range []string{"first attempt", "SMTP fallback", "INBOX", "Drafts", "original destination", "confirmed missing", `--idempotency-key "${DRAFT_KEY:?}"`} {
+			if !strings.Contains(notes, term) {
+				t.Errorf("%s missing %s", path, term)
+			}
+		}
+	}
+}

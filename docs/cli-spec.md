@@ -245,6 +245,10 @@ even when TCP checks fail. See [Bridge transport](config-and-transport.md).
 
 ### `draft create`
 
+For Bridge draft creation and follow-ups, use a unique `--idempotency-key` from
+the first attempt. If interrupted, keep the state and key and follow
+[draft recovery](imap-workflows.md#draft-creation-and-recovery) before retrying.
+
 - `--to <email>` repeatable (required)
 - `--subject <text>`
 - exactly one of:
