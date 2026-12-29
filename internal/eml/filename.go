@@ -100,6 +100,8 @@ func mediaType(value, key string) (string, map[string]string, error) {
 	return typ, params, nil
 }
 
+var languageTag = regexp.MustCompile("^[A-Za-z]{1,8}(-[A-Za-z0-9]{1,8})*$")
+
 func assembleName(parts map[string]string) (string, error) {
 	if v, ok := parts[""]; ok {
 		if len(parts) != 1 {
@@ -123,7 +125,11 @@ func assembleName(parts map[string]string) (string, error) {
 				if !ok || charset == "" {
 					return "", fmt.Errorf("missing filename charset")
 				}
-				_, encoded, ok = strings.Cut(encoded, "'")
+				var language string
+				language, encoded, ok = strings.Cut(encoded, "'")
+				if language != "" && !languageTag.MatchString(language) {
+					return "", fmt.Errorf("invalid language tag")
+				}
 				if !ok {
 					return "", fmt.Errorf("missing filename language separator")
 				}

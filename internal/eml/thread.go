@@ -130,11 +130,11 @@ func thread(fs *flag.FlagSet) action {
 
 const listActions = "unsubscribe subscribe help archive post owner"
 
-func mailtoSubject(query string) string {
+func mailtoField(query, field string) string {
 	for pair := range strings.SplitSeq(query, "&") {
 		name, value, ok := strings.Cut(pair, "=")
 		key, err := url.PathUnescape(name)
-		if ok && err == nil && strings.EqualFold(key, "subject") {
+		if ok && err == nil && strings.EqualFold(key, field) {
 			if subject, err := url.PathUnescape(value); err == nil {
 				return subject
 			}
@@ -180,11 +180,14 @@ func lists(fs *flag.FlagSet) (action, func() error) {
 						link := report{"action": a, "scheme": u.Scheme, "target": match}
 						if u.Scheme == "mailto" {
 							address, err := url.PathUnescape(u.Opaque)
+							if u.Opaque == "" && u.Host == "" && u.Path == "" {
+								address = mailtoField(u.RawQuery, "to")
+							}
 							if err != nil || address == "" || strings.ContainsAny(address, "\r\n\x00") {
 								continue
 							}
 							link["mailbox"] = address
-							link["subject"] = mailtoSubject(u.RawQuery)
+							link["subject"] = mailtoField(u.RawQuery, "subject")
 						}
 						links = append(links, link)
 					}

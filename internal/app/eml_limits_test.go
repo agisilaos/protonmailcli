@@ -374,3 +374,9 @@ func TestEMLRepeatedThreadFieldsAndLeadingFolds(t *testing.T) {
 		{"headers --raw", "X-Note:\r\n\t  value\r\n\r\nx", `"value":"\t  value"`, 0},
 	})
 }
+func TestEMLMailtoQueryAndLanguages(t *testing.T) {
+	checkSavedMessages(t, []emlExample{
+		{"lists", "List-Help: <mailto:?to=help+desk@example.org&subject=A+B>\n\nx", "help+desk@example.org", 0},
+		{"parts", "Content-Disposition: attachment; filename*=utf-8'bad%ZZ'report.txt\n\nx", "validation_error", 2},
+	})
+}
