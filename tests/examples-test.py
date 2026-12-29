@@ -63,7 +63,7 @@ class SandboxTests(unittest.TestCase):
                 smoke.smoke(self.box)
 
     def test_file_batch_requires_both_drafts(self):
-        row = {"index": 0, "ok": True, "draftId": "d_1"}
+        row = {"index": 0, "ok": True, "draftId": "d_1", "createPath": "local_state"}
         for rows in ([], [row, row], [row, dict(row, index=1)]):
             data = {"source": "local", "count": 2, "success": 2, "failed": 0, "results": rows}
             with self.subTest(rows=rows), patch.object(self.box, "call", return_value=data), \
@@ -74,10 +74,43 @@ class SandboxTests(unittest.TestCase):
     def test_batch_requires_boolean_row_status_and_integer_index(self):
         for index, value in ((0, None), (0, 0), (0, "false"), (False, True)):
             data = {"source": "local", "count": 1, "success": 1, "failed": 0,
-                    "results": [{"index": index, "ok": value}]}
+                    "results": [{"index": index, "ok": value, "createPath": "local_state"}]}
             with self.subTest(index=index, value=value), patch.object(self.box, "call", return_value=data), \
                     self.assertRaises(AssertionError):
                 batches.batch(self.box, [batches.proposals()[0]])
+
+    def test_successful_batch_rows_require_local_paths(self):
+        for send, dry in ((False, False), (True, True), (True, False)):
+            row = {"index": 0, "ok": True, "dryRun": dry}
+            data = {"source": "local", "count": 1, "success": 1, "failed": 0, "results": [row]}
+            with self.subTest(send=send, dry=dry), patch.object(self.box, "call", return_value=data), \
+                    self.assertRaises(AssertionError):
+                batches.batch(self.box, [{}], send=send, dry=dry)
+
+    def test_retry_stops_before_resending_the_wrong_row(self):
+        for flags, saved in (([False, True], "a"), ([True, False], "b")):
+            items = [batches.send_row(key, key) for key in ("a", "b")]
+            rows = [{"ok": flags[0]}, {"ok": flags[1], "errorCode": "confirmation_required"}]
+            search = {"count": 1, "messages": [{"draftId": saved}]}
+            with self.subTest(flags=flags), patch("batches.prepare", return_value=items), \
+                    patch("batches.batch", return_value=rows) as dispatch, \
+                    patch.object(self.box, "call", return_value=search):
+                with self.assertRaises(AssertionError):
+                    batches.ex75(self.box)
+                dispatch.assert_called_once()
+
+    def test_local_writes_require_explicit_paths(self):
+        for command in (("draft", "create"), ("message", "send"), ("message", "follow-up"),
+                        ("--dry-run", "message", "send")):
+            with self.subTest(command=command), patch("subprocess.run", return_value=result({"source": "local"})):
+                with self.assertRaises(AssertionError):
+                    self.box.call(*command)
+
+    def test_send_manifest_validates_returned_draft_id(self):
+        data = {"source": "local", "count": 1, "success": 1, "failed": 0,
+                "results": [{"index": 0, "ok": True, "sendPath": "local_state", "draftId": "b"}]}
+        with patch.object(self.box, "call", return_value=data), self.assertRaises(AssertionError):
+            batches.batch(self.box, [batches.send_row("a", "key")], send=True)
 
     def test_isolation(self):
         with patch.dict("os.environ", {"PMAIL_USE_LOCAL_STATE": "0", "PMAIL_OUTPUT": "invalid",

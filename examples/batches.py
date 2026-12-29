@@ -17,16 +17,25 @@ def batch(s, items, *, send=False, dry=False, status=0):
     action = ("message", "send-many") if send else ("draft", "create-many")
     options = ["--dry-run"] if dry else []
     result = s.call(*options, *action, "--stdin", stdin=json.dumps(items), status=status)
-    return checked_rows(result, len(items), status)
+    rows = checked_rows(result, len(items), status, send=send, dry=dry)
+    if send:
+        check([row["draftId"] for row in rows], [item["draft_id"] for item in items])
+    return rows
 
 
-def checked_rows(result, count, status=0):
+def checked_rows(result, count, status=0, *, send=False, dry=False):
     rows = result["results"]
     check(result["count"], count)
     check(len(rows), count)
     for index, row in enumerate(rows):
         check(row["index"], index)
         check(isinstance(row["ok"], bool), True)
+        if row["ok"]:
+            check(row.get("dryRun", False), dry)
+            if send:
+                check(row.get("sendPath"), "local_state")
+            elif not dry:
+                check(row.get("createPath"), "local_state")
     check(result["source"], "local")
     failures = sum(row["ok"] is False for row in rows)
     check(result["failed"], failures)
@@ -100,6 +109,7 @@ def ex67(s):
     items = [proposals()[0], {"to": [OTHER], "subject": "Notes", "body_file": "later.txt",
                               "idempotency_key": "draft-later"}]
     partial = batch(s, items, status=10)
+    check([row["ok"] for row in partial], [True, False])
     check(partial[1]["errorCode"], "validation_error")
     s.write("later.txt", "Recovered body")
     repaired = batch(s, items)
@@ -177,8 +187,11 @@ def ex75(s):
     items = prepare(s)
     items[1]["confirm_send"] = "wrong"
     partial = batch(s, items, send=True, status=10)
+    check([row["ok"] for row in partial], [True, False])
     check(partial[1]["errorCode"], "confirmation_required")
-    check(s.call("search", "messages")["count"], 1)
+    saved = s.call("search", "messages")
+    check(saved["count"], 1)
+    check([row["draftId"] for row in saved["messages"]], [items[0]["draft_id"]])
     items[1]["confirm_send"] = items[1]["draft_id"]
     batch(s, [items[1]], send=True)
     messages = s.call("search", "messages")["messages"]

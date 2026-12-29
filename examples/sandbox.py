@@ -73,6 +73,12 @@ class Sandbox:
             check(envelope["error"]["code"], error)
             return envelope["error"]
         data = envelope["data"]
+        preview = args[:1] == ("--dry-run",)
+        command = args[1:3] if preview else args[:2]
+        if command == ("message", "send"):
+            check(data.get("sendPath"), "local_state")
+        if not preview and command in (("draft", "create"), ("message", "follow-up")):
+            check(data.get("createPath"), "local_state")
         if "source" in data:
             check(data["source"], "local")
         for record in [data, *data.get("results", [])]:
