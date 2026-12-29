@@ -35,12 +35,12 @@ These actions can inspect headers even if the body cannot be decoded.
   the input. Select the first or last match or return just counts.
 - `contacts` parses From, Sender, Reply-To, To, Cc and Bcc in that order.
   Visible means To and Cc. Recipients also includes Bcc. Reply uses Reply-To
-  when available and From otherwise. Reply-all adds To and Cc to reply.
+  when present and From only if absent. A blank Reply-To fails. Reply-all adds To and Cc to reply.
   Review the results before use. Matching and deduplication are case-insensitive
   across the whole mailbox. Exclude yourself explicitly. Duplicates are
   counted after filtering. Unique keeps the first before sorting. Domain
   counts are alphabetical. Bad selected address lists fail the action. Only Bcc can be blank.
-  Supply a complete mailbox with any required quotes to `--exclude`.
+  Export preserves required mailbox quotes. Supply a complete mailbox with any required quotes to `--exclude`.
 - `thread` uses bracketed IDs, the last In-Reply-To ID or last reference
   for parent, and the first distinct ancestor or current ID for root.
   Reply references put the current ID last. Topic drops initial Re, Fw

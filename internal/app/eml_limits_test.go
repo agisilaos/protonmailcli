@@ -151,3 +151,21 @@ func TestEMLNamedRootsAndRecipients(t *testing.T) {
 		}
 	}
 }
+func TestEMLReplyAndRelatedNames(t *testing.T) {
+	const related = "Content-Type: multipart/related; boundary=m\n\n--m\nContent-Type: text/html; name=index.html\n\nHello\n--m--"
+	const quoted = `To: "first last"@example.org` + "\n\nHi"
+	for _, tc := range []struct {
+		args, input, match string
+		exit               int
+	}{
+		{"body", related, `"text":"Hello"`, 0},
+		{"contacts --role reply", "From: user@b\nReply-To:\n\nx", "validation_error", 2},
+		{"contacts --addresses", quoted, `\"first last\"@example.org`, 0},
+	} {
+		var out, stderr bytes.Buffer
+		args := append([]string{"--json", "eml"}, strings.Fields(tc.args)...)
+		if Run(append(args, "--stdin"), strings.NewReader(tc.input), &out, &stderr) != tc.exit || !strings.Contains(out.String(), tc.match) {
+			t.Errorf("%v %s", args, &out)
+		}
+	}
+}

@@ -91,7 +91,7 @@ func (m *message) walk(h textproto.MIMEHeader, r io.Reader, id string, depth int
 					}
 					foundRoot = true
 					root := &m.parts[first]
-					if root.ID == path && root.disposition == "inline" && (root.Type == "text/html" || root.Type == "text/plain") {
+					if root.ID == path && (root.disposition == "inline" || root.disposition == "") && (root.Type == "text/html" || root.Type == "text/plain") {
 						root.Kind = "body"
 					}
 				} else {

@@ -71,7 +71,7 @@ const fields = "from sender reply-to to cc bcc"
 
 func roles(h mail.Header, role string) []string {
 	reply := "from"
-	if h.Get("Reply-To") != "" {
+	if len(h["Reply-To"]) != 0 {
 		reply = "reply-to"
 	}
 	switch role {
@@ -89,6 +89,13 @@ func roles(h mail.Header, role string) []string {
 		return []string{role}
 	}
 }
+
+// String emits a bare mailbox in angle brackets when there is no display name.
+func mailbox(address string) string {
+	wrapped := (&mail.Address{Address: address}).String()
+	return wrapped[1 : len(wrapped)-1]
+}
+
 func parseContacts(h mail.Header, role string) ([]contact, error) {
 	out := []contact{}
 	parser := mail.AddressParser{WordDecoder: &decoder}
@@ -102,7 +109,7 @@ func parseContacts(h mail.Header, role string) ([]contact, error) {
 		}
 		for _, a := range list {
 			domain := strings.ToLower(a.Address[strings.LastIndex(a.Address, "@")+1:])
-			out = append(out, contact{role, a.Name, a.Address, domain})
+			out = append(out, contact{role, a.Name, mailbox(a.Address), domain})
 		}
 	}
 	return out, nil
@@ -180,7 +187,7 @@ func contacts(fs *flag.FlagSet) (action, func() error) {
 				if err != nil {
 					return fmt.Errorf("--exclude requires a mailbox")
 				}
-				*exclude = addr.Address
+				*exclude = mailbox(addr.Address)
 			}
 			if !choice(*role, fields+" all reply reply-all visible recipients") || !choice(*order, "name address") || *domains && *addresses {
 				return fmt.Errorf("invalid contact role, order or output combination")
