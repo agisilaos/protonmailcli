@@ -723,3 +723,11 @@ func TestEMLLaterDomainsAndWebLinks(t *testing.T) {
 		{"lists", "List-Unsubscribe: \"hidden, <https://old.example> (draft\" \"label\" <http://real.example/c)>\nList-Unsubscribe-Post: List-Unsubscribe=One-Click\n\nx", `"oneClick":false`, 0},
 	})
 }
+func TestEMLLiteralContextAndStarQuotes(t *testing.T) {
+	checkSavedMessages(t, []emlExample{
+		{"thread", "References: <\"bad> (quote \"@y > <fake@x> @[)] <real@x>\n\nx", `"root":"real@x"`, 0},
+		{"thread", "References: <\"bad> (quote \"@y > <fake@x> @[)]> <real@x>\n\nx", `"root":"real@x"`, 0},
+		{"parts", "Content-Disposition: attachment; filename*0*=\"utf-8''report\"; filename*1*=\".txt\"\n\nx", "validation_error", 2},
+		{"parts", "Content-Disposition: attachment; filename*0=\"report\"; filename*1=\".txt\"\n\nx", "report.txt", 0},
+	})
+}

@@ -73,14 +73,10 @@ func quotedIDEnd(s string, i int, ends []int) int {
 
 // A parenthesis inside a later quoted local part or domain literal is data, not
 // the end of a comment from a previous identifier.
+var referenceLocal = regexp.MustCompile("^" + dotAtom)
+
 func inLaterIdentifier(s string, start, close int, ends []int) bool {
 	for j := start; j < close; j++ {
-		if s[j] == '@' {
-			k := skipListSpace(s, j+1, ends)
-			if k < close && s[k] == '[' && k+len(domainEnd.FindString(s[k:])) > close {
-				return true
-			}
-		}
 		if s[j] != '<' {
 			continue
 		}
@@ -88,11 +84,25 @@ func inLaterIdentifier(s string, start, close int, ends []int) bool {
 		if k >= close {
 			continue
 		}
-		if local := quotedPart.FindString(s[k:]); local != "" {
-			if k+len(local) > close {
-				return true
-			}
-			j = k + len(local) - 1
+		local := quotedPart.FindString(s[k:])
+		if local == "" {
+			local = referenceLocal.FindString(s[k:])
+		}
+		if local == "" {
+			continue
+		}
+		at := skipListSpace(s, k+len(local), ends)
+		if at >= len(s) || s[at] != '@' {
+			continue
+		}
+		domain := skipListSpace(s, at+1, ends)
+		tail := domainEnd.FindString(s[domain:])
+		if tail == "" {
+			continue
+		}
+		end := skipListSpace(s, domain+len(tail), ends)
+		if end < len(s) && s[end] == '>' && (close < k+len(local) || domain <= close && close < domain+len(tail)) {
+			return true
 		}
 	}
 	return false

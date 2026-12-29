@@ -13,7 +13,7 @@ import (
 
 // Check parameter names before ParseMediaType coalesces identical duplicates.
 // Quoted parameter values may themselves contain semicolons and equals signs.
-func repeatedParameter(value string) bool {
+func validateParameters(value string) error {
 	seen := map[string]bool{}
 	start := -1
 	quoted, escaped := false, false
@@ -39,13 +39,16 @@ func repeatedParameter(value string) bool {
 		if r == '=' && start >= 0 {
 			key := strings.ToLower(strings.TrimSpace(value[start:i]))
 			if seen[key] {
-				return true
+				return fmt.Errorf("duplicate MIME parameter")
+			}
+			if strings.HasSuffix(key, "*") && strings.HasPrefix(strings.TrimSpace(value[i+1:]), "\"") {
+				return fmt.Errorf("quoted encoded MIME parameter")
 			}
 			seen[key] = true
 			start = -1
 		}
 	}
-	return false
+	return nil
 }
 
 // ParseMediaType silently drops unsupported encoded segments. Also parse
@@ -55,8 +58,8 @@ func mediaType(value, key string, names *[]string) (string, map[string]string, e
 	if !ok {
 		return "", nil, fmt.Errorf("invalid MIME comment")
 	}
-	if repeatedParameter(value) {
-		return "", nil, fmt.Errorf("duplicate MIME parameter")
+	if err := validateParameters(value); err != nil {
+		return "", nil, err
 	}
 	typ, params, err := mime.ParseMediaType(value)
 	if err != nil {
