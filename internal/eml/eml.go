@@ -124,7 +124,10 @@ func (o *Options) Run(in io.Reader) (report, error) {
 		if strings.HasPrefix(line, " ") || strings.HasPrefix(line, "\t") {
 			continue
 		}
-		name, _, _ := strings.Cut(line, ":")
+		name, _, found := strings.Cut(line, ":")
+		if !found || name == "" || strings.IndexFunc(name, func(r rune) bool { return r < 33 || r > 126 }) >= 0 {
+			return nil, fmt.Errorf("invalid header name")
+		}
 		m.order = append(m.order, textproto.CanonicalMIMEHeaderKey(name))
 		if len(m.order) > 4096 {
 			return nil, fmt.Errorf("too many headers")

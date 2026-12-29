@@ -20,7 +20,7 @@ Empty string options are invalid. Choose exactly one regular file with `--file` 
 `--stdin`. Use `eml <action> --help` for all options. The normal JSON and
 plain formats apply. Human output is indented JSON with terminal controls
 escaped. The limit is 16 MiB including headers. Include the blank line
-before the body. Top-level headers are limited to 1 MiB and 4096 fields.
+before the body. Field names must have no whitespace before the colon. Top-level headers are limited to 1 MiB and 4096 fields.
 Invalid input, unreadable files, conflicting options and missing or ambiguous
 extraction targets exit 2 with `validation_error`. Unknown options and
 actions exit 2 with `usage_error`.
@@ -39,7 +39,7 @@ These actions can inspect headers even if the body cannot be decoded.
   Review the results before use. Matching and deduplication are case-insensitive
   across the whole mailbox. Exclude yourself explicitly. Duplicates are
   counted after filtering. Unique keeps the first before sorting. Domain
-  counts are alphabetical. Bad selected address lists fail the action. Only Bcc can be blank. Sender takes one mailbox.
+  counts are alphabetical. Bad selected address lists fail the action. Only Bcc can be blank or contain just comments. Sender takes one mailbox.
   Export preserves required mailbox quotes. Supply a complete mailbox with any required quotes to `--exclude`.
 - `thread` uses bracketed IDs outside comments, the last In-Reply-To ID or last reference
   for parent, and the first distinct ancestor or current ID for root.

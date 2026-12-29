@@ -5,8 +5,21 @@ import "strings"
 // Remove nested comments outside angle brackets and quoted strings.
 // A space prevents joining two tokens that were originally separated.
 func withoutComments(s string) string {
+	cleaned, ok := stripComments(s)
+	if !ok {
+		return ""
+	}
+	return cleaned
+}
+
+func emptyBlindField(s string) bool {
+	cleaned, ok := stripComments(s)
+	return ok && strings.TrimSpace(cleaned) == ""
+}
+
+func stripComments(s string) (string, bool) {
 	if !strings.Contains(s, "(") {
-		return s
+		return s, true
 	}
 	var b strings.Builder
 	depth := 0
@@ -46,8 +59,5 @@ func withoutComments(s string) string {
 		}
 		b.WriteRune(r)
 	}
-	if depth != 0 {
-		return ""
-	}
-	return strings.TrimSpace(b.String())
+	return strings.TrimSpace(b.String()), depth == 0
 }

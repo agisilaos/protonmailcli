@@ -215,3 +215,13 @@ func TestEMLCommentsAndLiteralNames(t *testing.T) {
 		{"contacts --contains ς", "From: Σ@x\n\nx", `"total":1`, 0},
 	})
 }
+func TestEMLHeaderSemantics(t *testing.T) {
+	checkSavedMessages(t, []emlExample{
+		{"headers --omit Bcc", "Bcc : private@example.org\n\nx", "validation_error", 2},
+		{"parts", "Content-Disposition: attachment; filename*=Shift_JIS''%81\n\nx", "validation_error", 2},
+		{"contacts --role recipients", "Bcc: (undisclosed)\n\nx", `"total":0`, 0},
+		{"check", "Bcc: (undisclosed)\nFrom: a@b\n" + normalFields + "\nx", `"total":0`, 0},
+		{"lists", "List-Id: \"Team <old.example>\" <new.example>\n\nx", `"id":"new.example"`, 0},
+		{"contacts --domains", "To: a@Σ.example, b@ς.example\n\nx", `"count":2`, 0},
+	})
+}

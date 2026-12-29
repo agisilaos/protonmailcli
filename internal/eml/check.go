@@ -56,7 +56,7 @@ func check(fs *flag.FlagSet) (action, func() error) {
 				}
 			}
 			for _, v := range h["Bcc"] {
-				if strings.TrimSpace(v) != "" {
+				if !emptyBlindField(v) {
 					add("bcc_present", "Bcc")
 					break
 				}

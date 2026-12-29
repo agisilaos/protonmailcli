@@ -114,7 +114,7 @@ func parseContacts(h mail.Header, role string) ([]contact, error) {
 	out := []contact{}
 	parser := mail.AddressParser{WordDecoder: &decoder}
 	for _, v := range h[textproto.CanonicalMIMEHeaderKey(role)] {
-		if strings.TrimSpace(v) == "" && role == "bcc" {
+		if role == "bcc" && emptyBlindField(v) {
 			continue
 		}
 		if role == "sender" {
@@ -127,7 +127,7 @@ func parseContacts(h mail.Header, role string) ([]contact, error) {
 			return nil, fmt.Errorf("invalid %s address list", role)
 		}
 		for _, a := range list {
-			domain := strings.ToLower(a.Address[strings.LastIndex(a.Address, "@")+1:])
+			domain := strings.ToLower(foldKey(a.Address[strings.LastIndex(a.Address, "@")+1:]))
 			out = append(out, contact{role, a.Name, mailbox(a.Address), domain})
 		}
 	}

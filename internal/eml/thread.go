@@ -10,15 +10,26 @@ import (
 	"time"
 )
 
-var bracketed = regexp.MustCompile("<([^<>[:space:]]+)>")
+var bracketed = regexp.MustCompile("\"(?:[^\"\\\\]|\\\\.)*\"|<([^<>[:space:]]+)>")
+
+func angleValues(s string) []string {
+	values := []string{}
+	for _, m := range bracketed.FindAllStringSubmatch(withoutComments(s), -1) {
+		if m[1] != "" {
+			values = append(values, m[1])
+		}
+	}
+	return values
+}
+
 var replyPrefix = regexp.MustCompile("(?i)^(?:(?:re|fw|fwd):[[:space:]]*)+")
 var messageID = regexp.MustCompile("^[^<>@[:space:]]+@[^<>@[:space:]]+$")
 
 func ids(value string) []string {
 	out := []string{}
-	for _, m := range bracketed.FindAllStringSubmatch(withoutComments(value), -1) {
-		if messageID.MatchString(m[1]) {
-			out = append(out, m[1])
+	for _, m := range angleValues(value) {
+		if messageID.MatchString(m) {
+			out = append(out, m)
 		}
 	}
 	return out
@@ -76,16 +87,20 @@ func lists(fs *flag.FlagSet) (action, func() error) {
 	return func(m *message) (report, error) {
 			value := withoutComments(m.h.Get("List-Id"))
 			name, id := "", ""
-			if match := bracketed.FindStringSubmatch(value); match != nil {
-				name = decode(strings.TrimSpace(strings.SplitN(value, "<", 2)[0]))
-				id = match[1]
+			for _, loc := range bracketed.FindAllStringSubmatchIndex(value, -1) {
+				if loc[2] < 0 {
+					continue
+				}
+				name = decode(strings.TrimSpace(value[:loc[0]]))
+				id = value[loc[2]:loc[3]]
+				break
 			}
 			links := []report{}
 			secure := false
 			for _, a := range strings.Fields(listActions) {
 				for _, v := range m.h["List-"+strings.ToUpper(a[:1])+a[1:]] {
-					for _, match := range bracketed.FindAllStringSubmatch(withoutComments(v), -1) {
-						u, err := url.Parse(match[1])
+					for _, match := range angleValues(v) {
+						u, err := url.Parse(match)
 						if err != nil || u.Scheme == "" || !choice(u.Scheme, "https http mailto") {
 							continue
 						}
@@ -98,7 +113,7 @@ func lists(fs *flag.FlagSet) (action, func() error) {
 						if (*act != "" && *act != a) || (*scheme != "" && *scheme != u.Scheme) {
 							continue
 						}
-						link := report{"action": a, "scheme": u.Scheme, "target": match[1]}
+						link := report{"action": a, "scheme": u.Scheme, "target": match}
 						if u.Scheme == "mailto" {
 							link["mailbox"], _ = url.PathUnescape(u.Opaque)
 							link["subject"] = u.Query().Get("subject")

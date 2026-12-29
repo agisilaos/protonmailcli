@@ -78,7 +78,7 @@ func assembleName(parts map[string]string) (string, error) {
 		b.WriteString(raw)
 	}
 	name, err := textOf(part{Charset: charset, data: []byte(b.String())})
-	if err != nil || !utf8.ValidString(name) {
+	if err != nil || !utf8.ValidString(name) || (!strings.EqualFold(charset, "utf-8") && strings.ContainsRune(name, utf8.RuneError)) {
 		return "", fmt.Errorf("cannot decode extended filename")
 	}
 	return name, nil
