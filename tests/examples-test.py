@@ -15,6 +15,7 @@ from sandbox import Sandbox, check
 import run
 import accounts
 import batches
+import messages
 import smoke
 
 
@@ -82,6 +83,8 @@ class SandboxTests(unittest.TestCase):
     def test_successful_batch_rows_require_local_paths(self):
         for send, dry in ((False, False), (True, True), (True, False)):
             row = {"index": 0, "ok": True, "dryRun": dry, "draftId": "a"}
+            if send and not dry:
+                row["sentAt"] = "now"
             data = {"source": "local", "count": 1, "success": 1, "failed": 0, "results": [row]}
             with self.subTest(send=send, dry=dry), patch.object(self.box, "call", return_value=data), \
                     self.assertRaises(AssertionError):
@@ -109,7 +112,7 @@ class SandboxTests(unittest.TestCase):
 
     def test_send_manifest_validates_returned_draft_id(self):
         data = {"source": "local", "count": 1, "success": 1, "failed": 0,
-                "results": [{"index": 0, "ok": True, "sendPath": "local_state", "draftId": "b"}]}
+                "results": [{"index": 0, "ok": True, "sendPath": "local_state", "draftId": "b", "sentAt": "now"}]}
         with patch.object(self.box, "call", return_value=data), self.assertRaises(AssertionError):
             batches.batch(self.box, [batches.send_row("a", "key")], send=True)
 
@@ -140,17 +143,35 @@ class SandboxTests(unittest.TestCase):
 
     def test_replay_rejects_replaced_messages(self):
         items = [batches.send_row(key, key) for key in ("a", "b")]
-        rows = [{"draftId": item["draft_id"]} for item in items]
+        rows = [{"draftId": item["draft_id"], "index": i, "sentAt": "now"} for i, item in enumerate(items)]
         saved = [dict(row, id="m_" + row["draftId"], body="original") for row in rows]
         for example in (batches.ex76, batches.ex80):
             for change in ({"id": "different"}, {"body": "different"}):
                 after = [dict(saved[0], **change), saved[1]]
                 reads = [{"count": 2, "messages": messages} for messages in (saved, after)]
-                replay = rows if example is batches.ex76 else rows[::-1]
+                replay = rows if example is batches.ex76 else [dict(rows[1], index=0), dict(rows[0], index=1)]
                 with self.subTest(example=example, change=change), patch.object(self.box, "call", side_effect=reads), \
                         patch("batches.prepare", return_value=items), patch("batches.batch", side_effect=[rows, replay]), \
                         self.assertRaises(AssertionError):
                     example(self.box)
+
+    def test_reordered_send_rejects_changed_receipt(self):
+        items = [batches.send_row(key, key) for key in ("a", "b")]
+        rows = [{"draftId": "a", "index": 0, "sentAt": "first"}, {"draftId": "b", "index": 1, "sentAt": "second"}]
+        replay = [dict(rows[1], index=0, sentAt="different"), dict(rows[0], index=1)]
+        saved = {"count": 2, "messages": [dict(row, id="m_" + row["draftId"]) for row in rows]}
+        with patch.object(self.box, "call", return_value=saved), patch("batches.prepare", return_value=items), \
+                patch("batches.batch", side_effect=[rows, replay]), self.assertRaises(AssertionError):
+            batches.ex80(self.box)
+
+    def test_reply_replay_preserves_returned_and_stored_draft(self):
+        first = {"id": "reply", "to": ["reader@example.invalid"], "body": "Following up", "subject": "Re: Agenda"}
+        for replay, stored in ((dict(first, to=[]), first), (first, dict(first, body="changed"))):
+            with patch.object(self.box, "call", return_value={"count": 2}), patch("messages.create"), \
+                    patch("messages.send", return_value={"to": first["to"]}), \
+                    patch("messages.reply", side_effect=[first, replay]), patch("messages.get", return_value=stored), \
+                    self.assertRaises(AssertionError):
+                messages.ex49(self.box)
 
     def test_isolation(self):
         with patch.dict("os.environ", {"PMAIL_USE_LOCAL_STATE": "0", "PMAIL_OUTPUT": "invalid",

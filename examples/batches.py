@@ -36,6 +36,9 @@ def checked_rows(result, count, status=0, *, send=False, dry=False):
             check(row.get("dryRun", False), dry)
             if send:
                 check(row.get("sendPath"), "local_state")
+                if not dry:
+                    sent = row.get("sentAt")
+                    check(isinstance(sent, str) and bool(sent.strip()), True)
             elif not dry:
                 check(row.get("createPath"), "local_state")
                 key = row.get("draftId")
@@ -135,7 +138,7 @@ def ex67(s):
         check(original[field], items[0][field])
     s.write("later.txt", "Recovered body")
     repaired = batch(s, items)
-    check(repaired[0]["draftId"], key)
+    check(repaired[0], partial[0])
     check(get(s, key), original)
     check(get(s, repaired[1]["draftId"])["body"], "Recovered body")
     check(s.call("draft", "list")["count"], 2)
@@ -145,7 +148,7 @@ def ex67(s):
 def ex68(s):
     first = batch(s, proposals())
     second = batch(s, proposals()[::-1])
-    check([r["draftId"] for r in second], [r["draftId"] for r in reversed(first)])
+    check(second, [dict(row, index=i) for i, row in enumerate(reversed(first))])
     check(s.call("draft", "list")["count"], 2)
 
 
@@ -200,7 +203,7 @@ def ex73(s):
 def ex74(s):
     item = send_row(create(s), "one")
     rows = batch(s, [item, item], send=True)
-    check(rows[0]["sentAt"], rows[1]["sentAt"])
+    check(rows[1], dict(rows[0], index=1))
     saved_messages(s, [item])
 
 
@@ -266,5 +269,5 @@ def ex80(s):
     first = batch(s, items, send=True)
     saved = saved_messages(s, items)
     reordered = batch(s, items[::-1], send=True)
-    check([r["draftId"] for r in reordered], [r["draftId"] for r in reversed(first)])
+    check(reordered, [dict(row, index=i) for i, row in enumerate(reversed(first))])
     check(saved_messages(s, items), saved)

@@ -163,7 +163,11 @@ def ex49(s):
     original = send(s, create(s))
     first = reply(s, original, "--idempotency-key", "reminder")
     second = reply(s, original, "--idempotency-key", "reminder")
-    check(first["id"], second["id"])
+    check(first["to"], original["to"])
+    check(first["body"], "Following up")
+    check(first["subject"], "Re: Agenda")
+    check(second, first)
+    check(get(s, first["id"]), first)
     check(s.call("draft", "list")["count"], 2)
 
 
@@ -173,4 +177,6 @@ def ex50(s):
     first = reply(s, original, "--idempotency-key", "reminder")
     s.call("message", "follow-up", "--message-id", original["id"], "--body", "Different",
            "--idempotency-key", "reminder", status=6, error="idempotency_conflict")
-    check(get(s, first["id"])["body"], "Following up")
+    check(first["body"], "Following up")
+    check(get(s, first["id"]), first)
+    check(s.call("draft", "list")["count"], 2)
