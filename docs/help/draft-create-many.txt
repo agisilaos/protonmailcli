@@ -7,7 +7,8 @@ Usage of draft create-many:
 Supply a JSON array via --file or --stdin. The schema requires a nonempty subject,
 a "to" array with at least one email address and one nonempty "body" or "body_file".
 For "body_file":"-", use a regular manifest file. --stdin and --file - consume stdin.
-Only the first stdin body can read its contents. IMAP previews may read Bridge.
+Use stdin for at most one row. A skipped row can leave its input for another recipient.
+Use separate files for additional bodies. IMAP previews may read Bridge.
 Use a distinct idempotency_key per row from the first attempt for individual retries.
 Keep the same state and account. Reconcile earlier outcomes first because new keys
 cannot identify earlier successes. Omit the command key for individual retries.

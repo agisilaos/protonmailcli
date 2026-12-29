@@ -17,7 +17,9 @@ Use these schema files to validate batch manifests before executing CLI commands
 These forms execute the batch. Put `--dry-run` before the resource for a preview.
 Choose exactly one manifest source. Both `--stdin` and `--file -` read the
 entire manifest from standard input. Use a regular manifest file when a
-draft row needs to read its body from stdin. Both commands decode the
+draft row needs to read its body from stdin. Limit `"body_file":"-"` to one
+row per manifest. A skipped row can leave stdin unread for a later recipient.
+Use separate body files for additional rows. Both commands decode the
 complete JSON document before processing individual rows.
 
 The following workflow uses Bridge. For an offline simulation with

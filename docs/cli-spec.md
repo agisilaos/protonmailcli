@@ -159,6 +159,9 @@ for account selection and password precedence.
   Verify IMAP login, update and read back the item, then select that account.
   Use `auth login` again to rotate the password. File-based login retains its
   existing `--password-file` behavior.
+  For Keychain, `protonmailcli --dry-run auth login` previews the selected
+  account without checking IMAP. Only file mode accepts `--password-file`
+  and reads the file even during a preview.
 - `auth status` reports `username`, `credentialStore`, `bridge`, `status` and
   `loggedIn` for Keychain accounts. Here `loggedIn` describes a locally
   available password. No remote session is tested. Status values are

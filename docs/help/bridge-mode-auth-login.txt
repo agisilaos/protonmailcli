@@ -5,6 +5,9 @@ Usage of auth login:
     	Bridge username/email
 
 Keychain login verifies IMAP credentials before saving the password. Enter it at the hidden prompt.
-File login checks the password file locally. Noninteractive login needs a username and file from flags or configuration.
+Preview the selected Keychain account without a password prompt or IMAP check.
+Example: protonmailcli --dry-run auth login
+File mode only: login checks a local password file, including during preview.
+Noninteractive file login needs a username and file from flags or configuration.
 Example: protonmailcli --dry-run --no-input auth login --username user@example.invalid --password-file /path/to/bridge-password
 ok

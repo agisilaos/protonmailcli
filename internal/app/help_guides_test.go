@@ -80,10 +80,11 @@ func TestMailHelpLimits(t *testing.T) {
 	t.Setenv("PMAIL_USE_LOCAL_STATE", "0")
 	for path, terms := range map[string][]string{
 		"auth":              {"mail access"},
+		"auth login":        {"Example: protonmailcli --dry-run auth login\n", "File mode only", "--password-file /path/to/bridge-password"},
 		"auth logout":       {"mail access"},
 		"message send":      {"plain text", "attachments", "Cc/Bcc", "draft get", "hidden comments"},
 		"message send-many": {"plain text", "attachments", "Cc/Bcc", "draft get", "hidden comments", "confirmed unsent", "new keys", "pending item key", "undispatched"},
-		"draft create-many": {"confirmed missing", "new keys", "uncertain or interrupted", "INBOX, Drafts and the original destination"},
+		"draft create-many": {"at most one row", "separate files", "confirmed missing", "new keys", "uncertain or interrupted", "INBOX, Drafts and the original destination"},
 	} {
 		var out, stderr bytes.Buffer
 		args := append(helpPaths(t), strings.Fields(path)...)

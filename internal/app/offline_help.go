@@ -148,7 +148,8 @@ Use --subject '' or --body '' to clear that field.
 		return `Supply a JSON array via --file or --stdin. The schema requires a nonempty subject,
 a "to" array with at least one email address and one nonempty "body" or "body_file".
 For "body_file":"-", use a regular manifest file. --stdin and --file - consume stdin.
-Only the first stdin body can read its contents. IMAP previews may read Bridge.
+Use stdin for at most one row. A skipped row can leave its input for another recipient.
+Use separate files for additional bodies. IMAP previews may read Bridge.
 ` + batchRecovery + `
 After uncertain or interrupted Bridge creation, keep the state and keys.
 Check INBOX, Drafts and the original destination even if the Drafts role changed.
@@ -223,7 +224,10 @@ Example: protonmailcli --dry-run --expect-account user@example.invalid auth migr
 Example: ` + localCLI + ` --no-input --dry-run auth login --username user@example.invalid --password-file /path/to/test-password`
 		}
 		return `Keychain login verifies IMAP credentials before saving the password. Enter it at the hidden prompt.
-File login checks the password file locally. Noninteractive login needs a username and file from flags or configuration.
+Preview the selected Keychain account without a password prompt or IMAP check.
+Example: protonmailcli --dry-run auth login
+File mode only: login checks a local password file, including during preview.
+Noninteractive file login needs a username and file from flags or configuration.
 Example: protonmailcli --dry-run --no-input auth login --username user@example.invalid --password-file /path/to/bridge-password`
 	case "bridge account list":
 		return `Read data.active in JSON for the effective Bridge username when one is selected.
