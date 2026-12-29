@@ -115,7 +115,7 @@ func extract(fs *flag.FlagSet) (action, func() error) {
 				if !strings.HasPrefix(match.Type, "text/") {
 					return nil, fmt.Errorf("--text requires a text part")
 				}
-				s, err := textOf(*match)
+				s, err := decodeText(*match)
 				if err != nil {
 					return nil, err
 				}

@@ -45,6 +45,19 @@ func ids(value string) []string {
 	}
 	return out
 }
+func hasClosingQuote(s string) bool {
+	for i := 0; i < len(s); i++ {
+		if s[i] == '\\' {
+			i++
+			continue
+		}
+		if s[i] == '"' {
+			return true
+		}
+	}
+	return false
+}
+
 func outerTokens(clean string, allowLiteral bool) []token {
 	out := []token{}
 	depth, start, comment := 0, 0, 0
@@ -94,6 +107,15 @@ func outerTokens(clean string, allowLiteral bool) []token {
 			continue
 		}
 		if c == '"' && (depth == 0 || allowLiteral) {
+			if !quoted && !allowLiteral && !hasClosingQuote(clean[i+1:]) {
+				// Discard the malformed entry up to the next list separator.
+				comma := strings.IndexByte(clean[i+1:], ',')
+				if comma < 0 {
+					break
+				}
+				i += comma
+				continue
+			}
 			quoted = !quoted
 			continue
 		}

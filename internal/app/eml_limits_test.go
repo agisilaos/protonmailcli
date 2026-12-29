@@ -501,3 +501,10 @@ func TestEMLLiteralURLPunctuation(t *testing.T) {
 		{"lists", "List-Unsubscribe: <https://example.org/a,(b>, <https://example.org/leave>\n\nx", `"total":2`, 0},
 	})
 }
+func TestEMLQuotedListAndTextBytes(t *testing.T) {
+	checkSavedMessages(t, []emlExample{
+		{"lists", "List-Unsubscribe: \"broken, <https://example.org/leave>\nList-Unsubscribe-Post: List-Unsubscribe=One-Click\n\nx", `"oneClick":true`, 0},
+		{"lists", "List-Help: \"hidden, <https://example.org/help>\"\n\nx", `"total":0`, 0},
+		{"extract --part 1 --text", "Content-Type: text/plain\r\n\r\none\r\ntwo", `"text":"one\r\ntwo"`, 0},
+	})
+}

@@ -100,7 +100,7 @@ transfer encoding or malformed multipart can fail even a filtered request.
   containers are ambiguous. Binary output is base64 in the data object. Use
   `--encoded` to select original transfer bytes including base64 whitespace
   before slicing or hashing. Offset is zero-based. Digest returns SHA-256 for
-  the selected bytes. Text mode converts a whole text part to UTF-8. Never use a
+  the selected bytes. Text mode preserves line endings and converts a whole text part to UTF-8. Never use a
   supplied filename as a destination path.
 - `check` reports common missing, duplicate and malformed fields, recipient
   overlap, Bcc, unsafe names including fallbacks and direction controls,
