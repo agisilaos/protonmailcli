@@ -670,3 +670,9 @@ func TestEMLDescriptionsAfterEntries(t *testing.T) {
 		{"lists", "List-Unsubscribe: \"hidden, <https://old.example>,\" <mailto:a@b>, <mailto:b@c> \"more\"\nList-Unsubscribe-Post: List-Unsubscribe=One-Click\n\nx", `"oneClick":false`, 0},
 	})
 }
+func TestEMLIndependentDescriptionsAndQuotedCFWS(t *testing.T) {
+	checkSavedMessages(t, []emlExample{
+		{"thread", "References: <\"a> <fake@x>\"(note)@example.org> <real@x>\n\nx", `"root":"real@x"`, 0},
+		{"lists", "List-Unsubscribe: \"hidden, <https://old.example>,\" <mailto:a@b>, \"open (\" <http://real.example/)>\nList-Unsubscribe-Post: List-Unsubscribe=One-Click\n\nx", `"oneClick":false`, 0},
+	})
+}

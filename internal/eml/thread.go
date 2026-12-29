@@ -37,7 +37,24 @@ var quotedLocal = regexp.MustCompile("^\"(?:[^\"\\\\]|\\\\.)*\"[ \\t]*@")
 const idDomain = "(?:" + dotAtom + "|\\[[\\x21-\\x5a\\x5e-\\x7e]*\\])"
 
 var messageID = regexp.MustCompile("^" + dotAtom + "@" + idDomain + "$")
-var quotedID = regexp.MustCompile(quotedLocal.String() + "[ \\t]*" + idDomain + ">")
+var quotedPart = regexp.MustCompile("^\"(?:[^\"\\\\]|\\\\.)*\"")
+var domainEnd = regexp.MustCompile("^" + idDomain + ">")
+
+func quotedIDEnd(s string, i int, ends []int) int {
+	local := quotedPart.FindString(s[i:])
+	if local == "" {
+		return 0
+	}
+	at := skipListSpace(s, i+len(local), ends)
+	if at == len(s) || s[at] != '@' {
+		return 0
+	}
+	domain := skipListSpace(s, at+1, ends)
+	if tail := domainEnd.FindString(s[domain:]); tail != "" {
+		return domain + len(tail)
+	}
+	return 0
+}
 
 // Only complete outer tokens participate in threading. A domain literal
 // can contain angle brackets and quotes that are not delimiters.
@@ -119,20 +136,27 @@ func skipListSpace(s string, next int, ends []int) int {
 // once so a long field with many descriptions stays linear.
 func oddQuotes(s string, ends []int) []bool {
 	odd := make([]bool, len(s)+1)
+	// Keep distinct suffix states for text inside and outside quotes.
+	// Inside a description only backslash and a closing quote matter.
+	inside, following := true, true
 	for i := len(s) - 1; i >= 0; i-- {
 		odd[i] = odd[i+1]
+		current := inside
 		switch s[i] {
 		case '\\':
-			if i+1 < len(s) {
-				odd[i] = odd[i+2]
-			}
+			current = following
 		case '"':
-			odd[i] = !odd[i]
+			odd[i], current = inside, odd[i+1]
 		case '(':
 			if ends[i] > 0 {
 				odd[i] = odd[ends[i]+1]
 			}
+		case '<':
+			if n := listTargetLength(s[i+1:]); n > 0 {
+				odd[i] = odd[i+n+2]
+			}
 		}
+		inside, following = current, inside
 	}
 	return odd
 }
@@ -180,10 +204,10 @@ func outerTokens(clean string, allowLiteral bool) []token {
 	depth, start, comment := 0, 0, 0
 	afterComma := false
 
-	var ends []int
+	ends := commentEnds(clean)
 	var odd []bool
 	if !allowLiteral {
-		ends = commentEnds(clean)
+
 		if strings.Contains(clean, "\x22") {
 			odd = oddQuotes(clean, ends)
 		}
@@ -237,9 +261,9 @@ func outerTokens(clean string, allowLiteral bool) []token {
 		// Unsupported quoted local parts are opaque. Their punctuation
 		// must not change the nesting of subsequent references.
 		if allowLiteral && depth == 1 && i == start && c == '"' && !quoted {
-			if local := quotedID.FindString(clean[i:]); local != "" {
+			if end := quotedIDEnd(clean, i, ends); end > 0 {
 				depth = 0
-				i += len(local) - 1
+				i = end - 1
 				continue
 			}
 		}
