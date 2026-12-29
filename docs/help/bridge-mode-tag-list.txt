@@ -1,4 +1,8 @@
 Usage of tag list:
+  -prefix string
+    	case-insensitive name prefix
+  -query string
+    	case-insensitive substring in name, username or mailbox ID
 
 Bridge lists user keywords from INBOX. Local mode lists saved tags.
 In Bash, set BRIDGE_CONFIG and BRIDGE_STATE to absolute paths, BRIDGE_PROFILE to the profile

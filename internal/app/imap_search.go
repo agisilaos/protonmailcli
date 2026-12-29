@@ -46,6 +46,9 @@ func (a App) cmdSearchIMAP(route commandRoute, g globalOptions, cfg config.Confi
 		if err != nil {
 			return nil, false, cliError{exit: 4, code: "imap_search_failed", msg: err.Error()}
 		}
+		if route.plan != nil {
+			return route.imapView(items, mailbox, opts.sinceID), false, nil
+		}
 		return draftPage(items, mailbox, opts.sinceID, opts.cursor, opts.limit, false), false, nil
 	}
 	if action != "messages" {
@@ -71,6 +74,9 @@ func (a App) cmdSearchIMAP(route commandRoute, g globalOptions, cfg config.Confi
 	items, err := c.ListMessages(targetMailbox, criteria)
 	if err != nil {
 		return nil, false, cliError{exit: 4, code: "imap_search_failed", msg: err.Error()}
+	}
+	if route.plan != nil {
+		return route.imapView(items, targetMailbox, opts.sinceID), false, nil
 	}
 	return messagePage(items, targetMailbox, opts.sinceID, opts.cursor, opts.limit), false, nil
 }

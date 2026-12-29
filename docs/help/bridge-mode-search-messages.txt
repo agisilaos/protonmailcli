@@ -1,10 +1,16 @@
 Usage of search:
   -after string
     	on or after this day (YYYY-MM-DD or RFC3339)
+  -any value
+    	require at least one of these --match conditions (repeat)
   -before string
     	before this day (exclusive, YYYY-MM-DD or RFC3339)
   -cursor string
     	nextCursor from the same search criteria
+  -exclude value
+    	reject records matching any of these --match conditions (repeat)
+  -fields string
+    	return only comma-separated fields: id, date, to, subject, tags, body, from, uid, flags, message-id, in-reply-to, references
   -from string
     	from filter
   -has-tag string
@@ -13,16 +19,31 @@ Usage of search:
     	page size up to 500 (Bridge still fetches all matches) (default 50)
   -mailbox string
     	mailbox name (messages only)
+  -match value
+    	require all repeated conditions on decoded mail before paging (To only, UTC dates)
+    	Use a name alone: answered, deleted, draft, duplicate-to, external, flagged, has-link, missing-message-id, multi-domain, no-body, no-from, no-subject, plus-to, quoted, reply, seen, self-copy, undated
+    	Use name=value: body, body-regex, date-before, date-since, from-domain, from-is, from-name, from-regex, in-reply-to, max-bytes, max-line-over, max-to, message-id, min-bytes, min-lines, min-tags, min-to, participant, references, subject, subject-regex, tag, tag-regex, to-domain, to-is, to-regex, uid-max, weekday
+    	Try --match 'subject=invoice' --sort=-date --view snippet
+  -min-count int
+    	only groups with at least this many records (default 1)
   -query string
     	query
+  -report string
+    	summarize all matches instead of paging: count, summary, to, to-domain, tag, subject, day, month, weekday, hour, contacts, from, from-domain, route, flag, thread
   -since-id string
     	minimum UID (inclusive)
+  -sort string
+    	sort before paging, prefix with - for descending: date, subject, to, recipients, bytes, tags, from
   -subject string
     	subject filter
   -to string
     	to filter
+  -top int
+    	return the most frequent N groups
   -unread
     	only unread messages
+  -view string
+    	return a named view: ids, envelope, full, domains, addresses, lines, snippet, flags, metrics, body, thread
 
 Bridge searches INBOX unless you select another mailbox.
 Local --query matches subject, body and recipient addresses.

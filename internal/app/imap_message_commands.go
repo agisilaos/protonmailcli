@@ -43,6 +43,9 @@ func (a App) cmdMessageGetIMAP(route commandRoute, cfg config.Config, st *model.
 	if err != nil {
 		return nil, false, cliError{exit: 4, code: "imap_message_fetch_failed", msg: err.Error()}
 	}
+	if route.plan != nil {
+		return route.imapView([]bridge.DraftMessage{m}, mailbox, ""), false, nil
+	}
 	return messageGetResponse{
 		Message: messageRecord{
 			ID:      imapMessageIDForMailbox(mailbox, m.UID),

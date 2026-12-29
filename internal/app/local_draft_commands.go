@@ -5,6 +5,7 @@ import (
 	"sort"
 	"time"
 
+	"protonmailcli/internal/mailview"
 	"protonmailcli/internal/model"
 )
 
@@ -15,6 +16,9 @@ func (a App) cmdDraft(route commandRoute, g globalOptions, st *model.State) (any
 	case "create-many":
 		return a.cmdLocalDraftCreateMany(route.draftBatch, g, st)
 	case "list":
+		if route.plan != nil {
+			return route.localView(st), false, nil
+		}
 		return listLocalDrafts(st), false, nil
 	}
 	target, err := route.draftTarget()
@@ -41,6 +45,9 @@ func (a App) cmdDraft(route commandRoute, g globalOptions, st *model.State) (any
 		}
 		return localDraftResponse{Draft: d}, true, nil
 	default:
+		if route.plan != nil {
+			return route.plan.Run([]mailview.Record{localDraftRecord(d)}, ""), false, nil
+		}
 		return localDraftResponse{Draft: d}, false, nil
 	}
 }

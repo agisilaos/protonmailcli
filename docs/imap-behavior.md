@@ -51,8 +51,10 @@ An existing message with empty or incomplete content produces a decoding error.
 Server, transport, and decoding failures remain errors rather than being
 reported as absence.
 
-Bridge search and draft listing return pages in descending numeric UID order.
-The default page size is 50 and the maximum is 500. The cursor is an offset.
+Bridge search and draft listing default to descending numeric UID order.
+Opt-in [mail views](mail-views.md) filter and sort decoded records before
+paging. Reports cover the entire filtered set. Neither changes server fetches.
+The default page size for row output is 50 and the maximum is 500. The cursor is an offset.
 Reuse the returned `nextCursor` with the same criteria until it is absent or empty.
 Search applies the inclusive `--since-id` bound before counting rows and
 applying the cursor. Repeated UIDs count as separate rows, even when a page

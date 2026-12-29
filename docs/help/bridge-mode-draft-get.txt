@@ -1,6 +1,10 @@
 Usage of draft get:
   -draft-id string
     	draft id
+  -fields string
+    	return only comma-separated fields: id, date, to, subject, tags, body, from, uid, flags, message-id, in-reply-to, references
+  -view string
+    	return a named view: ids, envelope, full, domains, addresses, lines, snippet, flags, metrics, body, thread
 
 Copy the full --draft-id from draft list, including any mailbox prefix.
 In Bash, set BRIDGE_CONFIG and BRIDGE_STATE to absolute paths, BRIDGE_PROFILE to the profile

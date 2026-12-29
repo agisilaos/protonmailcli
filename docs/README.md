@@ -43,6 +43,8 @@ See [AGENTS.md](../AGENTS.md) for the development workflow and conventions.
   including stale pages that need manual removal.
 - `make help-script-test` checks stream capture, drift detection and cleanup.
 
+[Mail views and reports](mail-views.md) covers read-only filtering, output fields and grouping.
+
 ## Local verification
 
 - [Executable examples](../examples/README.md) let you practice local workflows and inspect the CLI results.

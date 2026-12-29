@@ -34,6 +34,7 @@ type workflowServer struct {
 	moveCompletionLost   bool
 	missing              bool
 	raw                  string
+	rawByUID, flagsByUID map[string]string
 	afterAppend          func()
 }
 
@@ -147,12 +148,15 @@ func newWorkflowServer(t *testing.T, s *workflowServer) imapTestEndpoint {
 							} else {
 								s.mu.Lock()
 								raw := s.raw
+								if override, ok := s.rawByUID[fields[3]]; ok {
+									raw = override
+								}
 								if s.numberFetches {
 									fetchIndex++
 									raw = fmt.Sprintf("Subject: row %d\r\n\r\nbody %d", fetchIndex, fetchIndex)
 								}
 								s.mu.Unlock()
-								fmt.Fprintf(c, "* 1 FETCH (UID %s FLAGS () BODY[] {%d}\r\n%s\r\n)\r\n%s OK fetched\r\n", fields[3], len(raw), raw, tag)
+								fmt.Fprintf(c, "* 1 FETCH (UID %s FLAGS (%s) BODY[] {%d}\r\n%s\r\n)\r\n%s OK fetched\r\n", fields[3], s.flagsByUID[fields[3]], len(raw), raw, tag)
 							}
 						case "MOVE":
 							if s.moveCompletionLost {

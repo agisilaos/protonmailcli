@@ -196,7 +196,7 @@ for account selection and password precedence.
 
 ### `bridge account list`
 
-- no flags
+- `--query <text>` filters usernames and `--active` keeps only the selected account. The top-level active username remains visible even when filtered out.
 - lists known usernames and the effective account in either credential mode
   (explicit selection, login username, then configured username)
 - Keychain login and migration remember usernames in the selected state file.
@@ -239,7 +239,8 @@ even when TCP checks fail. See [Bridge transport](config-and-transport.md).
 ### `draft list|get|delete`
 
 - Bridge `draft list` supports `--query`, `--from`, `--to`, `--after`, `--before`,
-  `--limit` and `--cursor`. Local `draft list` takes no flags.
+  `--limit` and `--cursor`. Local `draft list` accepts `--query`, `--limit` and `--cursor`.
+- Both listings accept [conditions, views and reports](mail-views.md). Both get commands accept `--view` or `--fields`.
 - Both `get` and `delete` require `--draft-id <id>`. See
   [scoped deletion](imap-behavior.md#scoped-deletion) for server requirements.
 
@@ -353,7 +354,12 @@ Bridge requires a source Message-ID for threading. See
 
 ### `search messages|drafts`
 
-The options below apply to Bridge. Local search supports `--query` only.
+Both backends support [mail views and reports](mail-views.md) with
+`--match`, `--any`, `--exclude`, `--sort`, `--view`, `--fields`, `--report`,
+`--min-count` and `--top`. These opt into a separate result shape. Local
+search also supports `--query`, `--limit` and `--cursor`.
+
+The following options apply to Bridge.
 See [validation order and pagination](imap-behavior.md#search-validation-order).
 
 - `--query <text>`
@@ -370,6 +376,11 @@ See [validation order and pagination](imap-behavior.md#search-validation-order).
 - `--mailbox <name>` (messages only)
 
 ### `mailbox list`
+
+Use `--query` for name or canonical ID substrings, `--prefix` for the
+start of the name, `--kind system|custom` and `--sort name` for ascending
+name order. Inventory text searches and prefixes ignore case. Filters
+combine with AND and the count reflects the resulting list.
 
 Bridge mailbox discovery accepts both unquoted and quoted names, including the mailbox marked for drafts.
 
@@ -399,12 +410,15 @@ Ambiguous mailbox lookups include shell-quoted exact names for a subsequent look
 
 | Command | Arguments |
 | --- | --- |
-| `tag list`, `filter list` | None |
+| `tag list` | `--query <substring>`, `--prefix <text>` |
+| `filter list` | `--query <name substring>`, `--contains <rule text substring>`, `--add-tag <exact tag>`, `--sort name\|created` |
 | `tag create` | `--name <name>` |
 | `tag add`, `tag remove` | `--message-id <id> --tag <name>` |
 | `filter create` | `--name <name> --contains <text> --add-tag <name>` |
 | `filter test`, `filter apply`, `filter delete` | `--filter-id <id>` |
 
+Tag and filter list searches ignore case except for the exact target tag.
+Filtered rules sort by name, or by oldest creation time with `--sort created`.
 Bridge `tag list` collects user keywords from INBOX. See
 [Bridge tags](imap-workflows.md#search-and-tags) and
 [local filters](local-command-behavior.md#local-search-and-filters).

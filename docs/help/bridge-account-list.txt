@@ -1,4 +1,8 @@
 Usage of bridge account list:
+  -active
+    	only the selected username
+  -query string
+    	case-insensitive substring in name, username or mailbox ID
 
 Read data.active in JSON for the effective Bridge username when one is selected.
 Example: PMAIL_USE_LOCAL_STATE=1 protonmailcli --config ./simulation.toml --state ./simulation.json --json bridge account list

@@ -1,6 +1,31 @@
 Usage of search:
+  -any value
+    	require at least one of these --match conditions (repeat)
+  -cursor string
+    	result offset with the same filters and order
+  -exclude value
+    	reject records matching any of these --match conditions (repeat)
+  -fields string
+    	return only comma-separated fields: id, date, to, subject, tags, body, updated, sent
+  -limit int
+    	page size (1–500, omit for all local matches)
+  -match value
+    	require all repeated conditions on decoded mail before paging (To only, UTC dates)
+    	Use a name alone: changed-after-send, duplicate-to, edited, has-link, multi-domain, no-body, no-subject, plus-to, quoted, undated
+    	Use name=value: body, body-regex, date-before, date-since, max-bytes, max-line-over, max-to, min-bytes, min-lines, min-tags, min-to, sent-since, subject, subject-regex, tag, tag-regex, to-domain, to-is, to-regex, updated-before, updated-since, weekday
+    	Try --match 'subject=invoice' --sort=-date --view snippet
+  -min-count int
+    	only groups with at least this many records (default 1)
   -query string
     	query
+  -report string
+    	summarize all matches instead of paging: count, summary, to, to-domain, tag, subject, day, month, weekday, hour
+  -sort string
+    	sort before paging, prefix with - for descending: date, subject, to, recipients, bytes, tags, updated
+  -top int
+    	return the most frequent N groups
+  -view string
+    	return a named view: ids, envelope, full, domains, addresses, lines, snippet, flags, metrics, body
 
 Search saved drafts. Bridge discovers the Drafts mailbox automatically.
 The --mailbox option belongs to search messages only.

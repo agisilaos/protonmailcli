@@ -99,6 +99,9 @@ func cmdBridge(route commandRoute, cfg config.Config, st *model.State) (any, boo
 			if _, ok := seen[u]; ok {
 				continue
 			}
+			if o := route.inventory; o != nil && (!o.includes(u) || o.active && active != u) {
+				continue
+			}
 			seen[u] = struct{}{}
 			out = append(out, bridgeAccountItem{
 				Username: u,

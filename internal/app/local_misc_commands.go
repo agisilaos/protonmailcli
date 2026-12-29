@@ -37,6 +37,7 @@ func (r commandRoute) filter(g globalOptions, st *model.State) (any, bool, error
 		for _, f := range st.Filters {
 			filters = append(filters, f)
 		}
+		filters = r.inventory.rules(filters)
 		return filterListResponse{Filters: filters, Count: len(filters)}, false, nil
 	case "create":
 		name := r.stringFlag("name")

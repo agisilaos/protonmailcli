@@ -2,6 +2,7 @@ package app
 
 import (
 	"protonmailcli/internal/config"
+	"protonmailcli/internal/mailview"
 	"protonmailcli/internal/model"
 )
 
@@ -15,6 +16,9 @@ func (a App) cmdMessage(route commandRoute, g globalOptions, cfg config.Config, 
 		m, ok := st.Messages[uid]
 		if !ok {
 			return nil, false, cliError{exit: 5, code: "not_found", msg: "message not found"}
+		}
+		if route.plan != nil {
+			return route.plan.Run([]mailview.Record{localMessageRecord(m)}, ""), false, nil
 		}
 		return localMessageGetResponse{Message: m}, false, nil
 	case "send":

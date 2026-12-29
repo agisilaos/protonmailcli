@@ -1,4 +1,12 @@
 Usage of filter list:
+  -add-tag string
+    	exact target tag
+  -contains string
+    	case-insensitive substring in the rule's match text
+  -query string
+    	case-insensitive substring in name, username or mailbox ID
+  -sort string
+    	order rules by name or created (oldest first)
 
 List local rules. Use the id of a returned filter as --filter-id.
 Example: PMAIL_USE_LOCAL_STATE=1 protonmailcli --config ./simulation.toml --state ./simulation.json filter list

@@ -28,6 +28,9 @@ search applies Unicode lowercase to both sides and preserves whitespace.
 Fields and successive addresses are separated by a single space, including
 the space after the body when the To list is empty. A query may span those
 boundaries. An empty query returns every record.
+Local `draft list --query` uses that same match. Both search commands and
+draft listing support [mail views and reports](mail-views.md). Local pages
+are unlimited by default. Local drafts have no sender field.
 
 `filter test` and `filter apply` search local messages. A filter matches a
 substring of the subject and body joined by one space, with Unicode lowercase

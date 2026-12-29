@@ -1,4 +1,8 @@
 Usage of tag list:
+  -prefix string
+    	case-insensitive name prefix
+  -query string
+    	case-insensitive substring in name, username or mailbox ID
 
 Bridge lists user keywords from INBOX. Local mode lists saved tags.
 Use separate config and state files for simulations. Replace any sample IDs.

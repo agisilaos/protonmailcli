@@ -107,6 +107,18 @@ protonmailcli --expect-account "${BRIDGE_ACCOUNT:?}" --json search messages --qu
 
 Pass `data.nextCursor` to `--cursor` with the same search criteria until the cursor is empty or absent.
 
+With the checkout build, [filter and summarize mail](docs/mail-views.md)
+before returning a page. For example, find drafts missing a subject or body,
+or rank sending domains in an invoice search.
+
+```bash
+./protonmailcli --json --expect-account "${BRIDGE_ACCOUNT:?}" search drafts --any no-subject --any no-body --fields id,subject
+./protonmailcli --json --expect-account "${BRIDGE_ACCOUNT:?}" search messages --query invoice --report from-domain --top 5
+```
+
+These options still fetch every server match. Views return `data.rows`
+or `data.ids`, and grouped reports return `data.groups`.
+
 <details>
 <summary>Try a search offline</summary>
 
@@ -124,7 +136,7 @@ This subshell enables local mode, initializes a temporary configuration once and
 )
 ```
 
-Local search supports only `--query`. The [filter commands](docs/local-command-behavior.md#local-search-and-filters) operate on local messages only.
+Local search also supports [conditions, views and reports](docs/mail-views.md). The [filter commands](docs/local-command-behavior.md#local-search-and-filters) operate on local messages only.
 
 </details>
 

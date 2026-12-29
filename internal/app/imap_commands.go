@@ -49,7 +49,7 @@ func (a App) imapTag(r commandRoute, g globalOptions, cfg config.Config, st *mod
 		if err != nil {
 			return nil, false, cliError{exit: 4, code: "imap_tag_list_failed", msg: err.Error()}
 		}
-		out := sortedUserKeywords(msgs)
+		out := r.inventory.tags(sortedUserKeywords(msgs))
 		return tagListResponse{Tags: out, Count: len(out), Source: "imap"}, false, nil
 	}
 	return updateIMAPTag(c, r.stringFlag("message-id"), r.stringFlag("tag"), r.action == "add", g.dryRun)

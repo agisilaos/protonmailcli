@@ -4,6 +4,8 @@ import (
 	"flag"
 	"fmt"
 	"strings"
+
+	"protonmailcli/internal/mailview"
 )
 
 // Help, validation and dispatch can share parsed flags within one invocation.
@@ -14,6 +16,7 @@ type leafCommand struct {
 	parsed   bool
 	path     string
 	parseErr error
+	options  *mailview.Options
 	setup    *setupFlags
 	commandFlags
 }
@@ -21,6 +24,8 @@ type leafCommand struct {
 // Build routes through leafCommand.route after validation. Handlers rely on
 // these bindings and never reconstruct account options from raw arguments.
 type commandFlags struct {
+	plan        *mailview.Plan
+	inventory   *inventoryFlags
 	flags       *flag.FlagSet
 	logoutYes   *bool
 	search      *imapSearchFlags
@@ -94,10 +99,40 @@ func (cmd *leafCommand) validateArguments() error {
 	if cmd.flags.NArg() != 0 {
 		return cliError{exit: 2, code: "usage_error", msg: "unexpected arguments: " + strings.Join(cmd.flags.Args(), " ")}
 	}
+	if cmd.options != nil {
+		plan, err := cmd.options.Compile(cmd.flags)
+		if err != nil {
+			return cliError{exit: 2, code: "validation_error", msg: err.Error()}
+		}
+		cmd.plan = plan
+	}
+	if cmd.inventory != nil {
+		if err := cmd.inventory.validate(cmd.path, cmd.flags); err != nil {
+			return cliError{exit: 2, code: "validation_error", msg: err.Error()}
+		}
+	}
 	return nil
 }
 
 func (cmd *leafCommand) bindFlags(path string) *flag.FlagSet {
+	fs := cmd.baseFlags(path)
+	switch path {
+	case "draft list", "search drafts", "search messages", "draft get", "message get":
+		if path == "draft list" && cmd.local {
+			fs.String("query", "", "search subject, body and To addresses")
+		}
+		cmd.options = mailview.Bind(fs, mailview.Scope{
+			Local:  cmd.local,
+			Drafts: path == "draft list" || path == "draft get" || path == "search drafts",
+			Single: strings.HasSuffix(path, " get"),
+		})
+	case "mailbox list", "filter list", "tag list", "bridge account list":
+		cmd.inventory = inventoryOptions(path, fs)
+	}
+	return fs
+}
+
+func (cmd *leafCommand) baseFlags(path string) *flag.FlagSet {
 	switch path {
 	case "setup":
 		fs, opts := newSetupFlags()

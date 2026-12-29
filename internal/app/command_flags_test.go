@@ -36,8 +36,8 @@ func TestMailFlagModeBoundaries(t *testing.T) {
 		{"message send", "smtp-password-file", true, true},
 		{"message send-many", "smtp-password-file", false, true},
 		{"message follow-up", "idempotency-key", true, true},
-		{"draft list", "limit", false, true},
-		{"search messages", "cursor", false, true},
+		{"draft list", "limit", true, true},
+		{"search messages", "cursor", true, true},
 	} {
 		for _, local := range []bool{false, true} {
 			want := tc.bridge

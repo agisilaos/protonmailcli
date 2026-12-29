@@ -16,6 +16,7 @@ func (r commandRoute) localTag(g globalOptions, st *model.State) (any, bool, err
 			list = append(list, name)
 		}
 		sort.Strings(list)
+		list = r.inventory.tags(list)
 		return tagListResponse{Tags: list, Count: len(list)}, false, nil
 	case "create":
 		name := r.stringFlag("name")

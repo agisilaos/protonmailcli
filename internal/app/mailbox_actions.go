@@ -25,13 +25,13 @@ func (a App) mailbox(r commandRoute, cfg config.Config, st *model.State) (any, b
 			{ID: "drafts", Name: "Drafts", Kind: "system", Count: len(st.Drafts)},
 			{ID: "sent", Name: "Sent", Kind: "system", Count: len(st.Messages)},
 		}
-		return mailboxAction(r.action, name, boxes, "local")
+		return mailboxAction(r.action, name, r.inventory.mailboxes(boxes), "local")
 	}
 	boxes, err := a.listIMAPMailboxes(cfg, st)
 	if err != nil {
 		return nil, false, err
 	}
-	return mailboxAction(r.action, name, boxes, "imap")
+	return mailboxAction(r.action, name, r.inventory.mailboxes(boxes), "imap")
 }
 
 func mailboxAction(action, name string, boxes []mailboxInfo, source string) (any, bool, error) {

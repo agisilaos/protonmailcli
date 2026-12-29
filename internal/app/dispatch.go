@@ -75,6 +75,9 @@ func (a App) dispatch(route commandRoute, g globalOptions, cfg config.Config, st
 		return a.cmdMessageIMAP(route, g, cfg, state)
 	case "search":
 		if route.local {
+			if route.plan != nil {
+				return route.localView(state), false, nil
+			}
 			return localSearch(action, route.stringFlag("query"), state)
 		}
 		return a.cmdSearchIMAP(route, g, cfg, state)
