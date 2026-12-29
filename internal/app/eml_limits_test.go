@@ -583,3 +583,9 @@ func TestEMLFoldedSchemes(t *testing.T) {
 		{"lists", "List-Help: <https:\r\n //a.example/a,(b>, <https:\r\n //b.example/c)>\r\n\r\nx", `"total":2`, 0},
 	})
 }
+func TestEMLLaterQuotes(t *testing.T) {
+	checkSavedMessages(t, []emlExample{
+		{"lists", "List-Unsubscribe: \"broken, <https://real.example>, \"label\" <mailto:a@b>\nList-Unsubscribe-Post: List-Unsubscribe=One-Click\n\nx", `"oneClick":true`, 0},
+		{"thread", "References: <bad\"@x> <real@example.org>\n\nx", "real@example.org", 0},
+	})
+}

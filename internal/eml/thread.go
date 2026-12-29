@@ -94,13 +94,18 @@ func commentEnds(s string) []int {
 }
 
 func hasClosingQuote(s string, start int, ends []int) bool {
-	afterEntry := false
+	afterEntry, separator := false, false
 	for i := start; i < len(s); i++ {
 		switch s[i] {
 		case '\\':
 			i++
 			continue
 		case '"':
+			// A quote after a separator that introduces more display text
+			// belongs to the next entry, not an earlier broken description.
+			if separator && i+1 < len(s) && !strings.ContainsRune(" \t,(<", rune(s[i+1])) {
+				return false
+			}
 			return true
 		case ' ', '\t':
 			continue
@@ -110,7 +115,8 @@ func hasClosingQuote(s string, start int, ends []int) bool {
 				continue
 			}
 		}
-		afterEntry = s[i] == ',' || s[i] == '>'
+		separator = s[i] == ','
+		afterEntry = separator || s[i] == '>'
 	}
 	return false
 }
@@ -167,7 +173,7 @@ func outerTokens(clean string, allowLiteral bool) []token {
 			depth = 0
 			afterComma = false
 		}
-		if c == '"' && (depth == 0 || allowLiteral) {
+		if c == '"' && depth == 0 {
 			if !quoted && !allowLiteral && !hasClosingQuote(clean, i+1, ends) {
 				// Discard the malformed entry up to the next list separator.
 				comma := strings.IndexByte(clean[i+1:], ',')
