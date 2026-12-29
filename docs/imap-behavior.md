@@ -88,7 +88,15 @@ The parser keeps the first usable body at each preference level. It skips
 transfer decoding for unsupported non-text content and leaves the body empty
 when there is no eligible part and no decoding error. After selecting plain
 text, it still reads the remaining multipart framing so a truncated part
-reports an error. These optimizations do not change the IMAP fetch size.
+reports an error.
+
+Full-message reads still fetch the entire IMAP literal. The decoder reads
+within that literal's byte count and streams unencoded multipart containers,
+including nested ones. Skipped attachments and epilogues are drained without
+keeping a copy of the message. Eligible base64 and quoted-printable parts
+retain their encoded bytes so malformed transfer data can still fall back to
+the original text. The client checks the response UID and tagged completion
+before returning a decoded result or MIME error.
 
 Regression tests use disposable in-process IMAP peers and synthetic messages.
 They do not require Bridge credentials, access real mailboxes, or deliver mail.

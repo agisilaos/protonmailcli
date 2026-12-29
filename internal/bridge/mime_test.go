@@ -11,6 +11,10 @@ import (
 	"testing"
 )
 
+func parseRawMessage(raw []byte, includeBody bool) (DraftMessage, error) {
+	return readMessage(bytes.NewReader(raw), len(raw), includeBody)
+}
+
 func BenchmarkMIME(b *testing.B) {
 	header := "From: Alex <alex@example.org>\r\nTo: me@example.org\r\nSubject: Report\r\nMIME-Version: 1.0\r\n"
 	attachment := "Content-Type: application/pdf\r\nContent-Transfer-Encoding: base64\r\nContent-Disposition: attachment; filename=report.pdf\r\n\r\n"

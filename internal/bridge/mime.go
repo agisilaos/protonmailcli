@@ -1,6 +1,7 @@
 package bridge
 
 import (
+	"bufio"
 	"bytes"
 	"encoding/base64"
 	"errors"
@@ -11,15 +12,18 @@ import (
 	"mime/quotedprintable"
 	"net/mail"
 	"strings"
+	"unicode/utf8"
 
 	"golang.org/x/text/encoding/ianaindex"
 )
 
-func parseRawMessage(raw []byte, includeBody bool) (DraftMessage, error) {
-	if len(raw) == 0 {
-		return DraftMessage{}, fmt.Errorf("empty message")
+var errEmptyMessage = errors.New("empty message")
+
+func readMessage(raw io.Reader, size int, includeBody bool) (DraftMessage, error) {
+	if size == 0 {
+		return DraftMessage{}, errEmptyMessage
 	}
-	m, err := mail.ReadMessage(bytes.NewReader(raw))
+	m, err := mail.ReadMessage(raw)
 	if err != nil {
 		return DraftMessage{}, err
 	}
@@ -33,7 +37,11 @@ func parseRawMessage(raw []byte, includeBody bool) (DraftMessage, error) {
 	}
 	var body string
 	if includeBody {
-		body, err = decodeMessageBody(m.Header, m.Body)
+		part, err := classifyBody(m.Header)
+		if err != nil {
+			return DraftMessage{}, err
+		}
+		body, _, err = part.decode(m.Body, size)
 		if err != nil {
 			return DraftMessage{}, err
 		}
@@ -115,29 +123,34 @@ func classifyBody(h mail.Header) (bodyPart, error) {
 	return part, nil
 }
 
-func decodeMessageBody(h mail.Header, body io.Reader) (string, error) {
-	part, err := classifyBody(h)
-	if err != nil || part.kind == ignoredBody {
-		return "", err
+// size is an upper bound for the top-level body. Nested parts have no
+// declared length. Limit speculative allocation based on the server's count.
+func (p bodyPart) decode(body io.Reader, size int) (string, bodyKind, error) {
+	if p.kind == ignoredBody {
+		return "", ignoredBody, nil
 	}
-	if part.kind == multipartBody && part.encoding != "base64" && part.encoding != "quoted-printable" {
-		text, _, err := readMultipart(body, part.boundary)
-		return text, err
+	if size > 4<<20 {
+		size = 0
 	}
-	data, err := io.ReadAll(body)
-	if err != nil {
-		return "", err
+	if p.encoding == "base64" || p.encoding == "quoted-printable" {
+		// A bad transfer encoding falls back to the original bytes. Only
+		// encoded candidates need replayable input.
+		var raw bytes.Buffer
+		raw.Grow(size + bytes.MinRead)
+		if _, err := raw.ReadFrom(body); err != nil {
+			return "", ignoredBody, err
+		}
+		decoded := decodeByTransferEncoding(p.encoding, raw.Bytes())
+		if p.kind != multipartBody && p.charset == "" {
+			return string(decoded), p.kind, nil
+		}
+		body = bytes.NewReader(decoded)
+		size = len(decoded)
 	}
-	text, _, err := part.decode(data)
-	return text, err
-}
-
-func (p bodyPart) decode(data []byte) (string, bodyKind, error) {
-	decoded := decodeByTransferEncoding(p.encoding, data)
 	if p.kind == multipartBody {
-		return readMultipart(bytes.NewReader(decoded), p.boundary)
+		return readMultipart(body, p.boundary)
 	}
-	text, err := decodeTextCharset(p.charset, decoded)
+	text, err := readText(p.charset, body, size)
 	return text, p.kind, err
 }
 
@@ -157,22 +170,17 @@ func readMultipart(body io.Reader, boundary string) (string, bodyKind, error) {
 		var part bodyPart
 		if selected != plainBody {
 			part, err = classifyBody(mail.Header(raw.Header))
-			if err != nil && firstError == nil {
-				firstError = err
-			}
 		}
-		// Drain even after a winning match so a truncated outer part still fails.
-		if part.kind == ignoredBody || part.kind == selected {
-			if _, err := io.Copy(io.Discard, raw); err != nil {
-				return "", ignoredBody, fmt.Errorf("read MIME body: %w", err)
-			}
-			continue
+		var text string
+		var kind bodyKind
+		if part.kind != ignoredBody && part.kind != selected {
+			text, kind, err = part.decode(raw, 0)
 		}
-		data, err := io.ReadAll(raw)
-		if err != nil {
-			return "", ignoredBody, fmt.Errorf("read MIME body: %w", err)
+		// Finish skipped parts and nested epilogues. A broken outer part
+		// is fatal even if a nested decoder already found usable text.
+		if _, readErr := io.Copy(io.Discard, raw); readErr != nil {
+			return "", ignoredBody, fmt.Errorf("read MIME body: %w", readErr)
 		}
-		text, kind, err := part.decode(data)
 		if err != nil {
 			if firstError == nil {
 				firstError = err
@@ -198,6 +206,10 @@ func decodeByTransferEncoding(encoding string, data []byte) []byte {
 			return out
 		}
 	case "base64":
+		if out, err := base64.StdEncoding.AppendDecode(nil, data); err == nil {
+			return out
+		}
+		// The streaming decoder also accepts some independently padded blocks.
 		out, err := io.ReadAll(base64.NewDecoder(base64.StdEncoding, bytes.NewReader(data)))
 		if err == nil {
 			return out
@@ -214,17 +226,26 @@ func charsetReader(charset string, input io.Reader) (io.Reader, error) {
 	return encoding.NewDecoder().Reader(input), nil
 }
 
-func decodeTextCharset(charset string, body []byte) (string, error) {
-	if charset == "" {
-		return string(body), nil
+func readText(charset string, body io.Reader, size int) (string, error) {
+	var text strings.Builder
+	text.Grow(size)
+	if charset == "" || strings.EqualFold(charset, "utf-8") {
+		if _, err := bufio.NewReaderSize(body, 512).WriteTo(&text); err != nil {
+			return "", err
+		}
+		if charset == "" || utf8.ValidString(text.String()) {
+			return text.String(), nil
+		}
+		// Preserve the charset decoder's handling of invalid UTF-8.
+		body = strings.NewReader(text.String())
+		text.Reset()
 	}
-	reader, err := charsetReader(charset, bytes.NewReader(body))
+	reader, err := charsetReader(charset, body)
 	if err != nil {
 		return "", err
 	}
-	decoded, err := io.ReadAll(reader)
-	if err != nil {
+	if _, err := bufio.NewReader(reader).WriteTo(&text); err != nil {
 		return "", fmt.Errorf("decode MIME charset %q: %w", charset, err)
 	}
-	return string(decoded), nil
+	return text.String(), nil
 }

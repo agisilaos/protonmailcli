@@ -123,7 +123,8 @@ func (c *IMAPClient) fetchUID(mailbox, uid string, kind fetchKind) (DraftMessage
 	if err := c.w.Flush(); err != nil {
 		return DraftMessage{}, err
 	}
-	var raw []byte
+	var msg DraftMessage
+	decodeErr := errEmptyMessage
 	var flags []string
 	fetched := false
 	for {
@@ -133,15 +134,22 @@ func (c *IMAPClient) fetchUID(mailbox, uid string, kind fetchKind) (DraftMessage
 		}
 		if strings.HasPrefix(line, "*") && strings.Contains(strings.ToUpper(line), "FETCH") {
 			metadata := line
-			var messageRaw []byte
+			responseUID := fetchResponseUID(line)
+			var candidate DraftMessage
+			var candidateErr error
 			hasLiteral := false
 			if lm := literalRe.FindStringSubmatch(line); len(lm) == 2 {
 				n, err := strconv.Atoi(lm[1])
 				if err != nil {
 					return DraftMessage{}, fmt.Errorf("invalid FETCH literal size: %w", err)
 				}
-				messageRaw = make([]byte, n)
-				if _, err := io.ReadFull(c.r, messageRaw); err != nil {
+				literal := &fetchLiteral{LimitedReader: io.LimitedReader{R: c.r, N: int64(n)}}
+				if responseUID == "" || responseUID == uid {
+					candidate, candidateErr = readMessage(literal, n, kind == fullMessage)
+				}
+				// Parsing may stop early. Finish exactly this literal before
+				// reading the suffix, even on a MIME error or unrelated UID.
+				if err := literal.finish(n); err != nil {
 					return DraftMessage{}, err
 				}
 				suffix, err := c.readLine()
@@ -149,12 +157,14 @@ func (c *IMAPClient) fetchUID(mailbox, uid string, kind fetchKind) (DraftMessage
 					return DraftMessage{}, err
 				}
 				metadata += " " + suffix
+				if responseUID == "" {
+					responseUID = fetchResponseUID(metadata)
+				}
 				hasLiteral = true
 			}
 			// Unsolicited flag updates may concern another UID or omit UID.
 			// UID can precede or follow the body literal in a FETCH response.
-			um := uidRe.FindStringSubmatch(flagsRe.ReplaceAllString(metadata, ""))
-			if len(um) != 2 || um[1] != uid {
+			if responseUID != uid {
 				continue
 			}
 			fetched = true
@@ -162,7 +172,7 @@ func (c *IMAPClient) fetchUID(mailbox, uid string, kind fetchKind) (DraftMessage
 				flags = strings.Fields(strings.TrimSpace(fm[1]))
 			}
 			if hasLiteral {
-				raw = messageRaw
+				msg, decodeErr = candidate, candidateErr
 			}
 			continue
 		}
@@ -171,9 +181,8 @@ func (c *IMAPClient) fetchUID(mailbox, uid string, kind fetchKind) (DraftMessage
 			if !fetched {
 				return DraftMessage{}, ErrMessageNotFound
 			}
-			msg, err := parseRawMessage(raw, kind == fullMessage)
-			if err != nil {
-				return DraftMessage{}, err
+			if decodeErr != nil {
+				return DraftMessage{}, decodeErr
 			}
 			msg.UID = uid
 			msg.Mailbox = mailbox
@@ -183,6 +192,45 @@ func (c *IMAPClient) fetchUID(mailbox, uid string, kind fetchKind) (DraftMessage
 			return DraftMessage{}, fmt.Errorf("imap fetch failed: %s", line)
 		}
 	}
+}
+
+func fetchResponseUID(metadata string) string {
+	// Keywords inside FLAGS can themselves look like "UID 41".
+	if match := uidRe.FindStringSubmatch(flagsRe.ReplaceAllString(metadata, "")); len(match) == 2 {
+		return match[1]
+	}
+	return ""
+}
+
+// A parser may wrap or suppress a transport error. Keep it separate from
+// candidate decoding errors, which only matter for a matching UID and tagged OK.
+type fetchLiteral struct {
+	io.LimitedReader
+	err error
+}
+
+func (l *fetchLiteral) Read(p []byte) (int, error) {
+	if l.err != nil {
+		return 0, l.err
+	}
+	n, err := l.LimitedReader.Read(p)
+	if l.N > 0 {
+		l.err = err
+	}
+	return n, err
+}
+
+func (l *fetchLiteral) finish(size int) error {
+	if l.N > 0 && l.err == nil {
+		// Read records premature EOF even though io.Copy treats it as success.
+		if _, err := io.Copy(io.Discard, l); err != nil {
+			return err
+		}
+	}
+	if l.err == io.EOF && l.N < int64(size) {
+		return io.ErrUnexpectedEOF
+	}
+	return l.err
 }
 
 func uidInt(uid string) int {

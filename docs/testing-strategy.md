@@ -44,6 +44,12 @@ cover documentation and session tooling. JSON fixtures live in `tests/contracts/
 - `internal/store/` exercises permissions, writer locks and checkpoint durability.
 - `internal/config/` and `internal/output/` cover TOML precedence and output contracts.
 
+For MIME changes, run `go test ./internal/bridge -run 'TestMIME'` and
+`go test ./internal/bridge -run '^$' -bench '^BenchmarkMIMEStream$' -benchmem`.
+The benchmark measures decoding and in-memory UID FETCH separately. The
+latter includes draining the entire literal, even for an attachment-only
+message. Both exclude network and process startup.
+
 When changing command I/O, run the app tests with the race detector.
 The concurrency tests give overlapping `Run` calls separate streams and check
 that help, batch input, confirmation decisions and warnings stay with the
