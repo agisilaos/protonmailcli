@@ -45,6 +45,7 @@ See [AGENTS.md](../AGENTS.md) for the development workflow and conventions.
 
 ## Local verification
 
+- [Executable examples](../examples/README.md) let you practice local workflows and inspect the CLI results.
 - [Development sessions](development-sessions.md) covers new chats, worktrees,
   direct landing, hooks, pruning and archived session refs.
 - `python3 -B scripts/install-hooks.py` installs the pre-commit and commit-msg

@@ -26,6 +26,8 @@ echo "[verify] checking worktree session fixtures"
 make session-script-test
 echo "[verify] checking docs and help"
 make docs-check
+echo "[verify] running local examples"
+make examples-check
 echo "[verify] running isolated local-state agent smoke"
 ./scripts/smoke-agent.sh
 echo "[verify] passed"

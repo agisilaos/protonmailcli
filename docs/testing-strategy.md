@@ -12,7 +12,19 @@ Unix terminal tests use `python3` on `PATH`.
 | `make docs-check` | README contract, local references, release commands and generated help |
 | `make help-script-test` | Help generation, cleanup, failure cases and executable documentation examples |
 | `make session-script-test` | Worktree, review, landing and recovery tooling |
-| `scripts/smoke-agent.sh` | Local-state commands with a send preview |
+| `make examples-check` | Workbook runner tests and all 80 local exercises |
+| `scripts/smoke-agent.sh` | Isolated setup, JSON and plain draft reads, and a send preview |
+
+## Executable examples
+
+[Run the workbook](../examples/README.md) to trace a single local scenario.
+The smoke check and workbook use the [same sandbox](../examples/sandbox.py).
+They build the current source with the usual Go environment. CLI calls get
+a private home and working directory, explicit configuration and state, and
+`PMAIL_USE_LOCAL_STATE=1`. Each call has a 30-second timeout. The smoke check
+uses the ID returned by draft creation, verifies both output formats, and
+compares state bytes across a send preview. The workbook also exercises
+simulated writes. Neither exercises Bridge, Keychain or actual delivery.
 
 ## What the tests protect
 

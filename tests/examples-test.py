@@ -1,0 +1,169 @@
+"""Regression checks for the executable workbook and the smoke harness."""
+
+import contextlib
+import io
+import json
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+import unittest
+from unittest.mock import patch
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "examples"))
+from sandbox import Sandbox, check
+import run
+import accounts
+import smoke
+
+
+def result(data, *, ok=True):
+    return subprocess.CompletedProcess([], 0, json.dumps({"ok": ok, "data": data, "meta": {}}).encode(), b"")
+
+
+class SandboxTests(unittest.TestCase):
+    def setUp(self):
+        work = tempfile.TemporaryDirectory()
+        self.addCleanup(work.cleanup)
+        self.box = Sandbox(Path("unused"), Path(work.name))
+
+    def test_reject_incorrect_setup_target_or_status(self):
+        self.box.config.touch()
+        for data in ({"configured": False, "configPath": "config.toml"},
+                     {"configured": True, "configPath": "different.toml"}):
+            with patch("subprocess.run", return_value=result(data)), self.assertRaises(AssertionError):
+                self.box.setup()
+
+    def test_port_example_checks_the_cause(self):
+        self.box.config.touch()
+        with patch.object(self.box, "setup"), patch.object(self.box, "call",
+                side_effect=[{"message": "unrelated validation failure"}, {"username": "demo@example.invalid"}]):
+            with self.assertRaises(AssertionError):
+                accounts.ex06(self.box)
+
+    def test_smoke_detects_wrong_preview_id_and_state_changes(self):
+        draft = {"id": "d_1", "body": "Hello from smoke test\nSecond line\twith a tab\n",
+                 "subject": "smoke", "to": ["reader@example.invalid"]}
+        created = {"source": "local", "createPath": "local_state", "draft": draft}
+        for issue in ("id", "state"):
+            self.box.state.write_bytes(b"before")
+
+            def respond(*args, **kwargs):
+                if "--dry-run" not in args:
+                    return created
+                if issue == "state":
+                    self.box.state.write_bytes(b"after")
+                return {"action": "send", "source": "local", "sendPath": "local_state",
+                        "draftId": "wrong" if issue == "id" else draft["id"],
+                        "dryRun": True, "wouldSend": True}
+
+            with self.subTest(issue=issue), patch.object(self.box, "setup"), \
+                    patch.object(self.box, "call", side_effect=respond), self.assertRaises(AssertionError):
+                smoke.smoke(self.box)
+
+    def test_isolation(self):
+        with patch.dict("os.environ", {"PMAIL_USE_LOCAL_STATE": "0", "PMAIL_OUTPUT": "invalid",
+                                       "PMAIL_TIMEOUT": "invalid", "PMAIL_SMTP_PASSWORD": "fake"}):
+            with patch("subprocess.run", return_value=result({})) as invoke:
+                self.box.call("draft", "list")
+        args, kwargs = invoke.call_args
+        self.assertIn("--no-input", args[0])
+        self.assertEqual(kwargs["cwd"], self.box.folder)
+        self.assertEqual(kwargs["input"], b"")
+        self.assertGreater(kwargs["timeout"], 0)
+        env = kwargs["env"]
+        self.assertEqual({k: v for k, v in env.items() if k.startswith("PMAIL_")},
+                         {"PMAIL_USE_LOCAL_STATE": "1"})
+        for key in ("HOME", "XDG_DATA_HOME", "XDG_CONFIG_HOME"):
+            self.assertTrue(Path(env[key]).is_relative_to(self.box.folder))
+
+    def test_false_success_and_wrong_backend(self):
+        for response in (result({"nested": {"ok": True}}, ok=False),
+                         result({"source": "imap"}), result({"sendPath": "smtp"}),
+                         result({"results": [{"createPath": "imap"}]})):
+            with self.subTest(response=response), patch("subprocess.run", return_value=response):
+                with self.assertRaises(AssertionError):
+                    self.box.call("draft", "list")
+
+    def test_plain_is_one_record(self):
+        bad = subprocess.CompletedProcess([], 0, b'ok\ttrue\tdata\t{}\nextra\n', b"")
+        with patch("subprocess.run", return_value=bad), self.assertRaises(AssertionError):
+            self.box.call("draft", "list", plain=True)
+
+    def test_wrong_exit_and_wrong_code(self):
+        result = subprocess.CompletedProcess([], 2, b'{"ok":false,"error":{"code":"usage_error"},"meta":{}}', b"")
+        with patch("subprocess.run", return_value=result):
+            with self.assertRaises(AssertionError):
+                self.box.call("draft", "list")
+            with self.assertRaises(AssertionError):
+                self.box.call("draft", "list", status=2, error="validation_error")
+
+    def test_private_input_is_redacted(self):
+        self.box.write("synthetic.txt", "fake-only", private=True)
+        self.assertNotIn("fake-only", json.dumps(self.box.steps))
+        self.assertEqual((self.box.folder / "synthetic.txt").stat().st_mode & 0o777, 0o600)
+
+    def test_boolean_is_not_a_number(self):
+        with self.assertRaises(AssertionError):
+            check(1, True)
+
+
+class WorkbookTests(unittest.TestCase):
+    def invoke(self, *args):
+        with patch.object(sys, "argv", ["run.py", *args]), contextlib.redirect_stdout(io.StringIO()) as out:
+            code = run.main()
+        return code, out.getvalue()
+
+    def test_missing_go_has_a_short_error(self):
+        with patch("subprocess.run", side_effect=FileNotFoundError("missing go")), \
+                contextlib.redirect_stderr(io.StringIO()) as err:
+            self.assertEqual(self.invoke("01"), (1, ""))
+        self.assertIn("missing go", err.getvalue())
+
+    def test_selection_before_build(self):
+        with patch("subprocess.run") as build:
+            code, out = self.invoke("--list", "RePlAy")
+            self.assertEqual(code, 0)
+            self.assertIn("76 ", out)
+            self.assertNotIn("01  accounts", out)
+            for args in (("99",), ("--list", "absent-token"), ("01", "--check")):
+                with self.assertRaises(SystemExit), contextlib.redirect_stderr(io.StringIO()):
+                    self.invoke(*args)
+            build.assert_not_called()
+
+    def test_chapter_builds_once_and_preserves_numbers(self):
+        with patch("subprocess.run", return_value=result({})) as build, \
+                patch("run.run", side_effect=lambda binary, number, item: number):
+            code, out = self.invoke("--chapter", "compose", "--format", "json")
+        self.assertEqual(code, 0)
+        self.assertEqual(json.loads(out), [str(i) for i in range(11, 21)])
+        build.assert_called_once()
+
+    def test_bulk_reports_multiple_failures(self):
+        def execute(binary, number, item):
+            if number == "01":
+                raise subprocess.TimeoutExpired("synthetic command", 30)
+            if number == "80":
+                raise AttributeError("unexpected data shape")
+        with patch("subprocess.run", return_value=result({})), patch("run.run", side_effect=execute), \
+                contextlib.redirect_stderr(io.StringIO()) as err:
+            code, out = self.invoke("--check", "--format", "json")
+        self.assertEqual((code, out), (1, ""))
+        self.assertIn("timed out", err.getvalue())
+        self.assertIn("unexpected data shape", err.getvalue())
+        self.assertIn("Failed examples: 01, 80", err.getvalue())
+
+    def test_markdown_explains_inputs_and_status(self):
+        box = Sandbox(Path("unused"), Path("."))
+        with patch("subprocess.run", return_value=result({"count": 0})):
+            box.call("draft", "list", stdin="demo")
+        report = {"id": "01", "title": "List", "description": "Count", "steps": box.steps}
+        with patch("subprocess.run", return_value=result({})), patch("run.run", return_value=report):
+            code, out = self.invoke("01", "--format", "markdown")
+        self.assertEqual(code, 0)
+        for text in ("## 01", "PMAIL_USE_LOCAL_STATE=1", 'Stdin "demo"', "Exit 0", '"count": 0'):
+            self.assertIn(text, out)
+
+
+if __name__ == "__main__":
+    unittest.main()

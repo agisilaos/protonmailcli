@@ -33,6 +33,17 @@ Run `./protonmailcli` from that directory to use the checkout binary. The quick 
 
 ## Usage
 
+### Try it without Bridge
+
+From a source checkout with Go and Python 3.9 or newer, run a
+[local example](examples/README.md). Each exercise uses fresh temporary files
+and synthetic mail. Example 25 compares a proposed draft edit with the saved draft.
+
+```sh
+python3 examples/run.py --list
+python3 examples/run.py 25
+```
+
 ### Setup
 
 If you already have a working configuration, skip to [Check mailbox access](#check-mailbox-access). Setup writes a new configuration. [Review your settings](docs/config-and-security.md#setup) before replacing an existing file.

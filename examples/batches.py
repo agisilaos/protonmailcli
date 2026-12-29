@@ -1,0 +1,222 @@
+"""Item keys, partial results and replay in local state only."""
+
+import json
+
+from drafts import create, get
+from sandbox import OTHER, TO, check, lesson
+
+
+def proposals():
+    return [
+        {"to": [TO], "subject": "Agenda", "body": "Morning", "idempotency_key": "draft-a"},
+        {"to": [OTHER], "subject": "Notes", "body": "Afternoon", "idempotency_key": "draft-b"},
+    ]
+
+
+def batch(s, items, *, send=False, dry=False, status=0):
+    action = ("message", "send-many") if send else ("draft", "create-many")
+    options = ["--dry-run"] if dry else []
+    result = s.call(*options, *action, "--stdin", stdin=json.dumps(items), status=status)
+    rows = result["results"]
+    check(result["count"], len(items))
+    check([row["index"] for row in rows], list(range(len(items))))
+    check(result["source"], "local")
+    failures = sum(row["ok"] is False for row in rows)
+    check(result["failed"], failures)
+    check(result["success"], len(items) - failures)
+    check(0 if not failures else 1 if failures == len(items) else 10, status)
+    return rows
+
+
+def send_row(key, receipt):
+    return {"draft_id": key, "confirm_send": key, "idempotency_key": receipt}
+
+
+def prepare(s):
+    rows = batch(s, proposals())
+    return [send_row(row["draftId"], f"send-{row['index']}") for row in rows]
+
+
+@lesson("Draft batch file", "Create two drafts from a file and map returned row IDs to subjects.")
+def ex61(s):
+    items = proposals()
+    s.write("drafts.json", json.dumps(items))
+    result = s.call("draft", "create-many", "--file", "drafts.json")
+    check(result["success"], 2)
+    for row in result["results"]:
+        check(get(s, row["draftId"])["subject"], items[row["index"]]["subject"])
+
+
+@lesson("Mixed body inputs", "Combine inline and file-backed bodies in one manifest.")
+def ex62(s):
+    s.write("notes.txt", "File notes")
+    items = [proposals()[0], {"to": [OTHER], "subject": "Notes", "body_file": "notes.txt"}]
+    rows = batch(s, items)
+    check([get(s, row["draftId"])["body"] for row in rows], ["Morning", "File notes"])
+
+
+@lesson("Body via pipe", "Read a single body from stdin with the manifest in a file.")
+def ex63(s):
+    s.write("drafts.json", json.dumps([{"to": [TO], "subject": "Meeting", "body_file": "-"}]))
+    result = s.call("draft", "create-many", "--file", "drafts.json", stdin="From the pipe\n")
+    check(get(s, result["results"][0]["draftId"])["body"], "From the pipe\n")
+
+
+@lesson("Manifest via pipe", "Read the manifest from --file - and check recipient lists.")
+def ex64(s):
+    result = s.call("draft", "create-many", "--file", "-", stdin=json.dumps(proposals()))
+    check([get(s, row["draftId"])["to"] for row in result["results"]], [[TO], [OTHER]])
+
+
+@lesson("Batch preview", "Inspect per-row preview results without creating drafts.")
+def ex65(s):
+    rows = batch(s, proposals(), dry=True)
+    for row in rows:
+        check(row["dryRun"], True)
+        check("draftId" in row, False)
+    check(s.call("draft", "list")["count"], 0)
+
+
+@lesson("Reject an invalid row", "Inspect an all-invalid draft batch and recover the row error.")
+def ex66(s):
+    rows = batch(s, [{"to": [], "subject": "Meeting", "body": "Details"}], status=1)
+    check(rows[0]["errorCode"], "validation_error")
+    check(rows[0]["error"], "missing to")
+    check(s.call("draft", "list")["count"], 0)
+
+
+@lesson("Repair a partial batch", "Fix a missing file and retry with keyed successful rows preserved.")
+def ex67(s):
+    items = [proposals()[0], {"to": [OTHER], "subject": "Notes", "body_file": "later.txt",
+                              "idempotency_key": "draft-later"}]
+    partial = batch(s, items, status=10)
+    check(partial[1]["errorCode"], "validation_error")
+    s.write("later.txt", "Recovered body")
+    repaired = batch(s, items)
+    check(repaired[0]["draftId"], partial[0]["draftId"])
+    check(get(s, repaired[1]["draftId"])["body"], "Recovered body")
+    check(s.call("draft", "list")["count"], 2)
+
+
+@lesson("Reorder keyed drafts", "Confirm replay returns the original IDs at the new indices.")
+def ex68(s):
+    first = batch(s, proposals())
+    second = batch(s, proposals()[::-1])
+    check([r["draftId"] for r in second], [r["draftId"] for r in reversed(first)])
+    check(s.call("draft", "list")["count"], 2)
+
+
+@lesson("Changed file conflict", "Detect different body content under a saved draft item key.")
+def ex69(s):
+    items = [{"to": [TO], "subject": "Notes", "body_file": "notes.txt", "idempotency_key": "notes"}]
+    s.write("notes.txt", "Original")
+    saved = batch(s, items)
+    s.write("notes.txt", "Changed")
+    check(batch(s, items, status=1)[0]["errorCode"], "idempotency_conflict")
+    check(get(s, saved[0]["draftId"])["body"], "Original")
+
+
+@lesson("Preview then create", "Confirm a batch preview does not reserve item keys.")
+def ex70(s):
+    items = proposals()
+    batch(s, items, dry=True)
+    items[0]["body"] = "Updated after preview"
+    rows = batch(s, items)
+    check(get(s, rows[0]["draftId"])["body"], items[0]["body"])
+
+
+@lesson("Prepare a send manifest", "Build confirmation pairs from draft creation results.")
+def ex71(s):
+    items = prepare(s)
+    rows = batch(s, items, send=True, dry=True)
+    for row in rows:
+        check(row["draftId"], items[row["index"]]["confirm_send"])
+        check(row["dryRun"], True)
+    check(s.call("search", "messages")["count"], 0)
+
+
+@lesson("Inspect a local send batch", "Verify two simulated deliveries through message search.")
+def ex72(s):
+    items = prepare(s)
+    batch(s, items, send=True)
+    messages = s.call("search", "messages")["messages"]
+    check(sorted(m["draftId"] for m in messages), sorted(item["draft_id"] for item in items))
+
+
+@lesson("Omitted confirmation", "Inspect a row-level error before correcting a missing token.")
+def ex73(s):
+    item = send_row(create(s), "send")
+    missing = {"draft_id": item["draft_id"], "idempotency_key": "send"}
+    failed = batch(s, [missing], send=True, status=1)
+    check(failed[0]["errorCode"], "validation_error")
+    check(s.call("search", "messages")["count"], 0)
+    batch(s, [item], send=True)
+    check(s.call("search", "messages")["count"], 1)
+
+
+@lesson("Duplicate rows", "Reuse the same send item key twice within one local manifest and verify one saved message.")
+def ex74(s):
+    item = send_row(create(s), "one")
+    rows = batch(s, [item, item], send=True)
+    check(rows[0]["sentAt"], rows[1]["sentAt"])
+    check(s.call("search", "messages")["count"], 1)
+
+
+@lesson("Retry failed sends", "Retry only an undispatched failed local row and verify final message count.")
+def ex75(s):
+    items = prepare(s)
+    items[1]["confirm_send"] = "wrong"
+    partial = batch(s, items, send=True, status=10)
+    check(partial[1]["errorCode"], "confirmation_required")
+    check(s.call("search", "messages")["count"], 1)
+    items[1]["confirm_send"] = items[1]["draft_id"]
+    batch(s, [items[1]], send=True)
+    messages = s.call("search", "messages")["messages"]
+    check(sorted(m["draftId"] for m in messages), sorted(i["draft_id"] for i in items))
+
+
+@lesson("Replay a send batch", "Verify saved row receipts prevent repeated simulated delivery.")
+def ex76(s):
+    items = prepare(s)
+    first = batch(s, items, send=True)
+    check(batch(s, items, send=True), first)
+    check(s.call("search", "messages")["count"], 2)
+
+
+@lesson("Changed draft conflict", "Reject a reused send key after a saved draft edit.")
+def ex77(s):
+    key = create(s)
+    items = [send_row(key, "send")]
+    batch(s, items, send=True)
+    s.call("draft", "update", "--draft-id", key, "--body", "Changed")
+    retry = batch(s, items, send=True, status=1)
+    check(retry[0]["errorCode"], "idempotency_conflict")
+    check(s.call("search", "messages")["count"], 1)
+
+
+@lesson("Validate before replay", "Show a saved send receipt cannot bypass row confirmation.")
+def ex78(s):
+    item = send_row(create(s), "send")
+    batch(s, [item], send=True)
+    item["confirm_send"] = "mismatch"
+    retry = batch(s, [item], send=True, status=1)
+    check(retry[0]["errorCode"], "confirmation_required")
+    check(s.call("search", "messages")["count"], 1)
+
+
+@lesson("Key scope collision", "Reject reuse of a draft item key for a send item.")
+def ex79(s):
+    draft = proposals()[0]
+    saved = batch(s, [draft])[0]
+    item = send_row(saved["draftId"], draft["idempotency_key"])
+    check(batch(s, [item], send=True, status=1)[0]["errorCode"], "idempotency_conflict")
+    check(s.call("search", "messages")["count"], 0)
+
+
+@lesson("Reordered send replay", "Reconcile returned row positions with their original draft IDs after reordering.")
+def ex80(s):
+    items = prepare(s)
+    first = batch(s, items, send=True)
+    reordered = batch(s, items[::-1], send=True)
+    check([r["draftId"] for r in reordered], [r["draftId"] for r in reversed(first)])
+    check(s.call("search", "messages")["count"], 2)

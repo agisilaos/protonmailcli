@@ -1,4 +1,4 @@
-.PHONY: build test vet fmt fmt-check verify check-help update-help help-script-test session-script-test docs-check changelog-context release-check release-check-ci release release-dry-run
+.PHONY: build test vet fmt fmt-check verify examples-check check-help update-help help-script-test session-script-test docs-check changelog-context release-check release-check-ci release release-dry-run
 
 build:
 	go build -o protonmailcli ./cmd/protonmailcli
@@ -17,6 +17,10 @@ fmt-check:
 
 verify:
 	./scripts/verify.sh
+
+examples-check:
+	python3 -B tests/examples-test.py
+	python3 -B examples/run.py --check
 
 check-help:
 	./scripts/check-help.sh
