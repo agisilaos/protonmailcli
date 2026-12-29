@@ -561,3 +561,9 @@ func TestEMLQuotedSeparatorNotes(t *testing.T) {
 		{"lists", "List-Unsubscribe: \"broken, <https://real.example>, (see \"notes\", text)\nList-Unsubscribe-Post: List-Unsubscribe=One-Click\n\nx", `"oneClick":true`, 0},
 	})
 }
+func TestEMLInertCommentAndOpenLiteral(t *testing.T) {
+	checkSavedMessages(t, []emlExample{
+		{"lists", "List-Unsubscribe: <mailto:broken, (see >, <https://old.example>) <http://real.example>\nList-Unsubscribe-Post: List-Unsubscribe=One-Click\n\nx", `"oneClick":false`, 0},
+		{"thread", "References: <bad@[oops> <real@example.org>\n\nx", "real@example.org", 0},
+	})
+}

@@ -54,38 +54,28 @@ func commentEnds(s string) []int {
 	}
 	ends := make([]int, len(s))
 	stack := []int{}
+	lastOpen, lastClose := -1, -1
 	for i := 0; i < len(s); i++ {
 		switch s[i] {
 		case '\\':
 			i++
+		case '<':
+			lastOpen = i
+		case '>':
+			lastClose = i
 		case '(':
 			stack = append(stack, i)
 		case ')':
 			if len(stack) > 0 {
 				j := stack[len(stack)-1]
 				stack = stack[:len(stack)-1]
-				ends[j] = i
+				if lastOpen < j || lastClose > lastOpen {
+					ends[j] = i
+				}
 			}
 		}
 	}
 	return ends
-}
-
-// Skip complete nested comments and whitespace at a list boundary.
-func afterComments(s string, ends []int, start int) int {
-	for i := start; i < len(s); i++ {
-		switch s[i] {
-		case ' ', '\t':
-			continue
-		case '(':
-			if ends[i] > 0 {
-				i = ends[i]
-				continue
-			}
-		}
-		return i
-	}
-	return len(s)
 }
 
 func hasClosingQuote(s string, start int, ends []int) bool {
@@ -101,13 +91,6 @@ func hasClosingQuote(s string, start int, ends []int) bool {
 			continue
 		case '(':
 			if afterEntry && ends[i] > 0 {
-				// If the matching parenthesis belongs to a later URL,
-				// this opener is literal prose. Otherwise skip the comment
-				// including quoted text, commas and any nested comments.
-				segment := s[i:ends[i]]
-				if strings.LastIndexByte(segment, '<') > strings.LastIndexByte(segment, '>') {
-					continue
-				}
 				i = ends[i]
 				continue
 			}
@@ -117,22 +100,11 @@ func hasClosingQuote(s string, start int, ends []int) bool {
 	return false
 }
 
-// A closing delimiter followed by a list separator ends this URL even
-// when parentheses in the URL would pair with a different entry.
-func completeTarget(s string, ends []int, start int) bool {
-	n := strings.IndexAny(s[start:], "<>\r\n\"")
-	if n < 0 || s[start+n] != '>' {
-		return false
-	}
-	next := afterComments(s, ends, start+n+1)
-	return next == len(s) || s[next] == ','
-}
-
 func outerTokens(clean string, allowLiteral bool) []token {
 	out := []token{}
 	depth, start, comment := 0, 0, 0
 	afterComma := false
-	complete := false
+	lastLiteralEnd := strings.LastIndexByte(clean, ']')
 	ends := commentEnds(clean)
 	quoted, escaped, literal := false, false, false
 	for i := 0; i < len(clean); i++ {
@@ -167,8 +139,8 @@ func outerTokens(clean string, allowLiteral bool) []token {
 				comment = 1
 				continue
 			}
-			if afterComma && !complete && ends[i] > 0 {
-				i = afterComments(clean, ends, ends[i]+1) - 1
+			if afterComma && ends[i] > 0 {
+				i = ends[i]
 				continue
 			}
 		}
@@ -197,7 +169,7 @@ func outerTokens(clean string, allowLiteral bool) []token {
 			continue
 		}
 		if allowLiteral && c == '[' && depth > 0 && clean[i-1] == '@' {
-			literal = true
+			literal = i < lastLiteralEnd
 			continue
 		}
 		if afterComma && (c == ' ' || c == '\t') {
@@ -214,7 +186,7 @@ func outerTokens(clean string, allowLiteral bool) []token {
 			}
 			if depth == 0 {
 				start = i + 1
-				complete = !allowLiteral && completeTarget(clean, ends, start)
+
 			}
 			depth++
 		case '>':
