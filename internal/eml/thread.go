@@ -10,14 +10,15 @@ import (
 	"time"
 )
 
-var bracketed = regexp.MustCompile("\"(?:[^\"\\\\]|\\\\.)*\"|<([^<>[:space:]]+)>")
+type token struct {
+	start int
+	value string
+}
 
 func angleValues(s string) []string {
 	values := []string{}
-	for _, m := range bracketed.FindAllStringSubmatch(withoutComments(s), -1) {
-		if m[1] != "" {
-			values = append(values, m[1])
-		}
+	for _, t := range outerTokens(withoutComments(s), false) {
+		values = append(values, t.value)
 	}
 	return values
 }
@@ -32,8 +33,16 @@ var messageID = regexp.MustCompile("^" + dotAtom + "@(?:" + dotAtom + "|\\[[\\x2
 // Only complete outer tokens participate in threading. A domain literal
 // can contain angle brackets and quotes that are not delimiters.
 func ids(value string) []string {
-	clean := withoutComments(value)
 	out := []string{}
+	for _, t := range outerTokens(withoutComments(value), true) {
+		if messageID.MatchString(t.value) {
+			out = append(out, t.value)
+		}
+	}
+	return out
+}
+func outerTokens(clean string, allowLiteral bool) []token {
+	out := []token{}
 	depth, start := 0, 0
 	quoted, escaped, literal := false, false, false
 	for i := 0; i < len(clean); i++ {
@@ -59,7 +68,7 @@ func ids(value string) []string {
 		if quoted {
 			continue
 		}
-		if c == '[' && depth > 0 && clean[i-1] == '@' {
+		if allowLiteral && c == '[' && depth > 0 && clean[i-1] == '@' {
 			literal = true
 			continue
 		}
@@ -74,8 +83,8 @@ func ids(value string) []string {
 				continue
 			}
 			depth--
-			if depth == 0 && (i+1 == len(clean) || clean[i+1] != '>') && messageID.MatchString(clean[start:i]) {
-				out = append(out, clean[start:i])
+			if depth == 0 && (i+1 == len(clean) || clean[i+1] != '>') && i > start && (allowLiteral || !strings.ContainsAny(clean[start:i], "<>\\\" \t\r\n")) {
+				out = append(out, token{start - 1, clean[start:i]})
 			}
 		}
 	}
@@ -221,21 +230,23 @@ func mailTarget(u *url.URL) (string, string, bool) {
 		recipients = append(recipients, address)
 	}
 	subject := ""
-	for pair := range strings.SplitSeq(u.RawQuery, "&") {
-		name, value, ok := strings.Cut(pair, "=")
-		key, err := url.PathUnescape(name)
-		if !ok || err != nil {
-			continue
-		}
-		v, err := url.PathUnescape(value)
-		if err != nil {
-			return "", "", false
-		}
-		if strings.EqualFold(key, "to") {
-			recipients = append(recipients, v)
-		}
-		if strings.EqualFold(key, "subject") && subject == "" {
-			subject = v
+	if u.RawQuery != "" || u.ForceQuery {
+		for pair := range strings.SplitSeq(u.RawQuery, "&") {
+			name, value, ok := strings.Cut(pair, "=")
+			key, err := url.PathUnescape(name)
+			if !ok || err != nil || !validField(key) {
+				return "", "", false
+			}
+			v, err := url.PathUnescape(value)
+			if err != nil {
+				return "", "", false
+			}
+			if strings.EqualFold(key, "to") {
+				recipients = append(recipients, v)
+			}
+			if strings.EqualFold(key, "subject") && subject == "" {
+				subject = v
+			}
 		}
 	}
 	for _, value := range recipients {
@@ -251,13 +262,9 @@ func lists(fs *flag.FlagSet) (action, func() error) {
 	return func(m *message) (report, error) {
 			value := withoutComments(m.h.Get("List-Id"))
 			name, id := "", ""
-			for _, loc := range bracketed.FindAllStringSubmatchIndex(value, -1) {
-				if loc[2] < 0 {
-					continue
-				}
-				name = decode(strings.TrimSpace(value[:loc[0]]))
-				id = value[loc[2]:loc[3]]
-				break
+			if targets := outerTokens(value, false); len(targets) == 1 {
+				name = decode(strings.TrimSpace(value[:targets[0].start]))
+				id = targets[0].value
 			}
 			links := []report{}
 			secure := false

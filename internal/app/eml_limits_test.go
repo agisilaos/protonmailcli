@@ -407,3 +407,9 @@ func TestEMLMailTargetsAndNestedAncestors(t *testing.T) {
 		{"thread", "References: <bad<false@example.org>tail><one@x>\n\nx", `"ancestors":1`, 0},
 	})
 }
+func TestEMLOuterListTokens(t *testing.T) {
+	checkSavedMessages(t, []emlExample{
+		{"lists", "List-Unsubscribe: <<https://example.org/leave>>\nList-Unsubscribe-Post: List-Unsubscribe=One-Click\n\nx", `"oneClick":false`, 0},
+		{"lists", "List-Help: <mailto:a@example.org?to>\n\nx", `"total":0`, 0},
+	})
+}
