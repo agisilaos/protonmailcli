@@ -30,14 +30,14 @@ func (m *message) walk(h textproto.MIMEHeader, r io.Reader, id string, depth int
 		return fmt.Errorf("MIME depth exceeds 12")
 	}
 	value := h.Get("Content-Type")
-	if value == "" {
+	if len(h["Content-Type"]) == 0 {
 		value = "text/plain"
 		if digest {
 			value = "message/rfc822"
 		}
 	}
 	typ, params, err := mime.ParseMediaType(value)
-	if err != nil {
+	if err != nil || !strings.Contains(typ, "/") {
 		return fmt.Errorf("invalid content type")
 	}
 	disp := ""
@@ -60,10 +60,16 @@ func (m *message) walk(h textproto.MIMEHeader, r io.Reader, id string, depth int
 		if params["boundary"] == "" || len(params["boundary"]) > 70 || !choice(enc, "7bit 8bit binary") {
 			return fmt.Errorf("invalid multipart boundary or encoding")
 		}
+		related := typ == "multipart/related"
+		start := strings.Trim(params["start"], "<>")
+		foundRoot := false
 		reader := multipart.NewReader(r, params["boundary"])
 		for i := 1; ; i++ {
 			child, err := reader.NextRawPart()
 			if err == io.EOF && i > 1 {
+				if related && !foundRoot {
+					return fmt.Errorf("missing related root")
+				}
 				return nil
 			}
 			if err != nil {
@@ -73,8 +79,22 @@ func (m *message) walk(h textproto.MIMEHeader, r io.Reader, id string, depth int
 			if id != "" {
 				path = id + "." + path
 			}
+			first := len(m.parts)
 			if err := m.walk(child.Header, child, path, depth+1, typ == "multipart/digest"); err != nil {
 				return err
+			}
+			if related {
+				cid := strings.Trim(strings.TrimSpace(child.Header.Get("Content-ID")), "<>")
+				if (start == "" && i == 1) || (start != "" && cid == start) {
+					if foundRoot {
+						return fmt.Errorf("ambiguous related root")
+					}
+					foundRoot = true
+				} else {
+					for j := first; j < len(m.parts); j++ {
+						m.parts[j].Kind = "inline"
+					}
+				}
 			}
 		}
 	}

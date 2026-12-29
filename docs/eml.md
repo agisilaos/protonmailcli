@@ -16,7 +16,7 @@ A mail file can include blind recipients, tracking URLs and private content.
 ./protonmailcli eml check --file message.eml --max-attachment 1048576
 ```
 
-Choose exactly one regular file with `--file` or pipe a message using
+Empty string options are invalid. Choose exactly one regular file with `--file` or pipe a message using
 `--stdin`. Use `eml <action> --help` for all options. The normal JSON and
 plain formats apply. Human output is indented JSON with terminal controls
 escaped. The limit is 16 MiB including headers. Include the blank line
@@ -53,7 +53,8 @@ These actions can inspect headers even if the body cannot be decoded.
 MIME traversal accepts up to 256 leaves and 12 nested multipart levels.
 A standalone part is 1. Mixed children are 1, 2 and so on. Nested IDs
 use dots. Named or attached multipart containers and forwarded messages
-stay opaque. Content actions decode the entire tree, so an unsupported
+stay opaque. In multipart/related the start parameter selects the root,
+defaulting to the first child. Other children are inline resources. Content actions decode the entire tree, so an unsupported
 transfer encoding or malformed multipart can fail even a filtered request.
 
 - `parts` filters before stable sorting and limiting. Ties keep message

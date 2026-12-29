@@ -104,3 +104,28 @@ func TestEMLRepeatedFieldsAndInlineText(t *testing.T) {
 		}
 	}
 }
+
+func TestEMLRelatedRootAndValidation(t *testing.T) {
+	const root = "Content-Type: text/html\nContent-ID: <main>\n\nHello"
+	const resource = "Content-Type: text/plain\nContent-ID: <note>\n\nResource"
+	const related = "Content-Type: multipart/related; boundary=m"
+	const explicit = related + "; start=\"<main>\"\n\n--m\n" + resource + "\n--m\n" + root + "\n--m--"
+	const implicit = related + "\n\n--m\n" + root + "\n--m\n" + resource + "\n--m--"
+	for _, tc := range []struct {
+		args, input, match string
+		exit               int
+	}{
+		{"body", explicit, `"text":"Hello"`, 0},
+		{"body", implicit, `"text":"Hello"`, 0},
+		{"parts --kind inline", explicit, `"cid":"note"`, 0},
+		{"check", implicit, "no_plain", 0},
+		{"contacts --role=", sampleEML, "validation_error", 2},
+		{"parts", "Content-Type: nonsense\n\nHi", "validation_error", 2},
+	} {
+		var out, stderr bytes.Buffer
+		args := append([]string{"--json", "eml"}, strings.Fields(tc.args)...)
+		if Run(append(args, "--stdin"), strings.NewReader(tc.input), &out, &stderr) != tc.exit || !strings.Contains(out.String(), tc.match) {
+			t.Errorf("%v %s", args, &out)
+		}
+	}
+}

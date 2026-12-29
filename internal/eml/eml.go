@@ -25,6 +25,7 @@ type message struct {
 }
 type action func(*message) (report, error)
 type Options struct {
+	flags    *flag.FlagSet
 	file     string
 	stdin    bool
 	run      action
@@ -35,7 +36,7 @@ type Options struct {
 const Actions = "headers contacts thread lists parts body extract check"
 
 func Bind(fs *flag.FlagSet, name string) *Options {
-	o := &Options{}
+	o := &Options{flags: fs}
 	switch name {
 	case "headers":
 		o.run, o.validate = headers(fs)
@@ -68,6 +69,15 @@ func Bind(fs *flag.FlagSet, name string) *Options {
 const maxBytes = 16 << 20
 
 func (o *Options) Run(in io.Reader) (report, error) {
+	var blank string
+	o.flags.Visit(func(f *flag.Flag) {
+		if f.Value.String() == "" {
+			blank = f.Name
+		}
+	})
+	if blank != "" {
+		return nil, fmt.Errorf("--%s cannot be empty", blank)
+	}
 	if o.stdin == (o.file != "") {
 		return nil, fmt.Errorf("choose exactly one of --file or --stdin")
 	}
