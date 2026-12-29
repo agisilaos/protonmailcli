@@ -140,6 +140,11 @@ func parseContacts(h mail.Header, role string) ([]contact, error) {
 			}
 		}
 		list, err := parser.ParseList(v)
+		if err != nil && strings.Contains(v, "(") {
+			if clean, ok := stripComments(v); ok && clean != "" {
+				list, err = parser.ParseList(clean)
+			}
+		}
 		if err != nil {
 			return nil, fmt.Errorf("invalid %s address list", role)
 		}

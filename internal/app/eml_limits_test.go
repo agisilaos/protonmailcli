@@ -280,3 +280,10 @@ func TestEMLFoldedPartAndList(t *testing.T) {
 		{"lists", "List-Unsubscribe: <https://news.invalid/\n leave>\n\nx", "https://news.invalid/leave", 0},
 	})
 }
+func TestEMLOpaqueDispositionAndRepeatedParameters(t *testing.T) {
+	checkSavedMessages(t, []emlExample{
+		{"body", "Content-Type: multipart/mixed; boundary=z\nContent-Disposition: custom\n\n--z\n\nx\n--z--", "validation_error", 2},
+		{"contacts", "To: alice@example.org, (desk) bob@example.org\n\nx", `"total":2`, 0},
+		{"parts", "Content-Disposition: attachment; filename*0=a; filename*0=a; filename*1=b\n\nx", "validation_error", 2},
+	})
+}

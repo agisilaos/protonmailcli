@@ -69,7 +69,7 @@ func (m *message) walk(h textproto.MIMEHeader, r io.Reader, id string, depth int
 	if enc == "" {
 		enc = "7bit"
 	}
-	if strings.HasPrefix(typ, "multipart/") && disp != "attachment" && name == "" {
+	if strings.HasPrefix(typ, "multipart/") && (disp == "" || disp == "inline") && name == "" {
 		if params["boundary"] == "" || len(params["boundary"]) > 70 || !choice(enc, "7bit 8bit binary") {
 			return fmt.Errorf("invalid multipart boundary or encoding")
 		}

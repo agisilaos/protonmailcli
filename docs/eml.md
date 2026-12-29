@@ -55,7 +55,7 @@ These actions can inspect headers even if the body cannot be decoded.
 Content actions reject duplicate MIME classification fields and malformed child field names.
 MIME traversal accepts up to 256 leaves and 12 nested multipart levels.
 A standalone part is 1. Mixed children are 1, 2 and so on. Nested IDs
-use dots. Named or attached multipart containers and forwarded messages
+use dots. Named multipart containers, containers with non-inline dispositions and forwarded messages
 stay opaque. In multipart/related the start parameter selects the root,
 defaulting to the first child. Other children are inline resources. Content actions decode the entire tree, so an unsupported
 transfer encoding or malformed multipart can fail even a filtered request.
@@ -63,7 +63,7 @@ transfer encoding or malformed multipart can fail even a filtered request.
 - `parts` filters before stable sorting and limiting. Ties keep message
   order. Counts and byte totals describe returned leaves after the limit.
   Use `--type 'text/*'` to select a family. Names are decoded metadata. Extended filenames can use legacy charsets. Continuations are
-  assembled before charset conversion. Malformed segments fail the command.
+  assembled before charset conversion. Repeated parameters and malformed segments fail the command.
 - `body` selects the first plain body or falls back to HTML source.
   Explicit format disables fallback. Text uses UTF-8 by default and
   normalizes CRLF. Quote and signature removal are line heuristics.

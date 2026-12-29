@@ -14,9 +14,49 @@ import (
 	"golang.org/x/text/encoding/ianaindex"
 )
 
+// Check parameter names before ParseMediaType coalesces identical duplicates.
+// Quoted parameter values may themselves contain semicolons and equals signs.
+func repeatedParameter(value string) bool {
+	seen := map[string]bool{}
+	start := -1
+	quoted, escaped := false, false
+	for i, r := range value {
+		if escaped {
+			escaped = false
+			continue
+		}
+		if quoted && r == '\\' {
+			escaped = true
+			continue
+		}
+		if r == '"' {
+			quoted = !quoted
+			continue
+		}
+		if quoted {
+			continue
+		}
+		if r == ';' {
+			start = i + 1
+		}
+		if r == '=' && start >= 0 {
+			key := strings.ToLower(strings.TrimSpace(value[start:i]))
+			if seen[key] {
+				return true
+			}
+			seen[key] = true
+			start = -1
+		}
+	}
+	return false
+}
+
 // ParseMediaType silently drops unsupported encoded segments. Also parse
 // starred parameters as ordinary tokens so every segment can be validated.
 func mediaType(value, key string) (string, map[string]string, error) {
+	if repeatedParameter(value) {
+		return "", nil, fmt.Errorf("duplicate MIME parameter")
+	}
 	typ, params, err := mime.ParseMediaType(value)
 	if err != nil {
 		return "", nil, err
