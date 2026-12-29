@@ -45,36 +45,50 @@ func ids(value string) []string {
 	}
 	return out
 }
-func hasClosingQuote(s string) bool {
-	// A later entry's comment may itself contain quoted prose.
-	afterEntry := false
-	comment := 0
+
+// Index balanced pairs once so malformed list entries can be skipped
+// without rescanning the rest of the field at each potential separator.
+func commentEnds(s string) []int {
+	if !strings.Contains(s, "(") {
+		return nil
+	}
+	ends := make([]int, len(s))
+	stack := []int{}
 	for i := 0; i < len(s); i++ {
-		c := s[i]
-		if c == '\\' {
+		switch s[i] {
+		case '\\':
+			i++
+		case '(':
+			stack = append(stack, i)
+		case ')':
+			if len(stack) > 0 {
+				j := stack[len(stack)-1]
+				stack = stack[:len(stack)-1]
+				ends[j] = i
+			}
+		}
+	}
+	return ends
+}
+
+func hasClosingQuote(s string, start int, ends []int) bool {
+	afterEntry := false
+	for i := start; i < len(s); i++ {
+		switch s[i] {
+		case '\\':
 			i++
 			continue
-		}
-		if comment > 0 {
-			if c == '(' {
-				comment++
-			}
-			if c == ')' {
-				comment--
-			}
-			continue
-		}
-		if c == '"' {
+		case '"':
 			return true
-		}
-		if c == ' ' || c == '\t' {
+		case ' ', '\t':
 			continue
+		case '(':
+			if afterEntry && ends[i] > 0 {
+				i = ends[i]
+				continue
+			}
 		}
-		if c == '(' && afterEntry {
-			comment++
-			continue
-		}
-		afterEntry = c == ',' || c == '>'
+		afterEntry = s[i] == ',' || s[i] == '>'
 	}
 	return false
 }
@@ -83,7 +97,7 @@ func outerTokens(clean string, allowLiteral bool) []token {
 	out := []token{}
 	depth, start, comment := 0, 0, 0
 	afterComma := false
-	nextAngle := -1
+	ends := commentEnds(clean)
 	quoted, escaped, literal := false, false, false
 	for i := 0; i < len(clean); i++ {
 		c := clean[i]
@@ -110,25 +124,24 @@ func outerTokens(clean string, allowLiteral bool) []token {
 			}
 			continue
 		}
-		// Inside a URL, parentheses stay literal until a new opener
-		// precedes the closing bracket. Cache the lookahead for long URLs.
-		if afterComma && depth > 0 && c == '(' && i > nextAngle {
-			n := strings.IndexAny(clean[i:], "<>")
-			nextAngle = len(clean)
-			if n >= 0 {
-				nextAngle = i + n
+		// A balanced comment following a separator may contain angle
+		// brackets of its own. Preserve literal parentheses in complete URLs.
+		if !quoted && c == '(' {
+			if depth == 0 {
+				comment = 1
+				continue
 			}
-		}
-		if !quoted && (depth == 0 || afterComma && nextAngle < len(clean) && nextAngle >= i && clean[nextAngle] == '<') && c == '(' {
-			comment = 1
-			continue
+			if afterComma && ends[i] > 0 {
+				i = ends[i]
+				continue
+			}
 		}
 		if quoted && c == '\\' {
 			escaped = true
 			continue
 		}
 		if c == '"' && (depth == 0 || allowLiteral) {
-			if !quoted && !allowLiteral && !hasClosingQuote(clean[i+1:]) {
+			if !quoted && !allowLiteral && !hasClosingQuote(clean, i+1, ends) {
 				// Discard the malformed entry up to the next list separator.
 				comma := strings.IndexByte(clean[i+1:], ',')
 				if comma < 0 {

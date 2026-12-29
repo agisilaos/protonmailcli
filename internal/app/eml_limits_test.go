@@ -526,3 +526,9 @@ func TestEMLTrailingCommentsAndEncodedSegments(t *testing.T) {
 		{"parts", "Content-Disposition: attachment; filename*0=report; filename*1*=%C3%A9.txt\n\nx", "validation_error", 2},
 	})
 }
+func TestEMLQuotedProseAndSeparatorComments(t *testing.T) {
+	checkSavedMessages(t, []emlExample{
+		{"lists", "List-Unsubscribe: \"hidden, <https://example.org/leave> (draft\"\n\nx", `"total":0`, 0},
+		{"lists", "List-Unsubscribe: <mailto:broken, (see > <https://example.org/old>) <mailto:leave@example.org>\n\nx", `"total":1`, 0},
+	})
+}
