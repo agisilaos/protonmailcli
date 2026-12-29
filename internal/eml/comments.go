@@ -45,7 +45,7 @@ func stripComments(s string) (string, bool) {
 			continue
 		}
 		switch {
-		case r == '"' && !angle:
+		case r == '"':
 			quoted = !quoted
 		case quoted:
 		case r == '<':

@@ -216,7 +216,7 @@ func contacts(fs *flag.FlagSet) (action, func() error) {
 		}, func() error {
 			if *exclude != "" {
 				addr, err := mail.ParseAddress(*exclude)
-				if err != nil {
+				if err != nil || strings.HasSuffix(strings.TrimSpace(withoutComments(*exclude)), ";") {
 					return fmt.Errorf("--exclude requires a mailbox")
 				}
 				*exclude = mailbox(addr.Address)

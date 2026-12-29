@@ -119,12 +119,26 @@ func (o *Options) Run(in io.Reader) (report, error) {
 	if err != nil || len(msg.Header) == 0 {
 		return nil, fmt.Errorf("invalid message headers")
 	}
-	m := &message{h: msg.Header, body: msg.Body}
+	// net/mail collapses continuation whitespace. Reconstruct the validated
+	// fields with only the line break removed, preserving quoted local parts.
+	m := &message{h: make(mail.Header), body: msg.Body}
+	var unfolded strings.Builder
+	finish := func() {
+		if len(m.order) > 0 {
+			key := m.order[len(m.order)-1]
+			m.h[key] = append(m.h[key], strings.Trim(unfolded.String(), " \t"))
+			unfolded.Reset()
+		}
+	}
 	for line := range strings.SplitSeq(string(raw[:start]), "\n") {
+		line = strings.TrimSuffix(line, "\r")
 		if strings.HasPrefix(line, " ") || strings.HasPrefix(line, "\t") {
+			unfolded.WriteString(line)
 			continue
 		}
-		name, _, found := strings.Cut(line, ":")
+		finish()
+		name, value, found := strings.Cut(line, ":")
+		unfolded.WriteString(value)
 		if !found || !validField(name) {
 			return nil, fmt.Errorf("invalid header name")
 		}
@@ -133,6 +147,7 @@ func (o *Options) Run(in io.Reader) (report, error) {
 			return nil, fmt.Errorf("too many headers")
 		}
 	}
+	finish()
 	if o.mime {
 		if err := m.walk(textproto.MIMEHeader(m.h), m.body, "", 0, false); err != nil {
 			return nil, err

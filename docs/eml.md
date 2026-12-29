@@ -30,7 +30,7 @@ actions exit 2 with `usage_error`.
 These actions can inspect headers even if the body cannot be decoded.
 
 - `headers` preserves field order and repeats. Field names are canonicalized.
-  `--raw` keeps encoded words after unfolding. Combine case-insensitive
+  `--raw` keeps encoded words after unfolding. Unfolding preserves continuation whitespace. Combine case-insensitive
   name, prefix, omit and substring filters. Repeated means repeated in
   the input. Select the first or last match or return just counts.
 - `contacts` parses From, Sender, Reply-To, To, Cc and Bcc in that order.

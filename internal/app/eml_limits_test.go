@@ -254,3 +254,22 @@ func TestEMLContentIdentifiersAndMailboxSyntax(t *testing.T) {
 		{"parts", "Content-Disposition: attachment; filename=\"�.txt\"\n\nx", "�.txt", 0},
 	})
 }
+func TestEMLFoldedAddressesAndFilenameCharsets(t *testing.T) {
+	checkSavedMessages(t, []emlExample{
+		{"contacts", "To: \"first\r\n  last\"@example.org\r\n\r\nx", "first  last", 0},
+		{"parts", "Content-Disposition: attachment; filename=\"=?US-ASCII?B?/w==?=\"\n\nx", "validation_error", 2},
+		{"parts", "Content-Disposition: attachment; filename*=UTF-16BE''%FF%FD%00a\n\nx", "�a", 0},
+		{"contacts", "Sender: Team: <\"a>b\"@x>; (office)\n\nx", "validation_error", 2},
+	})
+}
+func TestEMLExcludeGroup(t *testing.T) {
+	var out, stderr bytes.Buffer
+	if Run([]string{"--json", "eml", "contacts", "--stdin", "--exclude", "Team: me@example.org;"}, strings.NewReader(sampleEML), &out, &stderr) != 2 {
+		t.Fatal("accepted group as a mailbox")
+	}
+}
+func TestEMLLiteralWordPrefix(t *testing.T) {
+	checkSavedMessages(t, []emlExample{
+		{"parts", "Content-Disposition: attachment; filename=\"=?utf-8?Q?literal\"\n\nx", "=?utf-8?Q?literal", 0},
+	})
+}

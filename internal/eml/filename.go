@@ -1,12 +1,17 @@
 package eml
 
 import (
+	"bytes"
 	"fmt"
+	"io"
 	"mime"
 	"net/url"
+	"regexp"
 	"strconv"
 	"strings"
 	"unicode/utf8"
+
+	"golang.org/x/text/encoding/ianaindex"
 )
 
 // ParseMediaType silently drops unsupported encoded segments. Also parse
@@ -35,8 +40,8 @@ func mediaType(value, key string) (string, map[string]string, error) {
 		}
 		params[key] = name
 	} else if params[key] != "" {
-		params[key] = decode(params[key])
-		if !utf8.ValidString(params[key]) {
+		params[key], err = filenameWords(params[key])
+		if err != nil || !utf8.ValidString(params[key]) {
 			return "", nil, fmt.Errorf("invalid filename text")
 		}
 	}
@@ -80,9 +85,44 @@ func assembleName(parts map[string]string) (string, error) {
 		}
 		b.WriteString(raw)
 	}
-	name, err := decodeText(part{Charset: charset, data: []byte(b.String())})
-	if err != nil || !utf8.ValidString(name) || (!strings.EqualFold(charset, "utf-8") && !strings.EqualFold(charset, "utf8") && strings.ContainsRune(name, utf8.RuneError)) {
-		return "", fmt.Errorf("cannot decode extended filename")
+	return filenameText(charset, []byte(b.String()))
+}
+
+func filenameText(charset string, raw []byte) (string, error) {
+	name, err := decodeText(part{Charset: charset, data: raw})
+	if err != nil || !utf8.ValidString(name) {
+		return "", fmt.Errorf("cannot decode filename")
+	}
+	// x/text uses RuneError for malformed input. Require lossless recovery
+	// only when the decoded value actually contains a replacement character.
+	if strings.ContainsRune(name, utf8.RuneError) && !strings.EqualFold(charset, "utf-8") && !strings.EqualFold(charset, "utf8") {
+		enc, err := ianaindex.MIME.Encoding(charset)
+		if err != nil || enc == nil {
+			return "", fmt.Errorf("unknown filename charset")
+		}
+		encoded, err := enc.NewEncoder().String(name)
+		if err != nil || !bytes.Equal([]byte(encoded), raw) {
+			return "", fmt.Errorf("invalid filename bytes")
+		}
 	}
 	return name, nil
+}
+
+var wordStart = regexp.MustCompile("(?i)=\\?([^?[:space:]]+)\\?([bq])\\?")
+
+func filenameWords(value string) (string, error) {
+	// Route built-in charsets through the same strict decoder as extended names.
+	d := mime.WordDecoder{CharsetReader: func(label string, r io.Reader) (io.Reader, error) {
+		raw, err := io.ReadAll(r)
+		if err != nil {
+			return nil, err
+		}
+		name, err := filenameText(strings.TrimPrefix(label, "x-eml-"), raw)
+		return strings.NewReader(name), err
+	}}
+	if _, err := d.DecodeHeader(wordStart.ReplaceAllString(value, "=?x-eml-$1?$2?")); err != nil {
+		return "", err
+	}
+	// Decode the original so incomplete encoded words remain literal.
+	return decoder.DecodeHeader(value)
 }
