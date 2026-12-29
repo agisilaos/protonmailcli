@@ -76,7 +76,7 @@ func check(fs *flag.FlagSet) (action, func() error) {
 						add("duplicate_name", p.ID)
 					}
 					names[key] = true
-					if strings.ContainsAny(key, "/\\:") || key == "." || key == ".." || strings.IndexFunc(key, unicode.IsControl) >= 0 {
+					if strings.ContainsAny(key, "/\\:") || key == "." || key == ".." || strings.IndexFunc(key, func(r rune) bool { return unicode.IsControl(r) || unicode.In(r, unicode.Bidi_Control) }) >= 0 {
 						add("unsafe_name", p.ID)
 					}
 				}

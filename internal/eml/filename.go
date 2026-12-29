@@ -134,6 +134,9 @@ func assembleName(parts map[string]string) (string, error) {
 				return "", fmt.Errorf("invalid filename escape")
 			}
 		}
+		if raw == "" {
+			return "", fmt.Errorf("empty segment")
+		}
 		b.WriteString(raw)
 	}
 	return filenameText(charset, []byte(b.String()))

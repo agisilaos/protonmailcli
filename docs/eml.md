@@ -63,7 +63,7 @@ transfer encoding or malformed multipart can fail even a filtered request.
 - `parts` filters before stable sorting and limiting. Ties keep message
   order. Counts and byte totals describe returned leaves after the limit.
   Use `--type 'text/*'` to select a family. Names are decoded metadata. Extended filenames can use legacy charsets. Continuations are
-  assembled before charset conversion. Repeated parameters, empty names including fallbacks, empty extended values and malformed segments fail the command.
+  assembled before charset conversion. Repeated parameters, empty names including fallbacks, empty continuation segments and malformed segments fail the command.
 - `body` selects the first plain body or falls back to HTML source.
   Explicit format disables fallback. Text uses UTF-8 by default and
   normalizes CRLF. Quote and signature removal are line heuristics.
@@ -75,7 +75,7 @@ transfer encoding or malformed multipart can fail even a filtered request.
   Digest returns SHA-256 for the selected bytes. Text mode converts a whole
   text part to UTF-8. Never use a supplied filename as a destination path.
 - `check` reports common missing, duplicate and malformed fields, recipient
-  overlap, Bcc, unsafe or duplicate names, empty or oversized attachments,
+  overlap, Bcc, unsafe names including direction controls, duplicate names, empty or oversized attachments,
   duplicate content IDs and absent plain bodies. Each issue includes
   a code and a field or part ID. Findings exit 0. Check the total in scripts.
   This is a heuristic report and cannot certify a message as safe.

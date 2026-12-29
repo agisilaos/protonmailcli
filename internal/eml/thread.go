@@ -41,13 +41,13 @@ func ids(value string) []string {
 
 var mailZones = map[string]string{"UT": "+0000", "UTC": "+0000", "GMT": "+0000", "EST": "-0500", "EDT": "-0400", "CST": "-0600", "CDT": "-0500", "MST": "-0700", "MDT": "-0600", "PST": "-0800", "PDT": "-0700"}
 
-var mailClock = regexp.MustCompile("^[0-9]{2}:[0-9]{2}(:[0-9]{2})?$")
+var dateShape = regexp.MustCompile("(?i)^(?:(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun), ?)?[0-9]{1,2} [a-z]{3} (?:[0-9]{2}|[0-9]{4}) [0-9]{2}:[0-9]{2}(?::[0-9]{2})? [+-][0-9]{4}$")
 var mailOffset = regexp.MustCompile("^[+-][0-9]{4}$")
 
 // Resolve obsolete mail zones without depending on the machine's time zone.
 func mailDate(raw string) (time.Time, error) {
 	fields := strings.Fields(withoutComments(raw))
-	if len(fields) < 2 || !mailClock.MatchString(fields[len(fields)-2]) {
+	if len(fields) < 5 {
 		return time.Time{}, fmt.Errorf("invalid mail date")
 	}
 	{
@@ -58,7 +58,11 @@ func mailDate(raw string) (time.Time, error) {
 			return time.Time{}, fmt.Errorf("unsupported mail zone")
 		}
 	}
-	return mail.ParseDate(strings.Join(fields, " "))
+	normalized := strings.Join(fields, " ")
+	if !dateShape.MatchString(normalized) {
+		return time.Time{}, fmt.Errorf("invalid mail date")
+	}
+	return mail.ParseDate(normalized)
 }
 
 func thread(fs *flag.FlagSet) action {

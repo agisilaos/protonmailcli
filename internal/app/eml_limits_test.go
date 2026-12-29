@@ -315,3 +315,10 @@ func TestEMLSenderFallbackAndMessageIDs(t *testing.T) {
 		{"check", "Message-ID: <a,b@example.org>\n\nx", "invalid_id", 0},
 	})
 }
+func TestEMLDateAndFilenameBoundaries(t *testing.T) {
+	checkSavedMessages(t, []emlExample{
+		{"check", "Date: 2 Jan 2025 10:30:00 +0200 11:30:00 +0000\n\nx", "invalid_date", 0},
+		{"parts", "Content-Disposition: attachment; filename*0*=utf-8''report; filename*1*=\"\"\n\nx", "validation_error", 2},
+		{"check", "Content-Disposition: attachment; filename=\"a\u202eb.txt\"\n\nx", "unsafe_name", 0},
+	})
+}
