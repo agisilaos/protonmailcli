@@ -252,7 +252,10 @@ func decodeText(p part) (string, error) {
 	}
 	return string(b), nil
 }
-func contains(s, sub string) bool { return sub == "" || strings.Contains(foldKey(s), foldKey(sub)) }
+func substring(term string) func(string) bool {
+	needle := foldKey(term)
+	return func(value string) bool { return needle == "" || strings.Contains(foldKey(value), needle) }
+}
 func choice(value, choices string) bool {
 	return value == "" || (!strings.Contains(value, " ") && strings.Contains(" "+choices+" ", " "+value+" "))
 }

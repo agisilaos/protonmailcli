@@ -23,6 +23,7 @@ func parts(fs *flag.FlagSet) (action, func() error) {
 	limit := fs.Int("limit", 0, "maximum results, zero for all")
 	group := fs.String("group", "", "counts only by type or kind")
 	return func(m *message) (report, error) {
+			matches := substring(*name)
 			rows := []part{}
 			media := strings.ToLower(*typ)
 			for _, p := range m.parts {
@@ -32,7 +33,7 @@ func parts(fs *flag.FlagSet) (action, func() error) {
 				if media != "" && media != p.Type && !(strings.HasSuffix(media, "/*") && strings.HasPrefix(p.Type, strings.TrimSuffix(media, "*"))) {
 					continue
 				}
-				if !contains(p.Name, *name) || *ext != "" && !strings.HasSuffix(strings.ToLower(p.Name), "."+strings.ToLower(strings.TrimPrefix(*ext, "."))) {
+				if !matches(p.Name) || *ext != "" && !strings.HasSuffix(strings.ToLower(p.Name), "."+strings.ToLower(strings.TrimPrefix(*ext, "."))) {
 					continue
 				}
 				if *charset != "" && !strings.EqualFold(*charset, p.Charset) || *enc != "" && !strings.EqualFold(*enc, p.Encoding) {

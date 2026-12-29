@@ -29,7 +29,11 @@ type part struct {
 }
 
 func contentID(raw string) string {
-	s := strings.TrimSpace(withoutComments(raw))
+	s, ok := mailboxComments(raw)
+	if !ok {
+		return ""
+	}
+	s = strings.TrimSpace(s)
 	if strings.HasPrefix(s, "<") && strings.HasSuffix(s, ">") {
 		s = s[1 : len(s)-1]
 	}

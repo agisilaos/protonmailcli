@@ -70,7 +70,7 @@ transfer encoding or malformed multipart can fail even a filtered request.
   normalizes CRLF. Quote and signature removal are line heuristics.
   Quoting an empty body leaves it empty. Line filters discard a final newline. The character limit applies after
   line selection and quoting. Stats count the resulting text.
-- `extract` takes one exact part ID, filename or Content-ID without brackets. Content-ID comments are ignored. IDs in mail may be bare or wrapped once in angle brackets. IDs shared with containers are ambiguous.
+- `extract` takes one exact part ID, filename or Content-ID without brackets. Content-ID comments are ignored, including comments inside the brackets. IDs in mail may be bare or wrapped once in angle brackets. IDs shared with containers are ambiguous.
   Binary output is base64 in the data object. Use `--encoded` to select
   original transfer bytes including base64 whitespace before slicing or hashing. Offset is zero-based.
   Digest returns SHA-256 for the selected bytes. Text mode converts a whole

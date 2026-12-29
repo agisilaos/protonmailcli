@@ -22,6 +22,7 @@ func headers(fs *flag.FlagSet) (action, func() error) {
 	last := fs.Bool("last", false, "last matching header")
 	counts := fs.Bool("counts", false, "show field frequencies only")
 	return func(m *message) (report, error) {
+			matches := substring(*search)
 			rows := []report{}
 			seen := map[string]int{}
 			freq := map[string]int{}
@@ -38,7 +39,7 @@ func headers(fs *flag.FlagSet) (action, func() error) {
 				} else {
 					v = decode(v)
 				}
-				if !contains(v, *search) {
+				if !matches(v) {
 					continue
 				}
 				freq[key]++
@@ -153,6 +154,7 @@ func contacts(fs *flag.FlagSet) (action, func() error) {
 	domains := fs.Bool("domains", false, "counts by domain only")
 	order := fs.String("sort", "", "address or name")
 	return func(m *message) (report, error) {
+			matches := substring(*search)
 			rows := []contact{}
 			counts := map[string]int{}
 			for _, r := range roles(m.h, *role) {
@@ -161,7 +163,7 @@ func contacts(fs *flag.FlagSet) (action, func() error) {
 					return nil, err
 				}
 				for _, c := range cs {
-					if strings.EqualFold(c.Address, *exclude) || (*domain != "" && !strings.EqualFold(c.Domain, *domain)) || (!contains(c.Name, *search) && !contains(c.Address, *search)) {
+					if strings.EqualFold(c.Address, *exclude) || (*domain != "" && !strings.EqualFold(c.Domain, *domain)) || (!matches(c.Name) && !matches(c.Address)) {
 						continue
 					}
 					key := foldKey(c.Address)

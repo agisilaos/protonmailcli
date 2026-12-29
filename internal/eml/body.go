@@ -18,6 +18,7 @@ func body(fs *flag.FlagSet) (action, func() error) {
 	quote := fs.Bool("quote", false, "prefix each line with >")
 	stats := fs.Bool("stats", false, "count lines, words and characters only")
 	return func(m *message) (report, error) {
+			matches := substring(*search)
 			var selected *part
 			for i, p := range m.parts {
 				if p.Kind != "body" || *format != "auto" && p.Type != "text/"+*format {
@@ -44,7 +45,7 @@ func body(fs *flag.FlagSet) (action, func() error) {
 					if *sig && line == "-- " {
 						break
 					}
-					if *quotes && strings.HasPrefix(strings.TrimSpace(line), ">") || !contains(line, *search) {
+					if *quotes && strings.HasPrefix(strings.TrimSpace(line), ">") || !matches(line) {
 						continue
 					}
 					if lines > 0 {

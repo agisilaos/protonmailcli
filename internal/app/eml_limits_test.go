@@ -438,3 +438,10 @@ func TestEMLMixedLinesAndLinkSyntax(t *testing.T) {
 		{"lists", "List-Help: <mailto://?to=a@example.org>\n\nx", `"total":0`, 0},
 	})
 }
+func TestEMLRawFieldsAndContentComments(t *testing.T) {
+	checkSavedMessages(t, []emlExample{
+		{"lists", "List-Help: <mailto:a@b?subject=x=y>\n\nx", `"total":0`, 0},
+		{"lists", "List-Help: <mailto:a@b?subject=x%3Dy>\n\nx", "x=y", 0},
+		{"extract --cid desk@example.org", "Content-ID: <desk(office)@example.org>\n\nx", `"part":"1"`, 0},
+	})
+}

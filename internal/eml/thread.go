@@ -238,7 +238,7 @@ func mailTarget(u *url.URL) (string, string, bool) {
 		for pair := range strings.SplitSeq(u.RawQuery, "&") {
 			name, value, ok := strings.Cut(pair, "=")
 			key, err := url.PathUnescape(name)
-			if !ok || err != nil || !validField(key) {
+			if !ok || err != nil || !validField(key) || strings.Contains(value, "=") {
 				return "", "", false
 			}
 			v, err := url.PathUnescape(value)
