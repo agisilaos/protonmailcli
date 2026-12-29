@@ -46,6 +46,7 @@ Regenerate installed scripts after upgrading. Bash and Zsh suggest group actions
 including `bridge account`, and shell names after `completion`. Type a dash before
 the resource for global flags. Both shells complete path prefixes for `--config` and
 `--state`, skip global flag values and stop at leaf arguments or `--`.
+Bash keeps global values containing `=` or `:` together when locating the action.
 Neither suggests leaf flags or dynamic IDs. Fish suggests top-level commands.
 
 ## Command tree

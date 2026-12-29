@@ -107,8 +107,8 @@ its filename without the extension, an `argv` array without the executable,
 and an `expected` object with `exitCode` and a nonempty `stdoutJson` object.
 Unknown fixture fields fail the test.
 
-The runner supplies temporary config and state paths and preserves argument
-order, spaces and empty values. Put global flags before the resource, except
+The runner supplies temporary config and state paths and rejects global path
+overrides. It preserves argument order, spaces and empty values. Put global flags before the resource, except
 when testing invalid placement. Use `stdin` for batch or body input. Set
 `expected.stderrEmpty` to require silence or use `stderrContains` and
 `stderrNotContains` for diagnostics. Set `expected.stateUnchanged` to compare

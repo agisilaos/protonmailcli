@@ -52,6 +52,32 @@ type contractFixture struct {
 	} `json:"expected"`
 }
 
+func (fx contractFixture) arguments(cfg, state string) ([]string, error) {
+	args := append([]string{"--config", cfg, "--state", state}, fx.Argv...)
+	// Use the CLI parser so literal flag-shaped values stay valid. A parse
+	// error already stops the CLI before it can load either file.
+	g, _, err := parseGlobal(args)
+	if err == nil && (g.config != cfg || g.statePath != state) {
+		return nil, fmt.Errorf("contract cannot override the temporary config or state path")
+	}
+	return args, nil
+}
+
+func TestContractPaths(t *testing.T) {
+	for _, argv := range [][]string{{"--json", "--state", "", "draft", "list"}, {"--config", "outside", "draft", "list"}} {
+		fx := contractFixture{Argv: argv}
+		if _, err := fx.arguments("config", "state"); err == nil {
+			t.Errorf("accepted path override %q", argv)
+		}
+	}
+	for _, argv := range [][]string{{"draft", "create", "--body", "--state"}, {"--profile", "--config", "draft", "list"}} {
+		fx := contractFixture{Argv: argv}
+		if _, err := fx.arguments("config", "state"); err != nil {
+			t.Errorf("rejected literal value %q: %v", argv, err)
+		}
+	}
+}
+
 func TestContractFixtures(t *testing.T) {
 	t.Setenv("PMAIL_USE_LOCAL_STATE", "1")
 	_, here, _, _ := runtime.Caller(0)
@@ -90,7 +116,10 @@ func TestContractFixtures(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			args := append([]string{"--config", cfg, "--state", statePath}, fx.Argv...)
+			args, err := fx.arguments(cfg, statePath)
+			if err != nil {
+				t.Fatal(err)
+			}
 			var stdout, stderr bytes.Buffer
 			exit := Run(args, strings.NewReader(fx.Stdin), &stdout, &stderr)
 			if exit != *fx.Expected.ExitCode {

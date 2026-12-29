@@ -121,3 +121,29 @@ printf '<%s>\n' "${COMPREPLY[@]}"`
 		t.Fatalf("incorrect spacing: %v %q", err, out)
 	}
 }
+
+func TestBashSplitGlobalValues(t *testing.T) {
+	// Readline can split unquoted values at COMP_WORDBREAKS characters.
+	script := bashCompletion() + `
+COMP_LINE=$1
+shift
+COMP_WORDS=(protonmailcli "$@" draft cr)
+COMP_CWORD=$((${#COMP_WORDS[@]}-1))
+_protonmailcli_completions
+printf '%s\n' "${COMPREPLY[@]}"`
+	for _, tc := range []struct {
+		line  string
+		words []string
+	}{
+		{"--state work=mail.json", []string{"--state", "work", "=", "mail.json"}},
+		{"--config volume:config", []string{"--config", "volume", ":", "config"}},
+		{"--profile work=", []string{"--profile", "work", "="}},
+		{"--expect-account a:b=c", []string{"--expect-account", "a", ":", "b", "=", "c"}},
+	} {
+		args := append([]string{"--noprofile", "--norc", "-c", script, "test", "protonmailcli " + tc.line + " draft cr"}, tc.words...)
+		out, err := exec.Command("bash", args...).CombinedOutput()
+		if err != nil || string(out) != "create\ncreate-many\n" {
+			t.Errorf("%s: %v %q", tc.line, err, out)
+		}
+	}
+}

@@ -42,19 +42,35 @@ func completionCases() string {
 func bashCompletion() string {
 	return `#!/usr/bin/env bash
 _protonmailcli_completions() {
-  local cur="${COMP_WORDS[COMP_CWORD]}" word i candidates route="" match
+  local cur word i candidates route="" match
+  local remaining="${COMP_LINE-}" prefix="" last=0
+  local -a words=()
   COMPREPLY=()
-  for ((i=1; i<COMP_CWORD; i++)); do
+  # Readline can split a single argument around ':' or '='. Join only
+  # adjacent pieces on the actual command line, without evaluating it.
+  for ((i=0; i<=COMP_CWORD; i++)); do
     word="${COMP_WORDS[i]}"
+    if ((i > 0)) && [[ -n "$word" && "$remaining" == "$word"* ]]; then
+      if ((i == COMP_CWORD)); then prefix="${words[last]}"; fi
+      words[last]+="$word"
+    else
+      if ((i > 0)); then last=$((last+1)); fi
+      words[last]="$word"
+    fi
+    remaining="${remaining#*"$word"}"
+  done
+  cur="${words[last]}"
+  for ((i=1; i<last; i++)); do
+    word="${words[i]}"
     if [[ -n "$route" && "$word" == -* ]]; then return 0; fi
     case "$word" in
       --profile|--config|--state|--expect-account)
         i=$((i+1))
-        if ((i == COMP_CWORD)); then
+        if ((i == last)); then
           if [[ -n "$cur" && ( "$word" == --config || "$word" == --state ) ]]; then
             while IFS= read -r match; do
               if [[ -d "$match" ]]; then match="$match/"; fi
-              printf -v match '%q' "$match"
+              printf -v match '%q' "${match#"$prefix"}"
               COMPREPLY+=("$match")
             done < <(compgen -f -- "$cur")
             if [[ ${#COMPREPLY[@]} == 1 && ${COMPREPLY[0]} != */ ]]; then
