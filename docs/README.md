@@ -35,7 +35,11 @@ See [AGENTS.md](../AGENTS.md) for the development workflow and conventions.
   `--help` to [the manifest](../scripts/help-snapshots.txt). Omit all other flags.
 - `make update-help` explicitly refreshes stdout/stderr snapshots from a
   temporary binary and cache without running setup. A failed capture leaves
-  the previous pages intact. Run `make check-help` to see all text snapshot differences,
+  the previous pages intact. Avoid concurrent refreshes of the same directory.
+  The generator rejects nonregular targets and rolls
+  back earlier replacements on a write error. If restoration fails, check
+  the reported backup directory. A crash can interrupt publication.
+  Run `make check-help` to see all text snapshot differences,
   including stale pages that need manual removal.
 - `make help-script-test` checks stream capture, drift detection and cleanup.
 

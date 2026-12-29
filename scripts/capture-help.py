@@ -5,6 +5,8 @@ from __future__ import annotations
 import os
 from pathlib import Path
 import re
+import shutil
+import stat
 import subprocess
 import sys
 import tempfile
@@ -27,6 +29,42 @@ def topics(manifest: Path) -> dict[str, list[str]]:
     return result
 
 
+def publish(staged: Path, destination: Path, pages: dict[str, list[str]]) -> None:
+    backup = Path(tempfile.mkdtemp(prefix=".help-backup-", dir=destination))
+    installed = []
+    keep_backup = False
+    try:
+        # Validate every target and preserve existing files before the first rename.
+        for name in pages:
+            target = destination / name
+            try:
+                mode = target.lstat().st_mode
+            except FileNotFoundError:
+                continue
+            if not stat.S_ISREG(mode):
+                raise SystemExit(f"{target}: expected a regular snapshot file")
+            shutil.copy2(target, backup / name)
+        try:
+            for name in pages:
+                (staged / name).replace(destination / name)
+                installed.append(name)
+        except BaseException:
+            for name in reversed(installed):
+                original = backup / name
+                try:
+                    if original.exists():
+                        original.replace(destination / name)
+                    else:
+                        (destination / name).unlink()
+                except OSError as error:
+                    keep_backup = True
+                    print(f"failed to restore {name}: {error}. Check {backup}", file=sys.stderr)
+            raise
+    finally:
+        if not keep_backup:
+            shutil.rmtree(backup)
+
+
 def capture(binary: Path, manifest: Path, destination: Path) -> None:
     pages = topics(manifest)
     args = [binary, "--config", binary.parent / "config.toml", "--state", binary.parent / "state.json"]
@@ -44,8 +82,7 @@ def capture(binary: Path, manifest: Path, destination: Path) -> None:
                 sys.stderr.buffer.write(result.stdout)
                 raise SystemExit(result.returncode or 1)
             (Path(folder) / name).write_bytes(result.stdout)
-        for name in pages:
-            (Path(folder) / name).replace(destination / name)
+        publish(Path(folder), destination, pages)
 
 
 if __name__ == "__main__":

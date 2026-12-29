@@ -113,8 +113,19 @@ func TestGuardedMailExamples(t *testing.T) {
 				prefix = "Example: " + simulationCommand + " "
 			}
 			_, example, ok := strings.Cut(out.String(), prefix)
-			if !ok || strings.Contains(example, "--expect-account user@example.invalid") != (local == "0") {
+			if !ok || strings.Contains(example, "--expect-account ") != (local == "0") {
 				t.Errorf("%s local=%s account guard: %s", cmd, local, example)
+			}
+			if local == "0" {
+				scope := "BRIDGE"
+				if strings.HasSuffix(cmd, "-many") {
+					scope = "BATCH"
+				}
+				for flag, key := range map[string]string{"--config": "CONFIG", "--state": "STATE", "--profile": "PROFILE", "--expect-account": "ACCOUNT"} {
+					if !strings.Contains(example, flag+` "${`+scope+"_"+key+`:?}"`) {
+						t.Errorf("%s missing %s selector", cmd, flag)
+					}
+				}
 			}
 			if strings.HasPrefix(cmd, "message send") && !strings.Contains(example, "--no-input") {
 				t.Errorf("%s missing automation policy", cmd)

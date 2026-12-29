@@ -7,6 +7,7 @@ import json
 import os
 import re
 from pathlib import Path
+import runpy
 import shlex
 import shutil
 import subprocess
@@ -14,6 +15,7 @@ import sys
 from string import Template
 import tempfile
 import unittest
+from unittest.mock import patch
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -100,6 +102,36 @@ class HelpScriptsTests(unittest.TestCase):
         self.assertIn("fixture error", result.stderr)
         self.assertEqual(target.read_text(), "keep")
         self.assertFalse((target.parent / "bad.txt").exists())
+
+    def test_invalid_destination_preserves_earlier_pages(self) -> None:
+        pages = self.repo / "docs/help"
+        (self.repo / "scripts/help-snapshots.txt").write_text("root.txt\t--help\nsetup.txt\tsetup --help")
+        (pages / "root.txt").write_text("keep")
+        (pages / "setup.txt").mkdir()
+        result = self.run_script("update-help.sh")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertEqual((pages / "root.txt").read_text(), "keep")
+        self.assertTrue((pages / "setup.txt").is_dir())
+
+    def test_replace_failure_restores_old_and_removes_new_pages(self) -> None:
+        capture = runpy.run_path(str(self.repo / "scripts/capture-help.py"))["capture"]
+        manifest = self.repo / "scripts/help-snapshots.txt"
+        manifest.write_text("root.txt\t--help\nnew.txt\t--help\nlast.txt\t--help")
+        self.output.mkdir()
+        (self.output / "root.txt").write_text("keep")
+        binary = self.root / "binary.py"
+        binary.chmod(0o755)
+        replace = Path.replace
+
+        def fail_last(src, dst):
+            if Path(dst) == self.output / "last.txt":
+                raise OSError("fixture replacement failed")
+            return replace(src, dst)
+
+        with patch.object(Path, "replace", fail_last), self.assertRaisesRegex(OSError, "fixture replacement failed"):
+            capture(binary, manifest, self.output)
+        self.assertEqual((self.output / "root.txt").read_text(), "keep")
+        self.assertEqual(list(self.output.iterdir()), [self.output / "root.txt"])
 
     def test_check_reports_all_changes_and_stale_topics(self) -> None:
         (self.repo / "scripts/help-snapshots.txt").write_text("root.txt\t--help\nsetup.txt\tsetup --help")

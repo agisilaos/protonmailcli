@@ -95,7 +95,14 @@ func mailExample(command string) string {
 		localIDs := strings.NewReplacer("imap-v2:Drafts:123", "d_123", "imap:INBOX:123", "m_123", "imap:Archive:123", "m_123")
 		return "Use separate config and state files for simulations. Replace any sample IDs.\nExample: " + localCLI + " " + localIDs.Replace(command)
 	}
-	return "Replace the example account with your exact Bridge username and use your own IDs.\nExample: protonmailcli --expect-account user@example.invalid " + command
+	scope := "BRIDGE"
+	if strings.Contains(command, "-many ") {
+		scope = "BATCH"
+	}
+	return fmt.Sprintf(`In Bash, set %[1]s_CONFIG and %[1]s_STATE to absolute paths, %[1]s_PROFILE to the profile
+and %[1]s_ACCOUNT to the exact Bridge username. Record and reuse all four values.
+Replace any sample IDs with your own.
+Example: protonmailcli --config "${%[1]s_CONFIG:?}" --state "${%[1]s_STATE:?}" --profile "${%[1]s_PROFILE:?}" --expect-account "${%[1]s_ACCOUNT:?}" %[2]s`, scope, command)
 }
 
 func commandHelpNotes(name string) string {

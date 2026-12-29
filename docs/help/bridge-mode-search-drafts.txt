@@ -26,6 +26,8 @@ Usage of search:
 
 Search saved drafts. Bridge discovers the Drafts mailbox automatically.
 The --mailbox option belongs to search messages only.
-Replace the example account with your exact Bridge username and use your own IDs.
-Example: protonmailcli --expect-account user@example.invalid search drafts --query Example
+In Bash, set BRIDGE_CONFIG and BRIDGE_STATE to absolute paths, BRIDGE_PROFILE to the profile
+and BRIDGE_ACCOUNT to the exact Bridge username. Record and reuse all four values.
+Replace any sample IDs with your own.
+Example: protonmailcli --config "${BRIDGE_CONFIG:?}" --state "${BRIDGE_STATE:?}" --profile "${BRIDGE_PROFILE:?}" --expect-account "${BRIDGE_ACCOUNT:?}" search drafts --query Example
 ok

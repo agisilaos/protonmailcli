@@ -35,8 +35,11 @@ It does not load saved preferences. Machine help includes `help` and `usage`.
 
 Use a group name followed by `-h` or `--help` to see its actions offline, including
 `bridge account --help`. Group help uses the same machine envelope as leaf help.
-In Bridge mail examples, replace the example account with the exact Bridge
-username. Keep the same configuration, profile and state across commands.
+Bridge mail examples use Bash. Set `BRIDGE_CONFIG` and `BRIDGE_STATE` to absolute
+paths, `BRIDGE_PROFILE` to the profile and `BRIDGE_ACCOUNT` to the exact Bridge
+username. Batch examples use `BATCH_CONFIG`, `BATCH_STATE`, `BATCH_PROFILE` and
+`BATCH_ACCOUNT` as in the [batch workflow](agent-manifest-schemas.md#recommended-agent-workflow).
+Record and reuse the same four values across commands and retries.
 Use the full ID from the relevant listing in place of example IDs. Run send
 previews with `--no-input` to check noninteractive confirmation policy.
 In local mode the root guide shows a simulated listing instead of an IMAP login check.

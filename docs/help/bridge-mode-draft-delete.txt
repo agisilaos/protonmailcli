@@ -3,6 +3,8 @@ Usage of draft delete:
     	draft id
 
 Inspect the draft with draft get first. Reuse its exact ID for the preview.
-Replace the example account with your exact Bridge username and use your own IDs.
-Example: protonmailcli --expect-account user@example.invalid --dry-run draft delete --draft-id 'imap-v2:Drafts:123'
+In Bash, set BRIDGE_CONFIG and BRIDGE_STATE to absolute paths, BRIDGE_PROFILE to the profile
+and BRIDGE_ACCOUNT to the exact Bridge username. Record and reuse all four values.
+Replace any sample IDs with your own.
+Example: protonmailcli --config "${BRIDGE_CONFIG:?}" --state "${BRIDGE_STATE:?}" --profile "${BRIDGE_PROFILE:?}" --expect-account "${BRIDGE_ACCOUNT:?}" --dry-run draft delete --draft-id 'imap-v2:Drafts:123'
 ok

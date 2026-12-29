@@ -14,6 +14,8 @@ Usage of draft create:
 
 Requires at least one --to and exactly one body source: --body, --body-file or --stdin.
 A fresh preview has no saved draft ID. IMAP previews may read Bridge.
-Replace the example account with your exact Bridge username and use your own IDs.
-Example: protonmailcli --expect-account user@example.invalid --dry-run draft create --to user@example.invalid --body Example
+In Bash, set BRIDGE_CONFIG and BRIDGE_STATE to absolute paths, BRIDGE_PROFILE to the profile
+and BRIDGE_ACCOUNT to the exact Bridge username. Record and reuse all four values.
+Replace any sample IDs with your own.
+Example: protonmailcli --config "${BRIDGE_CONFIG:?}" --state "${BRIDGE_STATE:?}" --profile "${BRIDGE_PROFILE:?}" --expect-account "${BRIDGE_ACCOUNT:?}" --dry-run draft create --to user@example.invalid --body Example
 ok

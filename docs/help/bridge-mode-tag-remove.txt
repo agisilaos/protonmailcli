@@ -5,6 +5,8 @@ Usage of tag add/remove:
     	tag name
 
 Remove a keyword from one message. Copy its full ID from search messages.
-Replace the example account with your exact Bridge username and use your own IDs.
-Example: protonmailcli --expect-account user@example.invalid --dry-run tag remove --message-id 'imap:Archive:123' --tag Example
+In Bash, set BRIDGE_CONFIG and BRIDGE_STATE to absolute paths, BRIDGE_PROFILE to the profile
+and BRIDGE_ACCOUNT to the exact Bridge username. Record and reuse all four values.
+Replace any sample IDs with your own.
+Example: protonmailcli --config "${BRIDGE_CONFIG:?}" --state "${BRIDGE_STATE:?}" --profile "${BRIDGE_PROFILE:?}" --expect-account "${BRIDGE_ACCOUNT:?}" --dry-run tag remove --message-id 'imap:Archive:123' --tag Example
 ok
