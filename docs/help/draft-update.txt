@@ -16,6 +16,6 @@ Inspect the decoded body with draft get first. In HTML-only drafts,
 raw markup and hidden comments can become visible as plain text.
 Omit --subject or the body options to reuse the decoded subject or body.
 Use --subject '' or --body '' to clear that field.
-Local example. Replace any sample IDs with your own.
-Example: protonmailcli --dry-run draft update --draft-id d_123 --subject Example
+Use separate config and state files for simulations. Replace any sample IDs.
+Example: PMAIL_USE_LOCAL_STATE=1 protonmailcli --dry-run draft update --draft-id d_123 --subject Example
 ok

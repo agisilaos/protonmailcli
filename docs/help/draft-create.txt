@@ -14,6 +14,6 @@ Usage of draft create:
 
 Requires at least one --to and exactly one body source: --body, --body-file or --stdin.
 A fresh preview has no saved draft ID. IMAP previews may read Bridge.
-Local example. Replace any sample IDs with your own.
-Example: protonmailcli --dry-run draft create --to user@example.invalid --body Example
+Use separate config and state files for simulations. Replace any sample IDs.
+Example: PMAIL_USE_LOCAL_STATE=1 protonmailcli --dry-run draft create --to user@example.invalid --body Example
 ok

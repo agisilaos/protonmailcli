@@ -14,6 +14,6 @@ cannot identify earlier successes. Omit the command key for individual retries.
 After uncertain or interrupted Bridge creation, keep the state and keys.
 Check INBOX, Drafts and the original destination even if the Drafts role changed.
 Use a fresh item key only for a draft confirmed missing from all those locations.
-Local example. Replace any sample IDs with your own.
-Example: protonmailcli --dry-run draft create-many --file manifest.json
+Use separate config and state files for simulations. Replace any sample IDs.
+Example: PMAIL_USE_LOCAL_STATE=1 protonmailcli --dry-run draft create-many --file manifest.json
 ok

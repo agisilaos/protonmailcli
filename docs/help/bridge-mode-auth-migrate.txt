@@ -1,0 +1,8 @@
+Usage of auth migrate:
+  -to string
+    	credential destination (keychain)
+
+Verify and import the selected account's password file into macOS Keychain.
+Migration ignores environment passwords and retains the file. Guard the account with --expect-account.
+Example: protonmailcli --dry-run --expect-account user@example.invalid auth migrate --to keychain
+ok

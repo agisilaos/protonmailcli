@@ -3,6 +3,6 @@ Usage of draft get:
     	draft id
 
 Copy the full --draft-id from draft list, including any mailbox prefix.
-Local example. Replace any sample IDs with your own.
-Example: protonmailcli draft get --draft-id d_123
+Use separate config and state files for simulations. Replace any sample IDs.
+Example: PMAIL_USE_LOCAL_STATE=1 protonmailcli draft get --draft-id d_123
 ok

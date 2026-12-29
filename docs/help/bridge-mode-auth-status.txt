@@ -1,0 +1,6 @@
+Usage of auth status:
+
+For files, loggedIn reflects the saved session. For Keychain, it reflects local password availability.
+This check does not test IMAP login or prompt for authorization.
+Example: protonmailcli auth status
+ok

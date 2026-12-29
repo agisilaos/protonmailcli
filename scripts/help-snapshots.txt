@@ -43,7 +43,10 @@ tag-list.txt	tag list --help
 tag-remove.txt	tag remove --help
 
 # Capture mode-specific Bridge flags and guarded examples.
+bridge-mode-auth-login.txt	auth login --help
 bridge-mode-auth-logout.txt	auth logout --help
+bridge-mode-auth-migrate.txt	auth migrate --help
+bridge-mode-auth-status.txt	auth status --help
 bridge-mode-draft-create.txt	draft create --help
 bridge-mode-draft-create-many.txt	draft create-many --help
 bridge-mode-draft-delete.txt	draft delete --help
@@ -59,6 +62,7 @@ bridge-mode-message-send-many.txt	message send-many --help
 bridge-mode-root.txt	--help
 bridge-mode-search-drafts.txt	search drafts --help
 bridge-mode-search-messages.txt	search messages --help
+bridge-mode-setup.txt	setup --help
 bridge-mode-tag-add.txt	tag add --help
 bridge-mode-tag-create.txt	tag create --help
 bridge-mode-tag-list.txt	tag list --help

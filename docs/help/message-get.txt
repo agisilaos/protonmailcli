@@ -5,6 +5,6 @@ Usage of message get:
     	path to Bridge password file for this IMAP read
 
 Reuse the full ID from search messages. Bridge reads preserve unread status.
-Local example. Replace any sample IDs with your own.
-Example: protonmailcli message get --message-id m_123
+Use separate config and state files for simulations. Replace any sample IDs.
+Example: PMAIL_USE_LOCAL_STATE=1 protonmailcli message get --message-id m_123
 ok

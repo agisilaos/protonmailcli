@@ -1,6 +1,5 @@
 Usage of auth status:
 
-For files, loggedIn reflects the saved session. For Keychain, it reflects local password availability.
-This check does not test IMAP login or prompt for authorization.
-Example: protonmailcli auth status
+Use a file configuration for simulations. The loggedIn field reflects the saved session.
+Example: PMAIL_USE_LOCAL_STATE=1 protonmailcli auth status
 ok

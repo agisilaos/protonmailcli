@@ -46,7 +46,7 @@ type commandGroup struct {
 var commandGroups = []commandGroup{
 	{"bridge", "account", "Manage which Bridge username the CLI selects. Start with bridge account --help."},
 	{"bridge account", "list use", "Use list to inspect the active username. Use changes the selection in this state file."},
-	{"auth", "login status logout migrate", "Check status before login. Use migrate to import a password file into Keychain. Logout removes a Keychain password. In file mode, mail access can continue after logout."},
+	{"auth", "login status logout migrate", "Check status before login. Keychain operations require Bridge mode. Use migrate to import a password file into Keychain. Logout removes a Keychain password. In file mode, mail access can continue after logout."},
 	{"draft", "create create-many update get list delete", "Inspect with list and get. Preview create, create-many, update or delete with --dry-run before the resource."},
 	{"message", "send send-many get follow-up", "Read with get. A follow-up creates a draft. Only send and send-many submit drafts to recipients over Bridge."},
 	{"search", "messages drafts", "Use messages for INBOX or a selected Bridge mailbox. Use drafts to search saved drafts."},
@@ -84,7 +84,7 @@ cannot identify earlier successes. Omit the command key for individual retries.`
 func mailExample(command string) string {
 	if useLocalStateMode() {
 		localIDs := strings.NewReplacer("imap-v2:Drafts:123", "d_123", "imap:INBOX:123", "m_123", "imap:Archive:123", "m_123")
-		return "Local example. Replace any sample IDs with your own.\nExample: protonmailcli " + localIDs.Replace(command)
+		return "Use separate config and state files for simulations. Replace any sample IDs.\nExample: PMAIL_USE_LOCAL_STATE=1 protonmailcli " + localIDs.Replace(command)
 	}
 	return "Replace the example account with your exact Bridge username and use your own IDs.\nExample: protonmailcli --expect-account user@example.invalid " + command
 }
@@ -92,6 +92,10 @@ func mailExample(command string) string {
 func commandHelpNotes(name string) string {
 	switch name {
 	case "setup":
+		if useLocalStateMode() {
+			return `Use separate config and state files for local simulations. Preview setup without saving.
+Example: PMAIL_USE_LOCAL_STATE=1 protonmailcli --config ./simulation.toml --dry-run --no-input setup --credential-store file --username user@example.invalid`
+		}
 		return `Start Proton Mail Bridge and open your account’s mailbox details.
 New interactive Bridge setups in a macOS terminal default to Keychain
 when supported and no password file is supplied.
@@ -178,19 +182,35 @@ Local --query matches subject, body and recipient addresses.
 The --mailbox option belongs to search messages only.
 ` + mailExample("search drafts --query Example")
 	case "auth status":
+		if useLocalStateMode() {
+			return `Use a file configuration for simulations. The loggedIn field reflects the saved session.
+Example: PMAIL_USE_LOCAL_STATE=1 protonmailcli auth status`
+		}
 		return `For files, loggedIn reflects the saved session. For Keychain, it reflects local password availability.
 This check does not test IMAP login or prompt for authorization.
 Example: protonmailcli auth status`
 	case "auth logout":
+		if useLocalStateMode() {
+			return `File logout marks the session logged out and retains the password path.
+Example: PMAIL_USE_LOCAL_STATE=1 protonmailcli --dry-run auth logout`
+		}
 		return `Keychain logout requires confirmation or --yes and removes the password.
 The remembered username remains listed. File logout marks the session logged out but
 retains the password path. Configured credentials can still allow mail access.
 ` + mailExample("--dry-run auth logout")
 	case "auth migrate":
+		if useLocalStateMode() {
+			return `Keychain migration requires Bridge mode. View the Bridge instructions without accessing your account.
+Example: PMAIL_USE_LOCAL_STATE=0 protonmailcli auth migrate --help`
+		}
 		return `Verify and import the selected account's password file into macOS Keychain.
 Migration ignores environment passwords and retains the file. Guard the account with --expect-account.
 Example: protonmailcli --dry-run --expect-account user@example.invalid auth migrate --to keychain`
 	case "auth login":
+		if useLocalStateMode() {
+			return `Local mail simulations do not require login. To preview file login, supply a test password file.
+Example: PMAIL_USE_LOCAL_STATE=1 protonmailcli --no-input --dry-run auth login --username user@example.invalid --password-file /path/to/test-password`
+		}
 		return `Keychain login verifies IMAP credentials before saving the password. Enter it at the hidden prompt.
 File login checks the password file locally. Noninteractive login needs a username and file from flags or configuration.
 Example: protonmailcli --no-input auth login --username user@example.invalid --password-file /path/to/bridge-password`

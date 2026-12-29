@@ -5,6 +5,6 @@ Usage of tag add/remove:
     	tag name
 
 Remove a keyword from one message. Copy its full ID from search messages.
-Local example. Replace any sample IDs with your own.
-Example: protonmailcli --dry-run tag remove --message-id m_123 --tag Example
+Use separate config and state files for simulations. Replace any sample IDs.
+Example: PMAIL_USE_LOCAL_STATE=1 protonmailcli --dry-run tag remove --message-id m_123 --tag Example
 ok

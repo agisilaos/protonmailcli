@@ -45,6 +45,9 @@ func TestActionExamples(t *testing.T) {
 		var out, stderr bytes.Buffer
 		exit := Run(append(append(helpPaths(t), strings.Fields(path)...), "--help"), strings.NewReader(""), &out, &stderr)
 		prefix := "Example: protonmailcli "
+		if path == "tag remove" || path == "draft delete" || path == "search drafts" {
+			prefix = "Example: PMAIL_USE_LOCAL_STATE=1 protonmailcli "
+		}
 		if path != "search drafts" {
 			prefix += "--dry-run "
 		}
@@ -107,7 +110,11 @@ func TestGuardedMailExamples(t *testing.T) {
 			if exit := Run(append(args, "--help"), strings.NewReader(""), &out, &stderr); exit != 0 {
 				t.Fatal(exit)
 			}
-			_, example, ok := strings.Cut(out.String(), "Example: protonmailcli ")
+			prefix := "Example: protonmailcli "
+			if local == "1" {
+				prefix = "Example: PMAIL_USE_LOCAL_STATE=1 protonmailcli "
+			}
+			_, example, ok := strings.Cut(out.String(), prefix)
 			if !ok || strings.Contains(example, "--expect-account user@example.invalid") != (local == "0") {
 				t.Errorf("%s local=%s account guard: %s", cmd, local, example)
 			}
@@ -133,5 +140,23 @@ func TestGuardedMailExamples(t *testing.T) {
 	printHelp(&out)
 	if !strings.Contains(out.String(), "--expect-account user@example.invalid mailbox list") {
 		t.Error("unguarded IMAP check")
+	}
+}
+
+func TestLocalCredentialExamples(t *testing.T) {
+	t.Setenv("PMAIL_USE_LOCAL_STATE", "1")
+	for _, name := range []string{"setup", "auth login", "auth logout", "auth status"} {
+		notes := commandHelpNotes(name)
+		if !strings.Contains(notes, "Example: PMAIL_USE_LOCAL_STATE=1 protonmailcli ") || strings.Contains(notes, "Example: protonmailcli ") {
+			t.Errorf("%s would lose local mode: %s", name, notes)
+		}
+	}
+	notes := commandHelpNotes("auth migrate")
+	if !strings.Contains(notes, "requires Bridge mode") || strings.Contains(notes, "--expect-account") || !strings.Contains(notes, "PMAIL_USE_LOCAL_STATE=0 protonmailcli auth migrate --help") {
+		t.Errorf("wrong local migration guidance: %s", notes)
+	}
+	t.Setenv("PMAIL_USE_LOCAL_STATE", "0")
+	if !strings.Contains(commandHelpNotes("auth migrate"), "--dry-run --expect-account user@example.invalid auth migrate --to keychain") {
+		t.Error("missing guarded Bridge migration preview")
 	}
 }

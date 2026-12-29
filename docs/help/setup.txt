@@ -22,12 +22,6 @@ Usage of setup:
   -username string
     	Bridge username/email
 
-Start Proton Mail Bridge and open your account’s mailbox details.
-New interactive Bridge setups in a macOS terminal default to Keychain
-when supported and no password file is supplied.
-Enter the Bridge password only at the hidden prompt.
-Example: protonmailcli setup --interactive
-Noninteractive setup requires --username. For file credentials pass a path to --smtp-password-file.
-Preview the target and settings without saving them.
-Example: protonmailcli --dry-run --no-input setup --username user@example.invalid
+Use separate config and state files for local simulations. Preview setup without saving.
+Example: PMAIL_USE_LOCAL_STATE=1 protonmailcli --config ./simulation.toml --dry-run --no-input setup --credential-store file --username user@example.invalid
 ok

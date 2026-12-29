@@ -3,6 +3,6 @@ Usage of tag create:
     	tag name
 
 Bridge proposes a keyword without saving it. Use tag add to apply it to a message.
-Local example. Replace any sample IDs with your own.
-Example: protonmailcli --dry-run tag create --name Example
+Use separate config and state files for simulations. Replace any sample IDs.
+Example: PMAIL_USE_LOCAL_STATE=1 protonmailcli --dry-run tag create --name Example
 ok
