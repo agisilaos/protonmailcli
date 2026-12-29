@@ -479,3 +479,9 @@ func TestEMLListRecovery(t *testing.T) {
 		{"lists", "List-Unsubscribe: <mailto:bad\"@example.org>, <https://example.org/leave>\nList-Unsubscribe-Post: List-Unsubscribe=One-Click\n\nx", `"oneClick":true`, 0},
 	})
 }
+func TestEMLListTargetComments(t *testing.T) {
+	checkSavedMessages(t, []emlExample{
+		{"lists", "List-Unsubscribe: <mailto:bad\"@x>, (see <https://example.org/leave>)\n\nx", `"total":0`, 0},
+		{"lists", "List-Help: <https://example.org/help>, (unfinished\n\nx", `"total":1`, 0},
+	})
+}

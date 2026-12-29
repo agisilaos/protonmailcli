@@ -21,7 +21,7 @@ type token struct {
 
 func angleValues(s string) []string {
 	values := []string{}
-	for _, t := range outerTokens(withoutComments(s), false) {
+	for _, t := range outerTokens(s, false) {
 		values = append(values, t.value)
 	}
 	return values
@@ -47,7 +47,7 @@ func ids(value string) []string {
 }
 func outerTokens(clean string, allowLiteral bool) []token {
 	out := []token{}
-	depth, start := 0, 0
+	depth, start, comment := 0, 0, 0
 	quoted, escaped, literal := false, false, false
 	for i := 0; i < len(clean); i++ {
 		c := clean[i]
@@ -59,6 +59,23 @@ func outerTokens(clean string, allowLiteral bool) []token {
 		}
 		if escaped {
 			escaped = false
+			continue
+		}
+		// Consume comments in the same pass so an unterminated comment
+		// never erases a complete target and URL punctuation stays literal.
+		if comment > 0 {
+			switch c {
+			case '\\':
+				escaped = true
+			case '(':
+				comment++
+			case ')':
+				comment--
+			}
+			continue
+		}
+		if !quoted && depth == 0 && c == '(' {
+			comment = 1
 			continue
 		}
 		if quoted && c == '\\' {
