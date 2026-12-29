@@ -1,0 +1,11 @@
+{
+  "name": "eml_body",
+  "argv": ["--json", "eml", "body", "--stdin"],
+  "stdin": "Subject: Test\n\nHello",
+  "expected": {
+    "exitCode": 0,
+    "stateUnchanged": true,
+    "stderrEmpty": true,
+    "stdoutJson": {"ok": true, "data": {"text": "Hello"}}
+  }
+}

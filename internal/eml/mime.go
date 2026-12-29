@@ -1,0 +1,122 @@
+package eml
+
+import (
+	"bytes"
+	"encoding/base64"
+	"fmt"
+	"io"
+	"mime"
+	"mime/multipart"
+	"mime/quotedprintable"
+	"net/textproto"
+	"strconv"
+	"strings"
+)
+
+type part struct {
+	ID        string `json:"id"`
+	Kind      string `json:"kind"`
+	Type      string `json:"type"`
+	Charset   string `json:"charset,omitempty"`
+	Encoding  string `json:"encoding"`
+	Name      string `json:"name,omitempty"`
+	CID       string `json:"cid,omitempty"`
+	Bytes     int    `json:"bytes"`
+	raw, data []byte
+}
+
+func (m *message) walk(h textproto.MIMEHeader, r io.Reader, id string, depth int, digest bool) error {
+	if depth > 12 {
+		return fmt.Errorf("MIME depth exceeds 12")
+	}
+	value := h.Get("Content-Type")
+	if value == "" {
+		value = "text/plain"
+		if digest {
+			value = "message/rfc822"
+		}
+	}
+	typ, params, err := mime.ParseMediaType(value)
+	if err != nil {
+		return fmt.Errorf("invalid content type")
+	}
+	disp := ""
+	name := params["name"]
+	if v := h.Get("Content-Disposition"); v != "" {
+		var attrs map[string]string
+		disp, attrs, err = mime.ParseMediaType(v)
+		if err != nil {
+			return fmt.Errorf("invalid content disposition")
+		}
+		if attrs["filename"] != "" {
+			name = attrs["filename"]
+		}
+	}
+	enc := strings.ToLower(strings.TrimSpace(h.Get("Content-Transfer-Encoding")))
+	if enc == "" {
+		enc = "7bit"
+	}
+	if strings.HasPrefix(typ, "multipart/") && disp != "attachment" && name == "" {
+		if params["boundary"] == "" || len(params["boundary"]) > 70 || !choice(enc, "7bit 8bit binary") {
+			return fmt.Errorf("invalid multipart boundary or encoding")
+		}
+		reader := multipart.NewReader(r, params["boundary"])
+		for i := 1; ; i++ {
+			child, err := reader.NextRawPart()
+			if err == io.EOF && i > 1 {
+				return nil
+			}
+			if err != nil {
+				return fmt.Errorf("invalid multipart message")
+			}
+			path := strconv.Itoa(i)
+			if id != "" {
+				path = id + "." + path
+			}
+			if err := m.walk(child.Header, child, path, depth+1, typ == "multipart/digest"); err != nil {
+				return err
+			}
+		}
+	}
+	if len(m.parts) >= 256 {
+		return fmt.Errorf("more than 256 MIME leaves")
+	}
+	if id == "" {
+		id = "1"
+	}
+	p := part{ID: id, Type: typ, Charset: strings.ToLower(params["charset"]), Encoding: enc, Name: decode(name), CID: strings.Trim(strings.TrimSpace(h.Get("Content-ID")), "<>")}
+	switch {
+	case disp != "" && disp != "inline":
+		p.Kind = "attachment"
+	case disp == "inline" && p.CID != "" && name != "":
+		p.Kind = "inline"
+	case name != "":
+		p.Kind = "attachment"
+	case typ == "text/plain" || typ == "text/html":
+		p.Kind = "body"
+	case disp == "inline" || p.CID != "":
+		p.Kind = "inline"
+	default:
+		p.Kind = "attachment"
+	}
+	p.raw, err = io.ReadAll(r)
+	if err != nil {
+		return fmt.Errorf("cannot read MIME part %s", id)
+	}
+	switch enc {
+	case "7bit", "8bit", "binary":
+		p.data = p.raw
+	case "base64":
+		p.data, err = io.ReadAll(base64.NewDecoder(base64.StdEncoding, bytes.NewReader(p.raw)))
+	case "quoted-printable":
+		p.data, err = io.ReadAll(quotedprintable.NewReader(bytes.NewReader(p.raw)))
+	default:
+		return fmt.Errorf("unsupported transfer encoding on part %s", id)
+	}
+	if err != nil {
+		return fmt.Errorf("invalid transfer encoding on part %s", id)
+	}
+	p.Bytes = len(p.data)
+	m.parts = append(m.parts, p)
+	return nil
+}

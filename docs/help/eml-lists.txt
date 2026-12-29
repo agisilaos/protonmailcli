@@ -1,0 +1,13 @@
+Usage of eml lists:
+  -action string
+    	unsubscribe subscribe help archive post owner
+  -file string
+    	read a regular .eml file (16 MiB maximum)
+  -scheme string
+    	https, http or mailto
+  -stdin
+    	read one message from stdin (16 MiB maximum)
+
+Read one message offline. Output can include private content. Links and markup stay inert.
+Example: protonmailcli eml lists --file message.eml
+ok

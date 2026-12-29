@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"strings"
 
+	"protonmailcli/internal/eml"
 	"protonmailcli/internal/mailview"
 )
 
@@ -14,6 +15,7 @@ type leafCommand struct {
 	args     []string
 	local    bool
 	parsed   bool
+	eml      *eml.Options
 	path     string
 	parseErr error
 	options  *mailview.Options
@@ -115,6 +117,14 @@ func (cmd *leafCommand) validateArguments() error {
 }
 
 func (cmd *leafCommand) bindFlags(path string) *flag.FlagSet {
+	if name, ok := strings.CutPrefix(path, "eml "); ok {
+		fs := newLeafFlagSet(path)
+		cmd.eml = eml.Bind(fs, name)
+		if cmd.eml == nil {
+			return nil
+		}
+		return fs
+	}
 	fs := cmd.baseFlags(path)
 	switch path {
 	case "draft list", "search drafts", "search messages", "draft get", "message get":

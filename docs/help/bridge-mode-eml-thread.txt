@@ -1,0 +1,11 @@
+Usage of eml thread:
+  -file string
+    	read a regular .eml file (16 MiB maximum)
+  -id string
+    	test for a message ID in this chain
+  -stdin
+    	read one message from stdin (16 MiB maximum)
+
+Read one message offline. Output can include private content. Links and markup stay inert.
+Example: protonmailcli eml thread --file message.eml
+ok

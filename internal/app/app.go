@@ -72,6 +72,9 @@ func (a App) runCommand(args []string) int {
 		return a.exitWithError(err, fallbackMode(g.mode), g.profile, requestID, start)
 	}
 
+	if rest[0] == "eml" {
+		return a.runEML(&leaf, g, requestID, start)
+	}
 	if rest[0] == "completion" {
 		if err := cmdCompletion(a.Stdout, rest[1:]); err != nil {
 			return a.exitWithError(err, fallbackMode(g.mode), g.profile, requestID, start)

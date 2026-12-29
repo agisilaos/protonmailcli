@@ -1,0 +1,11 @@
+Usage of eml check:
+  -file string
+    	read a regular .eml file (16 MiB maximum)
+  -max-attachment int
+    	flag decoded attachments larger than N bytes, zero disables
+  -stdin
+    	read one message from stdin (16 MiB maximum)
+
+Read one message offline. Output can include private content. Links and markup stay inert.
+Example: protonmailcli eml check --file message.eml
+ok

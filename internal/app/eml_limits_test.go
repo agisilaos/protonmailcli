@@ -1,0 +1,106 @@
+package app
+
+import (
+	"bytes"
+	"encoding/json"
+	"fmt"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+func nestedMail(depth int) string {
+	s := "Content-Type: text/plain\n\nx"
+	for i := 0; i < depth; i++ {
+		s = fmt.Sprintf("Content-Type: multipart/mixed; boundary=z%d\n\n--z%d\n%s\n--z%d--", i, i, s, i)
+	}
+	return s
+}
+func manyParts(n int) string {
+	return "Content-Type: multipart/mixed; boundary=z\n\n" + strings.Repeat("--z\n\nx\n", n) + "--z--"
+}
+func TestEMLLimits(t *testing.T) {
+	const small = "From: x@y\n\nx"
+	large := small + strings.Repeat("x", (16<<20)-len(small))
+	for _, tc := range []struct{ args, input, code string }{
+		{"headers --stdin", large, ""},
+		{"headers --stdin", large + "x", "validation_error"},
+		{"parts --stdin", nestedMail(12), ""},
+		{"parts --stdin", nestedMail(13), "validation_error"},
+		{"parts --stdin", manyParts(256), ""},
+		{"parts --stdin", manyParts(257), "validation_error"},
+		{"headers", "", "validation_error"},
+		{"headers --stdin --file unused", small, "validation_error"},
+		{"headers --stdin --first --last", small, "validation_error"},
+		{"thread --stdin", "bogus", "validation_error"},
+		{"lists --stdin --scheme file", small, "validation_error"},
+		{"contacts --stdin", "From: broken\n\nx", "validation_error"},
+		{"parts --stdin", "Content-Type: multipart/mixed\n\nx", "validation_error"},
+		{"parts --stdin", "Content-Transfer-Encoding: base64\n\n!", "validation_error"},
+		{"body --stdin", "Content-Type: text/plain; charset=bogus\n\nx", "validation_error"},
+		{"body --stdin --head 1 --tail 2", small, "validation_error"},
+		{"extract --stdin --name x", fileEML, "validation_error"},
+		{"extract --stdin --cid a", fileEML, "validation_error"},
+		{"extract --stdin --part 7", fileEML, "validation_error"},
+		{"extract --stdin --part 1 --text --digest", fileEML, "validation_error"},
+		{"check --stdin --max-attachment -1", small, "validation_error"},
+		{"bad --stdin", small, "usage_error"},
+		{"body --stdin --bad", small, "usage_error"},
+	} {
+		t.Run(tc.args, func(t *testing.T) {
+			var out, stderr bytes.Buffer
+			args := append([]string{"--json", "eml"}, strings.Fields(tc.args)...)
+			exit := Run(args, strings.NewReader(tc.input), &out, &stderr)
+			var env struct {
+				OK    bool
+				Error struct{ Code string }
+			}
+			want := 0
+			if tc.code != "" {
+				want = 2
+			}
+			if json.Unmarshal(out.Bytes(), &env) != nil || exit != want || env.OK != (want == 0) || env.Error.Code != tc.code {
+				t.Fatalf("exit %d %s %s", exit, &out, &stderr)
+			}
+		})
+	}
+}
+func TestEMLFileAndControls(t *testing.T) {
+	for _, mode := range []string{"0", "1"} {
+		t.Setenv("PMAIL_USE_LOCAL_STATE", mode)
+		dir := t.TempDir()
+		file := filepath.Join(dir, "saved mail.eml")
+		if err := os.WriteFile(file, []byte("Subject: Test\n\n\u202e\x1b"), 0600); err != nil {
+			t.Fatal(err)
+		}
+		var out, stderr bytes.Buffer
+		args := []string{"--config", dir, "--state", dir, "eml", "body", "--file", file}
+		if Run(args, nil, &out, &stderr) != 0 || !strings.Contains(out.String(), `\u202e\u001b`) {
+			t.Fatalf("unsafe output %q %s", out.String(), &stderr)
+		}
+	}
+}
+
+func TestEMLDisplayAndEmptyRecipients(t *testing.T) {
+	for _, args := range [][]string{{"eml", "contacts", "--stdin"}, {"eml", "body", "--stdin"}, {"--plain", "eml", "body", "--stdin"}} {
+		var out, stderr bytes.Buffer
+		exit := Run(args, strings.NewReader("To: me@work.invalid\nBcc: \n\n<x>\u202e"), &out, &stderr)
+		if exit != 0 || strings.Contains(out.String(), "\u202e") || args[1] == "body" && !strings.Contains(out.String(), "<x>") {
+			t.Errorf("%v exit %d %q", args, exit, out.String())
+		}
+	}
+}
+func TestEMLRepeatedFieldsAndInlineText(t *testing.T) {
+	for _, tc := range []struct{ args, input, match string }{
+		{"thread --id first@b", "In-Reply-To: <first@b> <second@b>\n\nx", `"matches":true`},
+		{"check", "Bcc:\nBcc: someone@b\n\nx", "bcc_present"},
+		{"body", "Content-Type: multipart/related; boundary=m\n\n--m\nContent-Type: text/html\nContent-ID: <root>\nContent-Disposition: inline\n\nHello\n--m--", `"text":"Hello"`},
+	} {
+		var out, stderr bytes.Buffer
+		args := append([]string{"--json", "eml"}, strings.Fields(tc.args)...)
+		if Run(append(args, "--stdin"), strings.NewReader(tc.input), &out, &stderr) != 0 || !strings.Contains(out.String(), tc.match) {
+			t.Errorf("%v %s", args, &out)
+		}
+	}
+}

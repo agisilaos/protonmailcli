@@ -16,6 +16,7 @@ Getting started:
 
 Resources:
   setup
+  eml        headers|contacts|thread|lists|parts|body|extract|check
   bridge     account list|use
   auth       login|status|logout|migrate
   draft      create|create-many|update|get|list|delete

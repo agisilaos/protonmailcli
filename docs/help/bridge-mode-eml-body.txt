@@ -1,0 +1,27 @@
+Usage of eml body:
+  -chars int
+    	maximum Unicode characters, zero for all
+  -contains string
+    	keep matching lines
+  -file string
+    	read a regular .eml file (16 MiB maximum)
+  -format string
+    	auto (plain first), plain or html source (default "auto")
+  -head int
+    	first N lines
+  -no-quotes
+    	omit lines starting with >
+  -no-signature
+    	stop at the standard -- signature line
+  -quote
+    	prefix each line with >
+  -stats
+    	count lines, words and characters only
+  -stdin
+    	read one message from stdin (16 MiB maximum)
+  -tail int
+    	last N lines
+
+Read one message offline. Output can include private content. Links and markup stay inert.
+Example: protonmailcli eml body --file message.eml
+ok

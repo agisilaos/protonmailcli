@@ -107,6 +107,8 @@ protonmailcli --expect-account "${BRIDGE_ACCOUNT:?}" --json search messages --qu
 
 Pass `data.nextCursor` to `--cursor` with the same search criteria until the cursor is empty or absent.
 
+The checkout build also [inspects saved email offline](docs/eml.md). Try `./protonmailcli eml parts --file message.eml` to list attachments and body alternatives.
+
 With the checkout build, [filter and summarize mail](docs/mail-views.md)
 before returning a page. For example, find drafts missing a subject or body,
 or rank sending domains in an invoice search.

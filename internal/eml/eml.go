@@ -1,0 +1,176 @@
+// Package eml inspects a single saved message without account or transport access.
+package eml
+
+import (
+	"bytes"
+	"flag"
+	"fmt"
+	"io"
+	"mime"
+	"net/mail"
+	"net/textproto"
+	"os"
+	"strings"
+	"unicode/utf8"
+
+	"golang.org/x/text/encoding/ianaindex"
+)
+
+type report = map[string]any
+type message struct {
+	h     mail.Header
+	body  io.Reader
+	order []string
+	parts []part
+}
+type action func(*message) (report, error)
+type Options struct {
+	file     string
+	stdin    bool
+	run      action
+	validate func() error
+	mime     bool
+}
+
+const Actions = "headers contacts thread lists parts body extract check"
+
+func Bind(fs *flag.FlagSet, name string) *Options {
+	o := &Options{}
+	switch name {
+	case "headers":
+		o.run, o.validate = headers(fs)
+	case "contacts":
+		o.run, o.validate = contacts(fs)
+	case "thread":
+		o.run = thread(fs)
+	case "lists":
+		o.run, o.validate = lists(fs)
+	case "parts":
+		o.run, o.validate = parts(fs)
+		o.mime = true
+	case "body":
+		o.run, o.validate = body(fs)
+		o.mime = true
+	case "extract":
+		o.run, o.validate = extract(fs)
+		o.mime = true
+	case "check":
+		o.run, o.validate = check(fs)
+		o.mime = true
+	default:
+		return nil
+	}
+	fs.StringVar(&o.file, "file", "", "read a regular .eml file (16 MiB maximum)")
+	fs.BoolVar(&o.stdin, "stdin", false, "read one message from stdin (16 MiB maximum)")
+	return o
+}
+
+const maxBytes = 16 << 20
+
+func (o *Options) Run(in io.Reader) (report, error) {
+	if o.stdin == (o.file != "") {
+		return nil, fmt.Errorf("choose exactly one of --file or --stdin")
+	}
+	if o.validate != nil {
+		if err := o.validate(); err != nil {
+			return nil, err
+		}
+	}
+	if !o.stdin {
+		info, err := os.Stat(o.file)
+		if err != nil || !info.Mode().IsRegular() {
+			return nil, fmt.Errorf("--file requires a readable regular file")
+		}
+		f, err := os.Open(o.file)
+		if err != nil {
+			return nil, fmt.Errorf("cannot open message")
+		}
+		defer f.Close()
+		in = f
+	}
+	if in == nil {
+		return nil, fmt.Errorf("no message input")
+	}
+	raw, err := io.ReadAll(io.LimitReader(in, maxBytes+1))
+	if err != nil {
+		return nil, fmt.Errorf("cannot read message")
+	}
+	if len(raw) > maxBytes {
+		return nil, fmt.Errorf("message exceeds 16 MiB")
+	}
+	start := bytes.Index(raw, []byte("\n\n"))
+	if cr := bytes.Index(raw, []byte("\r\n\r\n")); cr >= 0 && (start < 0 || cr < start) {
+		start = cr
+	}
+	if start < 1 || start > 1<<20 {
+		return nil, fmt.Errorf("expected headers up to 1 MiB followed by a blank line")
+	}
+	msg, err := mail.ReadMessage(bytes.NewReader(raw))
+	if err != nil || len(msg.Header) == 0 {
+		return nil, fmt.Errorf("invalid message headers")
+	}
+	m := &message{h: msg.Header, body: msg.Body}
+	for line := range strings.SplitSeq(string(raw[:start]), "\n") {
+		if strings.HasPrefix(line, " ") || strings.HasPrefix(line, "\t") {
+			continue
+		}
+		name, _, _ := strings.Cut(line, ":")
+		m.order = append(m.order, textproto.CanonicalMIMEHeaderKey(name))
+		if len(m.order) > 4096 {
+			return nil, fmt.Errorf("too many headers")
+		}
+	}
+	if o.mime {
+		if err := m.walk(textproto.MIMEHeader(m.h), m.body, "", 0, false); err != nil {
+			return nil, err
+		}
+	}
+	return o.run(m)
+}
+
+func charsetReader(charset string, in io.Reader) (io.Reader, error) {
+	enc, err := ianaindex.MIME.Encoding(charset)
+	if err != nil || enc == nil {
+		return nil, fmt.Errorf("unsupported charset")
+	}
+	return enc.NewDecoder().Reader(in), nil
+}
+
+var decoder = mime.WordDecoder{CharsetReader: charsetReader}
+
+func decode(s string) string {
+	v, err := decoder.DecodeHeader(s)
+	if err != nil {
+		return s
+	}
+	return v
+}
+func textOf(p part) (string, error) {
+	b := p.data
+	switch strings.ToLower(p.Charset) {
+	case "", "utf-8", "utf8":
+		if !utf8.Valid(b) {
+			return "", fmt.Errorf("invalid UTF-8 text")
+		}
+	case "us-ascii", "ascii":
+		for _, c := range b {
+			if c >= 128 {
+				return "", fmt.Errorf("invalid ASCII text")
+			}
+		}
+	default:
+		r, err := charsetReader(p.Charset, bytes.NewReader(b))
+		if err != nil {
+			return "", err
+		}
+		b, err = io.ReadAll(io.LimitReader(r, 3*maxBytes+1))
+		if err != nil || len(b) > 3*maxBytes {
+			return "", fmt.Errorf("cannot decode text")
+		}
+	}
+	return strings.ReplaceAll(string(b), "\r\n", "\n"), nil
+}
+func contains(s, sub string) bool { return strings.Contains(strings.ToLower(s), strings.ToLower(sub)) }
+func choice(value, choices string) bool {
+	return value == "" || (!strings.Contains(value, " ") && strings.Contains(" "+choices+" ", " "+value+" "))
+}

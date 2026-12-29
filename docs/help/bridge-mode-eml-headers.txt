@@ -1,0 +1,27 @@
+Usage of eml headers:
+  -contains string
+    	value substring
+  -counts
+    	show field frequencies only
+  -file string
+    	read a regular .eml file (16 MiB maximum)
+  -first
+    	first matching header
+  -last
+    	last matching header
+  -name string
+    	exact field name
+  -omit string
+    	exclude field name
+  -prefix string
+    	field name prefix
+  -raw
+    	keep encoded words after unfolding
+  -repeated
+    	only repeated fields
+  -stdin
+    	read one message from stdin (16 MiB maximum)
+
+Read one message offline. Output can include private content. Links and markup stay inert.
+Example: protonmailcli eml headers --file message.eml
+ok

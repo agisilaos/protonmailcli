@@ -1,0 +1,27 @@
+Usage of eml contacts:
+  -addresses
+    	bare addresses only
+  -contains string
+    	name or mailbox substring
+  -domain string
+    	exact domain
+  -domains
+    	counts by domain only
+  -duplicates
+    	only repeated mailboxes
+  -exclude string
+    	omit one mailbox
+  -file string
+    	read a regular .eml file (16 MiB maximum)
+  -role string
+    	from sender reply-to to cc bcc all reply reply-all visible recipients (default "all")
+  -sort string
+    	address or name
+  -stdin
+    	read one message from stdin (16 MiB maximum)
+  -unique
+    	keep first occurrence per mailbox
+
+Read one message offline. Output can include private content. Links and markup stay inert.
+Example: protonmailcli eml contacts --file message.eml
+ok

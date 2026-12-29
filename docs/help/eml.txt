@@ -1,0 +1,6 @@
+Usage of eml:
+
+Inspect one saved message offline. Use --file or --stdin. No configuration or Bridge needed.
+Actions: headers contacts thread lists parts body extract check
+Example: PMAIL_USE_LOCAL_STATE=1 protonmailcli --config ./simulation.toml --state ./simulation.json eml headers --help
+ok

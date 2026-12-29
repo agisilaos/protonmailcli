@@ -69,11 +69,25 @@ For Bash paths, start with an unquoted prefix. Completion supports `~/` and
 backslash-escaped spaces in directory names.
 Neither suggests leaf flags or dynamic IDs. Fish suggests top-level commands.
 
+## Saved email
+
+[Inspect a saved message](eml.md) with `eml` before setup. Choose `--file` or `--stdin`. Only explicit output and profile flags apply.
+
 ## Command tree
 
 ```text
 setup
 doctor
+
+eml
+  headers
+  contacts
+  thread
+  lists
+  parts
+  body
+  extract
+  check
 
 auth
   login

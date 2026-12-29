@@ -1,0 +1,183 @@
+package eml
+
+import (
+	"cmp"
+	"flag"
+	"fmt"
+	"net/mail"
+	"net/textproto"
+	"slices"
+	"strings"
+)
+
+func headers(fs *flag.FlagSet) (action, func() error) {
+	name := fs.String("name", "", "exact field name")
+	omit := fs.String("omit", "", "exclude field name")
+	prefix := fs.String("prefix", "", "field name prefix")
+	search := fs.String("contains", "", "value substring")
+	raw := fs.Bool("raw", false, "keep encoded words after unfolding")
+	repeat := fs.Bool("repeated", false, "only repeated fields")
+	first := fs.Bool("first", false, "first matching header")
+	last := fs.Bool("last", false, "last matching header")
+	counts := fs.Bool("counts", false, "show field frequencies only")
+	return func(m *message) (report, error) {
+			rows := []report{}
+			seen := map[string]int{}
+			freq := map[string]int{}
+			for _, key := range m.order {
+				i := seen[key]
+				seen[key]++
+				values := m.h[key]
+				if i >= len(values) || (*repeat && len(values) < 2) || (*name != "" && !strings.EqualFold(key, *name)) || strings.EqualFold(key, *omit) || !strings.HasPrefix(strings.ToLower(key), strings.ToLower(*prefix)) {
+					continue
+				}
+				v := values[i]
+				if !*raw {
+					v = decode(v)
+				}
+				if !contains(v, *search) {
+					continue
+				}
+				freq[key]++
+				rows = append(rows, report{"name": key, "value": v})
+			}
+			if *counts {
+				return report{"counts": freq, "total": len(rows)}, nil
+			}
+			if len(rows) > 0 {
+				if *first {
+					rows = rows[:1]
+				} else if *last {
+					rows = rows[len(rows)-1:]
+				}
+			}
+			return report{"headers": rows, "total": len(rows)}, nil
+		}, func() error {
+			if *first && *last || *counts && (*first || *last) {
+				return fmt.Errorf("choose only one of --counts, --first and --last")
+			}
+			return nil
+		}
+}
+
+type contact struct {
+	Role    string `json:"role"`
+	Name    string `json:"name"`
+	Address string `json:"address"`
+	Domain  string `json:"domain"`
+}
+
+const fields = "from sender reply-to to cc bcc"
+
+func roles(h mail.Header, role string) []string {
+	reply := "from"
+	if h.Get("Reply-To") != "" {
+		reply = "reply-to"
+	}
+	switch role {
+	case "", "all":
+		return strings.Fields(fields)
+	case "reply":
+		return []string{reply}
+	case "reply-all":
+		return []string{reply, "to", "cc"}
+	case "visible":
+		return []string{"to", "cc"}
+	case "recipients":
+		return []string{"to", "cc", "bcc"}
+	default:
+		return []string{role}
+	}
+}
+func parseContacts(h mail.Header, role string) ([]contact, error) {
+	out := []contact{}
+	parser := mail.AddressParser{WordDecoder: &decoder}
+	for _, v := range h[textproto.CanonicalMIMEHeaderKey(role)] {
+		if strings.TrimSpace(v) == "" && (role == "cc" || role == "bcc") {
+			continue
+		}
+		list, err := parser.ParseList(v)
+		if err != nil {
+			return nil, fmt.Errorf("invalid %s address list", role)
+		}
+		for _, a := range list {
+			domain := strings.ToLower(a.Address[strings.LastIndex(a.Address, "@")+1:])
+			out = append(out, contact{role, a.Name, a.Address, domain})
+		}
+	}
+	return out, nil
+}
+func contacts(fs *flag.FlagSet) (action, func() error) {
+	role := fs.String("role", "all", fields+" all reply reply-all visible recipients")
+	domain := fs.String("domain", "", "exact domain")
+	exclude := fs.String("exclude", "", "omit one mailbox")
+	search := fs.String("contains", "", "name or mailbox substring")
+	unique := fs.Bool("unique", false, "keep first occurrence per mailbox")
+	duplicates := fs.Bool("duplicates", false, "only repeated mailboxes")
+	addresses := fs.Bool("addresses", false, "bare addresses only")
+	domains := fs.Bool("domains", false, "counts by domain only")
+	order := fs.String("sort", "", "address or name")
+	return func(m *message) (report, error) {
+			rows := []contact{}
+			counts := map[string]int{}
+			for _, r := range roles(m.h, *role) {
+				cs, err := parseContacts(m.h, r)
+				if err != nil {
+					return nil, err
+				}
+				for _, c := range cs {
+					if strings.EqualFold(c.Address, *exclude) || (*domain != "" && !strings.EqualFold(c.Domain, *domain)) || (!contains(c.Name, *search) && !contains(c.Address, *search)) {
+						continue
+					}
+					key := strings.ToLower(c.Address)
+					counts[key]++
+					if !*unique || counts[key] == 1 {
+						rows = append(rows, c)
+					}
+				}
+			}
+			if *duplicates {
+				rows = slices.DeleteFunc(rows, func(c contact) bool { return counts[strings.ToLower(c.Address)] < 2 })
+			}
+			if *order != "" {
+				slices.SortStableFunc(rows, func(a, b contact) int {
+					if *order == "name" {
+						return cmp.Compare(a.Name, b.Name)
+					}
+					return cmp.Compare(a.Address, b.Address)
+				})
+			}
+			result := report{"total": len(rows)}
+			switch {
+			case *domains:
+				freq := map[string]int{}
+				keys := []string{}
+				for _, c := range rows {
+					if freq[c.Domain] == 0 {
+						keys = append(keys, c.Domain)
+					}
+					freq[c.Domain]++
+				}
+				slices.Sort(keys)
+				groups := []report{}
+				for _, k := range keys {
+					groups = append(groups, report{"domain": k, "count": freq[k]})
+				}
+				result["domains"] = groups
+			case *addresses:
+				list := []string{}
+				for _, c := range rows {
+					list = append(list, c.Address)
+				}
+				result["addresses"] = list
+			default:
+				result["contacts"] = rows
+			}
+			return result, nil
+		}, func() error {
+			if !choice(*role, fields+" all reply reply-all visible recipients") || !choice(*order, "name address") || *domains && *addresses {
+				return fmt.Errorf("invalid contact role, order or output combination")
+			}
+			return nil
+		}
+}

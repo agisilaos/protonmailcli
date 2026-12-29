@@ -1,0 +1,25 @@
+Usage of eml extract:
+  -cid string
+    	exact Content-ID without brackets
+  -digest
+    	return SHA-256 instead of content
+  -encoded
+    	use original transfer-encoded payload
+  -file string
+    	read a regular .eml file (16 MiB maximum)
+  -length int
+    	maximum bytes, zero for remainder
+  -name string
+    	exact decoded filename
+  -offset int
+    	start byte
+  -part string
+    	exact part number from eml parts
+  -stdin
+    	read one message from stdin (16 MiB maximum)
+  -text
+    	decode a text part as UTF-8
+
+Read one message offline. Output can include private content. Links and markup stay inert.
+Example: protonmailcli eml extract --file message.eml --part 1
+ok

@@ -8,6 +8,8 @@ import (
 	"io"
 	"slices"
 	"strings"
+
+	"protonmailcli/internal/eml"
 )
 
 func (cmd *leafCommand) offlineHelp(g globalOptions, stdout io.Writer) (any, bool, error) {
@@ -44,6 +46,7 @@ type commandGroup struct {
 }
 
 var commandGroups = []commandGroup{
+	{"eml", eml.Actions, "Inspect one saved message offline. Use --file or --stdin. No configuration or Bridge needed."},
 	{"bridge", "account", "Manage which Bridge username the CLI selects. Start with bridge account --help."},
 	{"bridge account", "list use", "Use list to inspect the active username. Use changes the selection in this state file."},
 	{"auth", "login status logout migrate", "Check status before login. Keychain operations require Bridge mode. Use migrate to import a password file into Keychain. Logout removes a Keychain password. In file mode, mail access can continue after logout."},
@@ -143,6 +146,13 @@ To rename an existing profile, edit profile under [defaults] in the config file.
 `
 
 func commandHelpNotes(name string) string {
+	if strings.HasPrefix(name, "eml ") {
+		extra := ""
+		if name == "eml extract" {
+			extra = " --part 1"
+		}
+		return "Read one message offline. Output can include private content. Links and markup stay inert.\nExample: protonmailcli " + name + " --file message.eml" + extra
+	}
 	switch name {
 	case "setup":
 		if useLocalStateMode() {
@@ -357,6 +367,7 @@ Usage:
 
 Resources:
   setup
+  eml        `+strings.ReplaceAll(eml.Actions, " ", "|")+`
   bridge     account list|use
   auth       login|status|logout|migrate
   draft      create|create-many|update|get|list|delete

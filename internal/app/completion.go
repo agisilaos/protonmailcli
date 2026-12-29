@@ -26,7 +26,7 @@ func cmdCompletion(w io.Writer, args []string) error {
 	}
 }
 
-const resources = "setup doctor completion bridge auth draft message search mailbox tag filter"
+const resources = "setup doctor completion bridge auth draft message search mailbox tag filter eml"
 const globalFlags = "--json --plain --no-input --dry-run -n --profile --config --state --expect-account -h --help --version"
 
 // The generated scripts use only static vocabulary, never configuration or mail.

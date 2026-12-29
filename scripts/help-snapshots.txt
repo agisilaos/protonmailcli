@@ -85,3 +85,21 @@ bridge-mode-tag-add.txt	tag add --help
 bridge-mode-tag-create.txt	tag create --help
 bridge-mode-tag-list.txt	tag list --help
 bridge-mode-tag-remove.txt	tag remove --help
+eml.txt	eml --help
+eml-headers.txt	eml headers --help
+eml-contacts.txt	eml contacts --help
+eml-thread.txt	eml thread --help
+eml-lists.txt	eml lists --help
+eml-parts.txt	eml parts --help
+eml-body.txt	eml body --help
+eml-extract.txt	eml extract --help
+eml-check.txt	eml check --help
+bridge-mode-eml.txt	eml --help
+bridge-mode-eml-headers.txt	eml headers --help
+bridge-mode-eml-contacts.txt	eml contacts --help
+bridge-mode-eml-thread.txt	eml thread --help
+bridge-mode-eml-lists.txt	eml lists --help
+bridge-mode-eml-parts.txt	eml parts --help
+bridge-mode-eml-body.txt	eml body --help
+bridge-mode-eml-extract.txt	eml extract --help
+bridge-mode-eml-check.txt	eml check --help

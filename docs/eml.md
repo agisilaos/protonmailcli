@@ -1,0 +1,76 @@
+# Inspect saved email offline
+
+Use the checkout build with one RFC 5322 message. These commands never
+connect to Bridge, load preferences, open state, send mail, follow links,
+render HTML or save attachments. Treat every value as untrusted and private.
+A mail file can include blind recipients, tracking URLs and private content.
+
+```sh
+./protonmailcli eml headers --file message.eml --name Subject
+./protonmailcli eml contacts --file message.eml --role reply-all --unique --exclude me@example.invalid
+./protonmailcli eml thread --file message.eml
+./protonmailcli eml lists --file message.eml --action unsubscribe --scheme https
+./protonmailcli eml parts --file message.eml --kind attachment --sort size
+./protonmailcli --json eml body --stdin --no-quotes --no-signature --head 5 < message.eml
+./protonmailcli --json eml extract --file message.eml --part 2 --digest
+./protonmailcli eml check --file message.eml --max-attachment 1048576
+```
+
+Choose exactly one regular file with `--file` or pipe a message using
+`--stdin`. Use `eml <action> --help` for all options. The normal JSON and
+plain formats apply. Human output is indented JSON with terminal controls
+escaped. The limit is 16 MiB including headers. Include the blank line
+before the body. Top-level headers are limited to 1 MiB and 4096 fields.
+Invalid input, unreadable files, conflicting options and missing or ambiguous
+extraction targets exit 2 with `validation_error`. Unknown options and
+actions exit 2 with `usage_error`.
+
+## Headers and people
+
+These actions can inspect headers even if the body cannot be decoded.
+
+- `headers` preserves field order and repeats. Field names are canonicalized.
+  `--raw` keeps encoded words after unfolding. Combine case-insensitive
+  name, prefix, omit and substring filters. Repeated means repeated in
+  the input. Select the first or last match or return just counts.
+- `contacts` parses From, Sender, Reply-To, To, Cc and Bcc in that order.
+  Visible means To and Cc. Recipients also includes Bcc. Reply uses Reply-To
+  when available and From otherwise. Reply-all adds To and Cc to reply.
+  Review the results before use. Matching and deduplication are case-insensitive
+  across the whole mailbox. Exclude yourself explicitly. Duplicates are
+  counted after filtering. Unique keeps the first before sorting. Domain
+  counts are alphabetical. Bad selected address lists fail the action.
+- `thread` uses bracketed IDs, the last In-Reply-To ID or last reference
+  for parent, and the first distinct ancestor or current ID for root.
+  Reply references put the current ID last. Topic drops initial Re, Fw
+  and Fwd prefixes. Timestamps appear only for parseable dates.
+- `lists` reads bracketed HTTP, HTTPS and mailto targets. One-click
+  indicates a matching declaration with an HTTPS unsubscribe target.
+  It does not verify sender identity or link safety.
+
+## Content
+
+MIME traversal accepts up to 256 leaves and 12 nested multipart levels.
+A standalone part is 1. Mixed children are 1, 2 and so on. Nested IDs
+use dots. Named or attached multipart containers and forwarded messages
+stay opaque. Content actions decode the entire tree, so an unsupported
+transfer encoding or malformed multipart can fail even a filtered request.
+
+- `parts` filters before stable sorting and limiting. Ties keep message
+  order. Counts and byte totals describe returned leaves after the limit.
+  Use `--type 'text/*'` to select a family. Names are decoded metadata.
+- `body` selects the first plain body or falls back to HTML source.
+  Explicit format disables fallback. Text uses UTF-8 by default and
+  normalizes CRLF. Quote and signature removal are line heuristics.
+  Line filters discard a final newline. The character limit applies after
+  line selection and quoting. Stats count the resulting text.
+- `extract` takes one exact part ID, filename or Content-ID without brackets.
+  Binary output is base64 in the data object. Use `--encoded` to select
+  original transfer bytes before slicing or hashing. Offset is zero-based.
+  Digest returns SHA-256 for the selected bytes. Text mode converts a whole
+  text part to UTF-8. Never use a supplied filename as a destination path.
+- `check` reports common missing, duplicate and malformed fields, recipient
+  overlap, Bcc, unsafe or duplicate names, empty or oversized attachments,
+  duplicate content IDs and absent plain bodies. Each issue includes
+  a code and a field or part ID. Findings exit 0. Check the total in scripts.
+  This is a heuristic report and cannot certify a message as safe.
