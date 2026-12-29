@@ -247,3 +247,10 @@ func TestEMLMailZonesAndContinuedLegacyText(t *testing.T) {
 		{"headers --repeated", "X/Tag: one\nx/tag: two\n\nx", `"total":2`, 0},
 	})
 }
+func TestEMLContentIdentifiersAndMailboxSyntax(t *testing.T) {
+	checkSavedMessages(t, []emlExample{
+		{"extract --cid main", "Content-ID: <main> (root)\n\nx", `"part":"1"`, 0},
+		{"contacts", "Sender: Team: a@b;\n\nx", "validation_error", 2},
+		{"parts", "Content-Disposition: attachment; filename=\"�.txt\"\n\nx", "�.txt", 0},
+	})
+}

@@ -25,6 +25,9 @@ type part struct {
 	raw, data   []byte
 }
 
+func contentID(raw string) string {
+	return strings.Trim(strings.TrimSpace(withoutComments(raw)), "<>")
+}
 func (m *message) walk(h textproto.MIMEHeader, r io.Reader, id string, depth int, digest bool) error {
 	if depth > 12 {
 		return fmt.Errorf("MIME depth exceeds 12")
@@ -71,7 +74,7 @@ func (m *message) walk(h textproto.MIMEHeader, r io.Reader, id string, depth int
 			return fmt.Errorf("invalid multipart boundary or encoding")
 		}
 		related := typ == "multipart/related"
-		start := strings.Trim(params["start"], "<>")
+		start := contentID(params["start"])
 		foundRoot := false
 		reader := multipart.NewReader(r, params["boundary"])
 		for i := 1; ; i++ {
@@ -94,7 +97,7 @@ func (m *message) walk(h textproto.MIMEHeader, r io.Reader, id string, depth int
 				return err
 			}
 			if related {
-				cid := strings.Trim(strings.TrimSpace(child.Header.Get("Content-ID")), "<>")
+				cid := contentID(child.Header.Get("Content-ID"))
 				if (start == "" && i == 1) || (start != "" && cid == start) {
 					if foundRoot {
 						return fmt.Errorf("ambiguous related root")
@@ -118,7 +121,7 @@ func (m *message) walk(h textproto.MIMEHeader, r io.Reader, id string, depth int
 	if id == "" {
 		id = "1"
 	}
-	p := part{disposition: disp, ID: id, Type: typ, Charset: strings.ToLower(params["charset"]), Encoding: enc, Name: name, CID: strings.Trim(strings.TrimSpace(h.Get("Content-ID")), "<>")}
+	p := part{disposition: disp, ID: id, Type: typ, Charset: strings.ToLower(params["charset"]), Encoding: enc, Name: name, CID: contentID(h.Get("Content-ID"))}
 	switch {
 	case disp != "" && disp != "inline":
 		p.Kind = "attachment"

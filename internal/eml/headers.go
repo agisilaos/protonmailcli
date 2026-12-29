@@ -128,7 +128,7 @@ func parseContacts(h mail.Header, role string) ([]contact, error) {
 			continue
 		}
 		if role == "sender" {
-			if _, err := parser.Parse(v); err != nil {
+			if _, err := parser.Parse(v); err != nil || strings.HasSuffix(strings.TrimSpace(withoutComments(v)), ";") {
 				return nil, fmt.Errorf("invalid sender mailbox")
 			}
 		}

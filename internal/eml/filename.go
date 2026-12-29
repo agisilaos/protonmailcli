@@ -36,7 +36,7 @@ func mediaType(value, key string) (string, map[string]string, error) {
 		params[key] = name
 	} else if params[key] != "" {
 		params[key] = decode(params[key])
-		if !utf8.ValidString(params[key]) || strings.ContainsRune(params[key], utf8.RuneError) {
+		if !utf8.ValidString(params[key]) {
 			return "", nil, fmt.Errorf("invalid filename text")
 		}
 	}
@@ -81,7 +81,7 @@ func assembleName(parts map[string]string) (string, error) {
 		b.WriteString(raw)
 	}
 	name, err := decodeText(part{Charset: charset, data: []byte(b.String())})
-	if err != nil || !utf8.ValidString(name) || (!strings.EqualFold(charset, "utf-8") && strings.ContainsRune(name, utf8.RuneError)) {
+	if err != nil || !utf8.ValidString(name) || (!strings.EqualFold(charset, "utf-8") && !strings.EqualFold(charset, "utf8") && strings.ContainsRune(name, utf8.RuneError)) {
 		return "", fmt.Errorf("cannot decode extended filename")
 	}
 	return name, nil

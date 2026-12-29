@@ -39,7 +39,7 @@ These actions can inspect headers even if the body cannot be decoded.
   Review the results before use. Matching and deduplication are case-insensitive
   across the whole mailbox. Exclude yourself explicitly. Duplicates are
   counted after filtering. Unique keeps the first before sorting. Domain
-  counts sort by folded domain and show the first spelling in each group. Bad selected address lists fail the action. Only Bcc can be blank or contain just comments. Sender takes one mailbox.
+  counts sort by folded domain and show the first spelling in each group. Bad selected address lists fail the action. Only Bcc can be blank or contain just comments. Sender takes one mailbox and cannot be a group.
   Export preserves required mailbox quotes. Supply a complete mailbox with any required quotes to `--exclude`.
 - `thread` uses bracketed IDs outside comments, the last In-Reply-To ID or last reference
   for parent, and the first distinct ancestor or current ID for root.
@@ -69,7 +69,7 @@ transfer encoding or malformed multipart can fail even a filtered request.
   normalizes CRLF. Quote and signature removal are line heuristics.
   Line filters discard a final newline. The character limit applies after
   line selection and quoting. Stats count the resulting text.
-- `extract` takes one exact part ID, filename or Content-ID without brackets.
+- `extract` takes one exact part ID, filename or Content-ID without brackets. Content-ID comments are ignored.
   Binary output is base64 in the data object. Use `--encoded` to select
   original transfer bytes before slicing or hashing. Offset is zero-based.
   Digest returns SHA-256 for the selected bytes. Text mode converts a whole
