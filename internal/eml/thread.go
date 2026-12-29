@@ -46,6 +46,8 @@ func ids(value string) []string {
 	return out
 }
 
+var listURL = regexp.MustCompile("(?i)<(?:https?://|mailto:)[^<>]+>")
+
 // Index balanced pairs once so malformed list entries can be skipped
 // without rescanning the rest of the field at each potential separator.
 func commentEnds(s string) []int {
@@ -54,22 +56,23 @@ func commentEnds(s string) []int {
 	}
 	ends := make([]int, len(s))
 	stack := []int{}
-	lastOpen, lastClose := -1, -1
+	spans := listURL.FindAllStringIndex(s, -1)
 	for i := 0; i < len(s); i++ {
 		switch s[i] {
 		case '\\':
 			i++
-		case '<':
-			lastOpen = i
-		case '>':
-			lastClose = i
 		case '(':
 			stack = append(stack, i)
 		case ')':
 			if len(stack) > 0 {
 				j := stack[len(stack)-1]
 				stack = stack[:len(stack)-1]
-				if lastOpen < j || lastClose > lastOpen {
+				// Do not pair across independent URL tokens. A literal
+				// comparison operator inside prose has no effect on pairing.
+				for len(spans) > 0 && spans[0][1] <= i {
+					spans = spans[1:]
+				}
+				if len(spans) == 0 || i < spans[0][0] || j > spans[0][0] {
 					ends[j] = i
 				}
 			}
@@ -104,7 +107,7 @@ func outerTokens(clean string, allowLiteral bool) []token {
 	out := []token{}
 	depth, start, comment := 0, 0, 0
 	afterComma := false
-	lastLiteralEnd := strings.LastIndexByte(clean, ']')
+
 	ends := commentEnds(clean)
 	quoted, escaped, literal := false, false, false
 	for i := 0; i < len(clean); i++ {
@@ -169,7 +172,17 @@ func outerTokens(clean string, allowLiteral bool) []token {
 			continue
 		}
 		if allowLiteral && c == '[' && depth > 0 && clean[i-1] == '@' {
-			literal = i < lastLiteralEnd
+			// RFC 5322 dtext excludes whitespace, '[' and backslash.
+			for j := i + 1; j < len(clean); j++ {
+				b := clean[j]
+				if b == ']' {
+					literal = true
+					break
+				}
+				if b < 33 || b > 126 || b == '[' || b == '\\' {
+					break
+				}
+			}
 			continue
 		}
 		if afterComma && (c == ' ' || c == '\t') {

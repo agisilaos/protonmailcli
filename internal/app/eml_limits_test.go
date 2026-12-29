@@ -567,3 +567,9 @@ func TestEMLInertCommentAndOpenLiteral(t *testing.T) {
 		{"thread", "References: <bad@[oops> <real@example.org>\n\nx", "real@example.org", 0},
 	})
 }
+func TestEMLInertAnglesAndLaterLiterals(t *testing.T) {
+	checkSavedMessages(t, []emlExample{
+		{"lists", "List-Unsubscribe: <mailto:broken, (see >, <https://old.example> if x < y)\nList-Unsubscribe-Post: List-Unsubscribe=One-Click\n\nx", `"oneClick":false`, 0},
+		{"thread", "References: <bad@[oops> <real@[127.0.0.1]>\n\nx", "real@[127.0.0.1]", 0},
+	})
+}
