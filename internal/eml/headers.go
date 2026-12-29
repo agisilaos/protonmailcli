@@ -127,7 +127,7 @@ func parseContacts(h mail.Header, role string) ([]contact, error) {
 		if role == "bcc" && emptyBlindField(v) {
 			continue
 		}
-		if strings.HasPrefix(strings.TrimSpace(v), "(") {
+		if strings.Contains(v, "(") {
 			cleaned, ok := mailboxComments(v)
 			if !ok || cleaned == "" {
 				return nil, fmt.Errorf("invalid %s address list", role)
@@ -140,11 +140,6 @@ func parseContacts(h mail.Header, role string) ([]contact, error) {
 			}
 		}
 		list, err := parser.ParseList(v)
-		if err != nil && strings.Contains(v, "(") {
-			if clean, ok := mailboxComments(v); ok && clean != "" {
-				list, err = parser.ParseList(clean)
-			}
-		}
 		if err != nil {
 			return nil, fmt.Errorf("invalid %s address list", role)
 		}
@@ -227,8 +222,9 @@ func contacts(fs *flag.FlagSet) (action, func() error) {
 			return result, nil
 		}, func() error {
 			if *exclude != "" {
-				addr, err := mail.ParseAddress(*exclude)
-				if err != nil || strings.HasSuffix(strings.TrimSpace(withoutComments(*exclude)), ";") {
+				clean, ok := mailboxComments(*exclude)
+				addr, err := mail.ParseAddress(clean)
+				if !ok || err != nil || strings.HasSuffix(strings.TrimSpace(clean), ";") {
 					return fmt.Errorf("--exclude requires a mailbox")
 				}
 				*exclude = mailbox(addr.Address)

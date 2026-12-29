@@ -83,6 +83,13 @@ func mediaType(value, key string) (string, map[string]string, error) {
 			groups[base][suffix] = unescape.Replace(v)
 		}
 	}
+	if fallback, exists := literal[key]; exists {
+		params[key], err = filenameWords(unescape.Replace(fallback))
+		if err != nil || params[key] == "" || !utf8.ValidString(params[key]) {
+			return "", nil, fmt.Errorf("invalid filename text")
+		}
+	}
+
 	for base, pieces := range groups {
 		assembled, err := assembleName(pieces)
 		if err != nil || assembled == "" {
@@ -90,13 +97,6 @@ func mediaType(value, key string) (string, map[string]string, error) {
 		}
 		params[base] = assembled
 	}
-	if _, exists := params[key]; groups[key] == nil && exists {
-		params[key], err = filenameWords(params[key])
-		if err != nil || params[key] == "" || !utf8.ValidString(params[key]) {
-			return "", nil, fmt.Errorf("invalid filename text")
-		}
-	}
-
 	return typ, params, nil
 }
 

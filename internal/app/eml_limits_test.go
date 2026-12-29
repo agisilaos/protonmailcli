@@ -308,3 +308,10 @@ func TestEMLExactPayloadAndDates(t *testing.T) {
 		{"check", "Date: 2 Jan 2025 10:30:00 +0200 +0000\n\nx", "invalid_date", 0},
 	})
 }
+func TestEMLSenderFallbackAndMessageIDs(t *testing.T) {
+	checkSavedMessages(t, []emlExample{
+		{"contacts", "Sender: <desk@example.org (office)>\n\nx", "desk@example.org", 0},
+		{"parts", "Content-Disposition: attachment; filename=\"\"; filename*=utf-8''report.txt\n\nx", "validation_error", 2},
+		{"check", "Message-ID: <a,b@example.org>\n\nx", "invalid_id", 0},
+	})
+}

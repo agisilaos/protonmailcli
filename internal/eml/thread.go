@@ -23,7 +23,11 @@ func angleValues(s string) []string {
 }
 
 var replyPrefix = regexp.MustCompile("(?i)^(?:(?:re|fw|fwd):[[:space:]]*)+")
-var messageID = regexp.MustCompile("^[^<>@[:space:]]+@[^<>@[:space:]]+$")
+
+const atom = "[A-Za-z0-9!#$%&'*+/=?^_`{|}~-]+"
+const dotAtom = atom + "(?:\\." + atom + ")*"
+
+var messageID = regexp.MustCompile("^" + dotAtom + "@(?:" + dotAtom + "|\\[[\\x21-\\x5a\\x5e-\\x7e]*\\])$")
 
 func ids(value string) []string {
 	out := []string{}
