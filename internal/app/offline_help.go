@@ -95,14 +95,30 @@ func mailExample(command string) string {
 		localIDs := strings.NewReplacer("imap-v2:Drafts:123", "d_123", "imap:INBOX:123", "m_123", "imap:Archive:123", "m_123")
 		return "Use separate config and state files for simulations. Replace any sample IDs.\nExample: " + localCLI + " " + localIDs.Replace(command)
 	}
-	scope := "BRIDGE"
-	if strings.Contains(command, "-many ") {
-		scope = "BATCH"
+	return bridgeExamples("BRIDGE", command)
+}
+
+func batchExample(command string, inspect bool) string {
+	if useLocalStateMode() {
+		return mailExample(command)
 	}
-	return fmt.Sprintf(`In Bash, set %[1]s_CONFIG and %[1]s_STATE to absolute paths, %[1]s_PROFILE to the profile
+	if inspect {
+		return "Review each draft with the batch settings before previewing the manifest.\n" +
+			bridgeExamples("BATCH", "draft list", "draft get --draft-id 'imap-v2:Drafts:123'", command)
+	}
+	return bridgeExamples("BATCH", command)
+}
+
+func bridgeExamples(scope string, commands ...string) string {
+	var b strings.Builder
+	fmt.Fprintf(&b, `In Bash, set %[1]s_CONFIG and %[1]s_STATE to absolute paths, %[1]s_PROFILE to the profile
 and %[1]s_ACCOUNT to the exact Bridge username. Record and reuse all four values.
-Replace any sample IDs with your own.
+Replace any sample IDs with your own.`, scope)
+	for _, command := range commands {
+		fmt.Fprintf(&b, `
 Example: protonmailcli --config "${%[1]s_CONFIG:?}" --state "${%[1]s_STATE:?}" --profile "${%[1]s_PROFILE:?}" --expect-account "${%[1]s_ACCOUNT:?}" %[2]s`, scope, command)
+	}
+	return b.String()
 }
 
 func commandHelpNotes(name string) string {
@@ -161,7 +177,7 @@ Use separate files for additional bodies. IMAP previews may read Bridge.
 After uncertain or interrupted Bridge creation, keep the state and keys.
 Check INBOX, Drafts and the original destination even if the Drafts role changed.
 Use a fresh item key only for a draft confirmed missing from all those locations.
-` + mailExample("--dry-run draft create-many --file manifest.json")
+` + batchExample("--dry-run draft create-many --file manifest.json", false)
 	case "message get":
 		return `Reuse the full ID from search messages. Bridge reads preserve unread status.
 ` + mailExample("message get --message-id 'imap:INBOX:123'")
@@ -181,7 +197,7 @@ Retry only rows independently confirmed unsent. Exclude accepted and uncertain r
 Keep the original item key for undispatched rows without saved intent.
 A pending item key blocks the entire Bridge retry, even after SMTP rejection.
 Keep the receipt. Use a fresh item key for that row only after verifying non-delivery.
-` + mailExample("--no-input --dry-run message send-many --file manifest.json")
+` + batchExample("--no-input --dry-run message send-many --file manifest.json", true)
 	case "message follow-up":
 		return `Creates a draft from the original message and one body source.
 Bridge needs its Message-ID header for threading. Repeat --to to override derived recipients.
@@ -270,12 +286,16 @@ Example: ` + exampleCLI() + ` filter test --filter-id f_123`
 		return `Preview the match count and how many messages would gain a tag. Existing tags count as matches only.
 Example: ` + exampleCLI() + ` --dry-run filter apply --filter-id f_123`
 	default:
+		// Configured Bridge search can request flag help for an unknown action.
+		if strings.HasPrefix(name, "search ") {
+			name = "search"
+		}
 		for _, group := range commandGroups {
 			if group.path == name {
 				return fmt.Sprintf("%s\nActions: %s\nExample: %s %s %s --help", group.guide, group.actions, exampleCLI(), name, strings.Fields(group.actions)[0])
 			}
 		}
-		return "Example: " + exampleCLI() + " " + name
+		return "Example: " + exampleCLI() + " --help"
 	}
 }
 

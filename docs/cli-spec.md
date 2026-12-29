@@ -40,6 +40,8 @@ paths, `BRIDGE_PROFILE` to the profile and `BRIDGE_ACCOUNT` to the exact Bridge
 username. Batch examples use `BATCH_CONFIG`, `BATCH_STATE`, `BATCH_PROFILE` and
 `BATCH_ACCOUNT` as in the [batch workflow](agent-manifest-schemas.md#recommended-agent-workflow).
 Record and reuse the same four values across commands and retries.
+When reviewing a batch, use the batch settings for `draft list` and `draft get`
+as shown in `message send-many --help`. A draft ID can occur in multiple accounts.
 Use the full ID from the relevant listing in place of example IDs. Run send
 previews with `--no-input` to check noninteractive confirmation policy.
 In local mode the root guide shows a simulated listing instead of an IMAP login check.

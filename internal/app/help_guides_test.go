@@ -202,3 +202,34 @@ func TestQuotedBridgeIDs(t *testing.T) {
 		}
 	}
 }
+
+func TestBatchHelpKeepsReviewAccount(t *testing.T) {
+	t.Setenv("PMAIL_USE_LOCAL_STATE", "0")
+	notes := commandHelpNotes("message send-many")
+	for _, action := range []string{"draft list", "draft get --draft-id '", "message send-many"} {
+		found := false
+		for _, line := range strings.Split(notes, "\n") {
+			if strings.Contains(line, "protonmailcli ") && strings.Contains(line, action) {
+				found = true
+				for _, key := range []string{"CONFIG", "STATE", "PROFILE", "ACCOUNT"} {
+					if !strings.Contains(line, `"${BATCH_`+key+`:?}"`) {
+						t.Errorf("%s missing %s", line, key)
+					}
+				}
+			}
+		}
+		if !found {
+			t.Errorf("missing %s", action)
+		}
+	}
+}
+
+func TestUnknownSearchHelpUsesGroupExample(t *testing.T) {
+	t.Setenv("PMAIL_USE_LOCAL_STATE", "0")
+	fs, _ := newIMAPSearchFlags()
+	var out bytes.Buffer
+	_, handled, err := parseFlagSetWithHelp(fs, []string{"--help"}, globalOptions{}, "search unknown", &out)
+	if !handled || err != nil || !strings.Contains(out.String(), "search messages --help") || strings.Contains(out.String(), "search unknown") {
+		t.Errorf("unknown search guidance: %s (%v)", &out, err)
+	}
+}
