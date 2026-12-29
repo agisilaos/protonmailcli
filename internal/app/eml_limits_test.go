@@ -628,3 +628,9 @@ func TestEMLQuotedNotesAndCID(t *testing.T) {
 		{"extract --cid img@[a(b)c]", "Content-ID: <img@(note)[a(b)c]>\n\nx", `"part":"1"`, 0},
 	})
 }
+func TestEMLLiteralQuotesAndReferences(t *testing.T) {
+	checkSavedMessages(t, []emlExample{
+		{"thread", "References: <\"(\"@example.org> <real@example.org>\n\nx", "real@example.org", 0},
+		{"extract --cid img@[a\"b]", "Content-ID: <img@[a\"b] (note)>\n\nx", `"part":"1"`, 0},
+	})
+}

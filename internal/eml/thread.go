@@ -32,6 +32,7 @@ var replyPrefix = regexp.MustCompile("(?i)^(?:(?:re|fw|fwd):[[:space:]]*)+")
 const atom = "[A-Za-z0-9!#$%&'*+/=?^_`{|}~-]+"
 const dotAtom = atom + "(?:\\." + atom + ")*"
 
+var quotedLocal = regexp.MustCompile("^\"(?:[^\"\\\\]|\\\\.)*\"[ \\t]*@")
 var messageID = regexp.MustCompile("^" + dotAtom + "@(?:" + dotAtom + "|\\[[\\x21-\\x5a\\x5e-\\x7e]*\\])$")
 
 // Only complete outer tokens participate in threading. A domain literal
@@ -234,6 +235,14 @@ func outerTokens(clean string, allowLiteral bool) []token {
 		if !quoted && c == '"' && afterComma && !allowLiteral {
 			depth = 0
 			afterComma = false
+		}
+		// Unsupported quoted local parts are opaque. Their punctuation
+		// must not change the nesting of subsequent references.
+		if allowLiteral && depth > 0 && c == '"' && !quoted {
+			if local := quotedLocal.FindString(clean[i:]); local != "" {
+				i += len(local) - 1
+				continue
+			}
 		}
 		if c == '"' && depth == 0 {
 			if !quoted && !allowLiteral && !hasClosingQuote(clean, i+1, ends) {

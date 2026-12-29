@@ -27,8 +27,19 @@ func normalizeComments(s string, id bool) (string, bool) {
 	var out strings.Builder
 	quoted, escaped := false, false
 	space := false
+	literal := false
 	for i := 0; i < len(clean); i++ {
 		c := clean[i]
+		if literal {
+			out.WriteByte(c)
+			if c == ']' {
+				literal = false
+			}
+			continue
+		}
+		if !quoted && c == '[' && strings.HasSuffix(out.String(), "@") {
+			literal = true
+		}
 		if !quoted && (c == ' ' || c == '\t') {
 			space = true
 			continue
