@@ -143,6 +143,9 @@ func lists(fs *flag.FlagSet) (action, func() error) {
 			for _, a := range strings.Fields(listActions) {
 				for _, v := range m.h["List-"+strings.ToUpper(a[:1])+a[1:]] {
 					for _, match := range angleValues(strings.NewReplacer(" ", "", "\t", "").Replace(v)) {
+						if _, err := url.PathUnescape(match); err != nil {
+							continue
+						}
 						u, err := url.Parse(match)
 						if err != nil || u.Scheme == "" || !choice(u.Scheme, "https http mailto") {
 							continue
@@ -158,7 +161,11 @@ func lists(fs *flag.FlagSet) (action, func() error) {
 						}
 						link := report{"action": a, "scheme": u.Scheme, "target": match}
 						if u.Scheme == "mailto" {
-							link["mailbox"], _ = url.PathUnescape(u.Opaque)
+							address, err := url.PathUnescape(u.Opaque)
+							if err != nil || address == "" || strings.ContainsAny(address, "\r\n\x00") {
+								continue
+							}
+							link["mailbox"] = address
 							link["subject"] = mailtoSubject(u.RawQuery)
 						}
 						links = append(links, link)

@@ -86,6 +86,17 @@ func extract(fs *flag.FlagSet) (action, func() error) {
 	offset := fs.Int("offset", 0, "start byte")
 	length := fs.Int("length", 0, "maximum bytes, zero for remainder")
 	return func(m *message) (report, error) {
+			if *cid != "" {
+				matches := 0
+				for _, ref := range m.contentIDs {
+					if ref.cid == *cid {
+						matches++
+					}
+				}
+				if matches > 1 {
+					return nil, fmt.Errorf("ambiguous content ID, use --part")
+				}
+			}
 			var match *part
 			for i, p := range m.parts {
 				if p.ID == *id || *name != "" && p.Name == *name || *cid != "" && p.CID == *cid {

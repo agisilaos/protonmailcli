@@ -167,7 +167,7 @@ func (o *Options) Run(in io.Reader) (report, error) {
 		if !found || !validField(name) {
 			return nil, fmt.Errorf("invalid header name")
 		}
-		m.order = append(m.order, textproto.CanonicalMIMEHeaderKey(name))
+		m.order = append(m.order, canonicalField(name))
 		if len(m.order) > 4096 {
 			return nil, fmt.Errorf("too many headers")
 		}
@@ -181,6 +181,16 @@ func (o *Options) Run(in io.Reader) (report, error) {
 	return o.run(m)
 }
 
+// Apply the MIME capitalization convention to the wider set of RFC 5322 field names.
+func canonicalField(name string) string {
+	b := []byte(strings.ToLower(name))
+	for i, c := range b {
+		if (i == 0 || b[i-1] == '-') && c >= 'a' && c <= 'z' {
+			b[i] -= 'a' - 'A'
+		}
+	}
+	return string(b)
+}
 func validField(name string) bool {
 	return name != "" && strings.IndexFunc(name, func(r rune) bool { return r < 33 || r > 126 || r == ':' }) < 0
 }

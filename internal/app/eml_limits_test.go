@@ -347,3 +347,10 @@ func TestEMLFoldedMailAndContainerIDs(t *testing.T) {
 		{"check", "Content-Type: multipart/mixed; boundary=z\nContent-ID: <a>\n\n--z\nContent-ID: <a>\n\nx\n--z--", "duplicate_cid", 0},
 	})
 }
+func TestEMLSelectorAmbiguityAndNames(t *testing.T) {
+	checkSavedMessages(t, []emlExample{
+		{"extract --cid a", "Content-Type: multipart/mixed; boundary=z\nContent-ID: <a>\n\n--z\nContent-ID: <a>\n\nx\n--z--", "validation_error", 2},
+		{"lists", "List-Help: <mailto:bad%ZZ@example.org>\n\nx", `"total":0`, 0},
+		{"headers", "x/FOO: a\n\nx", `"name":"X/foo"`, 0},
+	})
+}
