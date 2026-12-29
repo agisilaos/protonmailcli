@@ -9,7 +9,8 @@ and either a nonempty "body" or a "body_file" path. IMAP previews may read Bridg
 Use a distinct idempotency_key per row from the first attempt for individual retries.
 Keep the same state and account. Reconcile earlier outcomes first because new keys
 cannot identify earlier successes. Omit the command key for individual retries.
-Retry only drafts confirmed missing. After uncertain Bridge creation, check the
-original destination, Drafts and (after SMTP fallback) INBOX before using a new key.
+After uncertain or interrupted Bridge creation, keep the state and keys.
+Check INBOX, Drafts and the original destination even if the Drafts role changed.
+Use a fresh item key only for a draft confirmed missing from all those locations.
 Example: protonmailcli --dry-run draft create-many --file manifest.json
 ok

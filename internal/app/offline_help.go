@@ -120,8 +120,9 @@ Example: protonmailcli --dry-run draft delete --draft-id imap-v2:Drafts:123`
 		return `Supply a JSON array via --file or --stdin. Each row needs a "to" array
 and either a nonempty "body" or a "body_file" path. IMAP previews may read Bridge.
 ` + batchRecovery + `
-Retry only drafts confirmed missing. After uncertain Bridge creation, check the
-original destination, Drafts and (after SMTP fallback) INBOX before using a new key.
+After uncertain or interrupted Bridge creation, keep the state and keys.
+Check INBOX, Drafts and the original destination even if the Drafts role changed.
+Use a fresh item key only for a draft confirmed missing from all those locations.
 Example: protonmailcli --dry-run draft create-many --file manifest.json`
 	case "message get":
 		return `Reuse the full ID from search messages. Bridge reads preserve unread status.

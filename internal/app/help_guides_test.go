@@ -82,7 +82,7 @@ func TestMailHelpLimits(t *testing.T) {
 		"auth logout":       {"mail access"},
 		"message send":      {"plain text", "attachments", "Cc/Bcc"},
 		"message send-many": {"plain text", "attachments", "Cc/Bcc", "confirmed unsent", "new keys", "pending item key", "undispatched"},
-		"draft create-many": {"confirmed missing", "new keys"},
+		"draft create-many": {"confirmed missing", "new keys", "uncertain or interrupted", "INBOX, Drafts and the original destination"},
 	} {
 		var out, stderr bytes.Buffer
 		args := append(helpPaths(t), strings.Fields(path)...)
