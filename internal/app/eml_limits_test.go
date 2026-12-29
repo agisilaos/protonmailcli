@@ -702,3 +702,8 @@ func TestEMLInertNotesAndURLBoundaries(t *testing.T) {
 		{"lists", "List-Unsubscribe: <mailto:bad,(x>, <https://good.example/)>\nList-Unsubscribe-Post: List-Unsubscribe=One-Click\n\nx", `"oneClick":true`, 0},
 	})
 }
+func TestEMLConsecutiveReferenceNotes(t *testing.T) {
+	checkSavedMessages(t, []emlExample{
+		{"thread", "References: <\"bad@x> (first) (quote \"@y > <fake@x>) <real@x>\n\nx", `"root":"real@x"`, 0},
+	})
+}

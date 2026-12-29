@@ -58,11 +58,7 @@ func quotedIDEnd(s string, i int, ends []int) int {
 			// Only recover at an apparent earlier mailbox. A right
 			// parenthesis alone is insufficient to identify a comment.
 			if pos := strings.IndexByte(local, '>'); pos > 1 && messageID.MatchString(local[1:pos]) {
-				j := i + pos + 1
-				for j < len(s) && (s[j] == ' ' || s[j] == '\t') {
-					j++
-				}
-				if j < len(s) && s[j] == '(' && ends[j] > end {
+				if skipListSpace(s, i+pos+1, ends) > end {
 					return 0
 				}
 			}
