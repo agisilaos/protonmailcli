@@ -50,16 +50,19 @@ var listURL = regexp.MustCompile("<[^<>]+>")
 
 // Index balanced pairs once so malformed list entries can be skipped
 // without rescanning the rest of the field at each potential separator.
-func commentEnds(s string) []int {
+func commentEnds(s string, protectURLs bool) []int {
 	if !strings.Contains(s, "(") {
 		return nil
 	}
 	ends := make([]int, len(s))
 	stack := []int{}
-	spans := listURL.FindAllStringIndex(s, -1)
+	var spans [][]int
+	if strings.Contains(s, "<") {
+		spans = listURL.FindAllStringIndex(s, -1)
+	}
 	for i := 0; i < len(s); i++ {
 		// Keep parentheses inside complete targets local to the URL.
-		if len(spans) > 0 && spans[0][0] == i {
+		if (protectURLs || len(stack) == 0) && len(spans) > 0 && spans[0][0] == i {
 			end := spans[0][1]
 			spans = spans[1:]
 			raw := strings.ReplaceAll(strings.ReplaceAll(s[i+1:end-1], " ", ""), "\t", "")
@@ -167,7 +170,15 @@ func outerTokens(clean string, allowLiteral bool) []token {
 	depth, start, comment := 0, 0, 0
 	afterComma := false
 
-	ends := commentEnds(clean)
+	// Inside comments even URL-shaped text obeys comment nesting.
+	// In quoted descriptions a later URL cannot close an earlier parenthesis.
+	var ends, quoteEnds []int
+	if !allowLiteral {
+		ends = commentEnds(clean, false)
+		if strings.Contains(clean, "\"") {
+			quoteEnds = commentEnds(clean, true)
+		}
+	}
 	quoted, escaped, literal := false, false, false
 	for i := 0; i < len(clean); i++ {
 		c := clean[i]
@@ -215,7 +226,7 @@ func outerTokens(clean string, allowLiteral bool) []token {
 			afterComma = false
 		}
 		if c == '"' && depth == 0 {
-			if !quoted && !allowLiteral && !hasClosingQuote(clean, i+1, ends) {
+			if !quoted && !allowLiteral && !hasClosingQuote(clean, i+1, quoteEnds) {
 				// Discard the malformed entry up to the next list separator.
 				comma := strings.IndexByte(clean[i+1:], ',')
 				if comma < 0 {
@@ -312,8 +323,22 @@ func mailDate(raw string) (time.Time, error) {
 	return mail.ParseDate(value)
 }
 
-func thread(fs *flag.FlagSet) action {
+func thread(fs *flag.FlagSet) (action, func() error) {
 	id := fs.String("id", "", "test for a message ID in this chain")
+	var key string
+	validate := func() error {
+		key = *id
+		if key == "" {
+			return nil
+		}
+		if strings.HasPrefix(key, "<") && strings.HasSuffix(key, ">") {
+			key = key[1 : len(key)-1]
+		}
+		if !messageID.MatchString(key) {
+			return fmt.Errorf("invalid message ID selector")
+		}
+		return nil
+	}
 	return func(m *message) (report, error) {
 		topic := replyPrefix.ReplaceAllString(strings.TrimSpace(decode(m.h.Get("Subject"))), "")
 		current := ""
@@ -351,22 +376,15 @@ func thread(fs *flag.FlagSet) action {
 			root = chain[0]
 		}
 		out := report{"topic": topic, "replySubject": strings.TrimSpace("Re: " + topic), "id": current, "parent": parent, "root": root, "selfReference": seen[current], "ancestors": ancestors, "replyReferences": chain}
-		if *id != "" {
-			key := *id
-			if strings.HasPrefix(key, "<") && strings.HasSuffix(key, ">") {
-				key = key[1 : len(key)-1]
-			}
-			if !messageID.MatchString(key) {
-				return nil, fmt.Errorf("invalid message ID selector")
-			}
-			out["matches"] = key != "" && (current == key || seen[key])
+		if key != "" {
+			out["matches"] = current == key || seen[key]
 		}
 		if date, err := mailDate(m.h.Get("Date")); err == nil {
 			out["sentUTC"] = date.UTC().Format(time.RFC3339)
 			out["unix"] = date.Unix()
 		}
 		return out, nil
-	}
+	}, validate
 }
 
 const listActions = "unsubscribe subscribe help archive post owner"

@@ -55,7 +55,7 @@ These actions can inspect headers even if the body cannot be decoded.
   and dot-atom or bracketed domains. It reads all References before In-Reply-To
   values in field order. The last In-Reply-To ID or last reference is the
   parent. The first distinct ancestor or current ID is the root. Reply
-  references put the current ID last. Topic drops initial Re, Fw and Fwd
+  references put the current ID last. Invalid `--id` selectors fail before reading input. Topic drops initial Re, Fw and Fwd
   prefixes. Timestamps require a parseable date with one numeric zone, UT, UTC,
   GMT or a standard US mail abbreviation such as EST or PDT. Two-digit years use
   the 1950–2049 range.

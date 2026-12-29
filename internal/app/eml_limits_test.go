@@ -611,3 +611,9 @@ func TestEMLCommasAndLiteralEnds(t *testing.T) {
 		{"thread", "References: <bad@[oops><real@x>(note])\n\nx", "real@x", 0},
 	})
 }
+func TestEMLNestedListCommentsAndPreflight(t *testing.T) {
+	checkSavedMessages(t, []emlExample{
+		{"lists", "List-Unsubscribe: <mailto:broken, (see <https://old.example/(> nested), <https://hidden.example>) <http://real.example>\nList-Unsubscribe-Post: List-Unsubscribe=One-Click\n\nx", `"oneClick":false`, 0},
+		{"thread --id invalid", "", "invalid message ID selector", 2},
+	})
+}

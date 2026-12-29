@@ -45,7 +45,7 @@ func Bind(fs *flag.FlagSet, name string) *Options {
 	case "contacts":
 		o.run, o.validate = contacts(fs)
 	case "thread":
-		o.run = thread(fs)
+		o.run, o.validate = thread(fs)
 	case "lists":
 		o.run, o.validate = lists(fs)
 	case "parts":
