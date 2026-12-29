@@ -707,3 +707,8 @@ func TestEMLConsecutiveReferenceNotes(t *testing.T) {
 		{"thread", "References: <\"bad@x> (first) (quote \"@y > <fake@x>) <real@x>\n\nx", `"root":"real@x"`, 0},
 	})
 }
+func TestEMLNonMailboxNotes(t *testing.T) {
+	checkSavedMessages(t, []emlExample{
+		{"thread", "References: <\"bad> (quote \"@y > <fake@x>) <real@x>\n\nx", `"root":"real@x"`, 0},
+	})
+}

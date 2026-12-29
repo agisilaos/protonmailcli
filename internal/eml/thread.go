@@ -55,17 +55,53 @@ func quotedIDEnd(s string, i int, ends []int) int {
 		if end < len(s) && s[end] == '>' {
 			// A malformed reference can end before a comment that
 			// contains a quote. Never skip across that comment boundary.
-			// Only recover at an apparent earlier mailbox. A right
-			// parenthesis alone is insufficient to identify a comment.
-			if pos := strings.IndexByte(local, '>'); pos > 1 && messageID.MatchString(local[1:pos]) {
-				if skipListSpace(s, i+pos+1, ends) > end {
-					return 0
+			for j := i + 1; j < i+len(local); j++ {
+				if s[j] != '>' {
+					continue
+				}
+				k := j + 1
+				for k < end {
+					if s[k] == ' ' || s[k] == '\t' {
+						k++
+						continue
+					}
+					if s[k] != '(' || ends[k] == 0 {
+						break
+					}
+					if ends[k] > end {
+						if !inLaterLocal(s, end+1, ends[k], ends) {
+							return 0
+						}
+						break
+					}
+					k = ends[k] + 1
 				}
 			}
 			return end + 1
 		}
 	}
 	return 0
+}
+
+// A parenthesis inside a later quoted local part is data, not
+// the end of a comment from a previous identifier.
+func inLaterLocal(s string, start, close int, ends []int) bool {
+	for j := start; j < close; j++ {
+		if s[j] != '<' {
+			continue
+		}
+		k := skipListSpace(s, j+1, ends)
+		if k >= close {
+			continue
+		}
+		if local := quotedPart.FindString(s[k:]); local != "" {
+			if k+len(local) > close {
+				return true
+			}
+			j = k + len(local) - 1
+		}
+	}
+	return false
 }
 
 // Only complete outer tokens participate in threading. A domain literal
