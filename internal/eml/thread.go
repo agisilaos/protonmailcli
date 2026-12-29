@@ -38,7 +38,7 @@ var messageID = regexp.MustCompile("^" + dotAtom + "@(?:" + dotAtom + "|\\[[\\x2
 // can contain angle brackets and quotes that are not delimiters.
 func ids(value string) []string {
 	out := []string{}
-	for _, t := range outerTokens(withoutComments(value), true) {
+	for _, t := range outerTokens(value, true) {
 		if messageID.MatchString(t.value) {
 			out = append(out, t.value)
 		}
@@ -48,6 +48,7 @@ func ids(value string) []string {
 func outerTokens(clean string, allowLiteral bool) []token {
 	out := []token{}
 	depth, start, comment := 0, 0, 0
+	afterComma := false
 	quoted, escaped, literal := false, false, false
 	for i := 0; i < len(clean); i++ {
 		c := clean[i]
@@ -74,7 +75,7 @@ func outerTokens(clean string, allowLiteral bool) []token {
 			}
 			continue
 		}
-		if !quoted && depth == 0 && c == '(' {
+		if !quoted && (depth == 0 || afterComma) && c == '(' {
 			comment = 1
 			continue
 		}
@@ -93,11 +94,13 @@ func outerTokens(clean string, allowLiteral bool) []token {
 			literal = true
 			continue
 		}
+		recoverEntry := afterComma
+		afterComma = !allowLiteral && c == ','
 		switch c {
 		case '<':
-			// A comma immediately followed by a new URL opener separates
+			// A comma and optional comments before a new opener separate
 			// list entries even if the previous URL lacks a closing bracket.
-			if !allowLiteral && i > 0 && clean[i-1] == ',' {
+			if recoverEntry {
 				depth = 0
 			}
 			if depth == 0 {

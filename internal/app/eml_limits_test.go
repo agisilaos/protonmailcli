@@ -490,3 +490,9 @@ func TestEMLMissingTargetClose(t *testing.T) {
 		{"lists", "List-Unsubscribe: <mailto:broken, <https://example.org/leave>\nList-Unsubscribe-Post: List-Unsubscribe=One-Click\n\nx", `"oneClick":true`, 0},
 	})
 }
+func TestEMLInterveningComments(t *testing.T) {
+	checkSavedMessages(t, []emlExample{
+		{"lists", "List-Unsubscribe: <mailto:broken, (alternative) <https://example.org/leave>\nList-Unsubscribe-Post: List-Unsubscribe=One-Click\n\nx", `"oneClick":true`, 0},
+		{"thread", "References: <root@example.org> (unfinished\n\nx", "root@example.org", 0},
+	})
+}
