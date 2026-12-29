@@ -14,6 +14,7 @@ import (
 	"unicode/utf8"
 
 	"golang.org/x/text/encoding/ianaindex"
+	"golang.org/x/text/encoding/unicode"
 )
 
 type report = map[string]any
@@ -246,6 +247,14 @@ func decodeText(p part) (string, error) {
 			enc, err := ianaindex.MIME.Encoding(p.Charset)
 			if err != nil || enc == nil {
 				return "", fmt.Errorf("unknown charset")
+			}
+			if name, _ := ianaindex.MIME.Name(enc); strings.EqualFold(name, "UTF-16") {
+				switch {
+				case bytes.HasPrefix(p.data, []byte{0xff, 0xfe}):
+					enc = unicode.UTF16(unicode.LittleEndian, unicode.UseBOM)
+				case !bytes.HasPrefix(p.data, []byte{0xfe, 0xff}):
+					enc = unicode.UTF16(unicode.BigEndian, unicode.IgnoreBOM)
+				}
 			}
 			encoded, err := enc.NewEncoder().Bytes(b)
 			if err != nil || !bytes.Equal(encoded, p.data) {

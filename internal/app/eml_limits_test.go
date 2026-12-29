@@ -634,3 +634,10 @@ func TestEMLLiteralQuotesAndReferences(t *testing.T) {
 		{"extract --cid img@[a\"b]", "Content-ID: <img@[a\"b] (note)>\n\nx", `"part":"1"`, 0},
 	})
 }
+func TestEMLDescriptionsAndUTF16(t *testing.T) {
+	checkSavedMessages(t, []emlExample{
+		{"lists", "List-Help: \"open (\" <https://a.example/a,(b>, <https://b.example/c)>\n\nx", `"total":2`, 0},
+		{"body", "Content-Type: text/plain; charset=UTF-16\n\n\xff\xfe\xfd\xffa\x00", "�a", 0},
+		{"body", "Content-Type: text/plain; charset=UTF-16\n\n\xff\xfd\x00a", "�a", 0},
+	})
+}

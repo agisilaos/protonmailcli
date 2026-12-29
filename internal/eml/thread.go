@@ -47,7 +47,27 @@ func ids(value string) []string {
 	return out
 }
 
-var listURL = regexp.MustCompile("<[^<>]+>")
+// Recognize complete URLs only at an actual target opener, outside
+// comments and quotes. Punctuation inside the URL is literal.
+func listTargetLength(s string) int {
+	n := strings.IndexAny(s, "<>\\\"\r\n")
+	if n <= 0 || s[n] != '>' {
+		return 0
+	}
+	raw := strings.ReplaceAll(strings.ReplaceAll(s[:n], " ", ""), "\t", "")
+	u, err := url.Parse(raw)
+	if err != nil {
+		return 0
+	}
+	valid := (u.Scheme == "http" || u.Scheme == "https") && validWebTarget(u)
+	if u.Scheme == "mailto" {
+		_, _, valid = mailTarget(u)
+	}
+	if valid {
+		return n
+	}
+	return 0
+}
 
 // Index balanced pairs once so malformed list entries can be skipped
 // without rescanning the rest of the field at each potential separator.
@@ -57,30 +77,7 @@ func commentEnds(s string) []int {
 	}
 	ends := make([]int, len(s))
 	stack := []int{}
-	var spans [][]int
-	if strings.Contains(s, "<") {
-		spans = listURL.FindAllStringIndex(s, -1)
-	}
 	for i := 0; i < len(s); i++ {
-		// Keep parentheses inside complete targets local to the URL.
-		if len(stack) == 0 && len(spans) > 0 && spans[0][0] == i {
-			end := spans[0][1]
-			spans = spans[1:]
-			raw := strings.ReplaceAll(strings.ReplaceAll(s[i+1:end-1], " ", ""), "\t", "")
-			if u, err := url.Parse(raw); err == nil {
-				valid := (u.Scheme == "http" || u.Scheme == "https") && validWebTarget(u)
-				if u.Scheme == "mailto" {
-					_, _, valid = mailTarget(u)
-				}
-				if valid {
-					i = end - 1
-					continue
-				}
-			}
-		}
-		for len(spans) > 0 && spans[0][0] < i {
-			spans = spans[1:]
-		}
 		switch s[i] {
 		case '\\':
 			i++
@@ -288,7 +285,11 @@ func outerTokens(clean string, allowLiteral bool) []token {
 			}
 			if depth == 0 {
 				start = i + 1
-
+				if !allowLiteral {
+					if n := listTargetLength(clean[start:]); n > 0 {
+						i += n
+					}
+				}
 			}
 			depth++
 		case '>':
