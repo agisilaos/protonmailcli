@@ -70,15 +70,20 @@ func check(fs *flag.FlagSet) (action, func() error) {
 				if p.Kind == "body" && p.Type == "text/plain" {
 					plain = true
 				}
-				if p.Name != "" {
-					key := strings.ToLower(p.Name)
-					if names[key] {
-						add("duplicate_name", p.ID)
-					}
-					names[key] = true
-					if strings.ContainsAny(key, "/\\:") || key == "." || key == ".." || strings.IndexFunc(key, func(r rune) bool { return unicode.IsControl(r) || unicode.In(r, unicode.Bidi_Control) }) >= 0 {
-						add("unsafe_name", p.ID)
-					}
+				duplicate, unsafe := false, false
+				for _, name := range p.names {
+					key := foldKey(name)
+					duplicate = duplicate || names[key]
+					unsafe = unsafe || strings.ContainsAny(name, "/\\:") || name == "." || name == ".." || strings.IndexFunc(name, func(r rune) bool { return unicode.IsControl(r) || unicode.In(r, unicode.Bidi_Control) }) >= 0
+				}
+				for _, name := range p.names {
+					names[foldKey(name)] = true
+				}
+				if duplicate {
+					add("duplicate_name", p.ID)
+				}
+				if unsafe {
+					add("unsafe_name", p.ID)
 				}
 				if p.Kind == "attachment" {
 					if p.Bytes == 0 {

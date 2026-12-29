@@ -7,6 +7,7 @@ import (
 	"io"
 	"mime/multipart"
 	"mime/quotedprintable"
+	"net/mail"
 	"net/textproto"
 	"strconv"
 	"strings"
@@ -25,6 +26,7 @@ type part struct {
 	CID         string `json:"cid,omitempty"`
 	Bytes       int    `json:"bytes"`
 	disposition string
+	names       []string
 	raw, data   []byte
 }
 
@@ -37,7 +39,17 @@ func contentID(raw string) string {
 	if strings.HasPrefix(s, "<") && strings.HasSuffix(s, ">") {
 		s = s[1 : len(s)-1]
 	}
-	if !utf8.ValidString(s) || strings.ContainsAny(s, "<> \t\r\n") {
+	if !utf8.ValidString(s) || strings.ContainsAny(s, "\r\n\x00") {
+		return ""
+	}
+	if strings.HasPrefix(s, "\"") {
+		addr, err := mail.ParseAddress(s)
+		if err != nil || addr.Name != "" {
+			return ""
+		}
+		return s
+	}
+	if strings.ContainsAny(s, "<> \t\"") && !messageID.MatchString(s) {
 		return ""
 	}
 	return s
@@ -74,7 +86,8 @@ func (m *message) walk(h textproto.MIMEHeader, r io.Reader, id string, depth int
 			value = "message/rfc822"
 		}
 	}
-	typ, params, err := mediaType(value, "name")
+	var names []string
+	typ, params, err := mediaType(value, "name", &names)
 	if err != nil || !strings.Contains(typ, "/") {
 		return fmt.Errorf("invalid content type")
 	}
@@ -82,7 +95,7 @@ func (m *message) walk(h textproto.MIMEHeader, r io.Reader, id string, depth int
 	name := params["name"]
 	if v := h.Get("Content-Disposition"); len(h["Content-Disposition"]) > 0 {
 		var attrs map[string]string
-		disp, attrs, err = mediaType(v, "filename")
+		disp, attrs, err = mediaType(v, "filename", &names)
 		if err != nil || strings.Contains(disp, "/") {
 			return fmt.Errorf("invalid content disposition")
 		}
@@ -153,7 +166,7 @@ func (m *message) walk(h textproto.MIMEHeader, r io.Reader, id string, depth int
 	if id == "" {
 		id = "1"
 	}
-	p := part{disposition: disp, ID: id, Type: typ, Charset: strings.ToLower(params["charset"]), Encoding: enc, Name: name, CID: cid}
+	p := part{names: names, disposition: disp, ID: id, Type: typ, Charset: strings.ToLower(params["charset"]), Encoding: enc, Name: name, CID: cid}
 	switch {
 	case disp != "" && disp != "inline":
 		p.Kind = "attachment"

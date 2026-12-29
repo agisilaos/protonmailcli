@@ -221,6 +221,15 @@ func validRecipients(value string) bool {
 	return !quoted
 }
 
+func mailComponent(s string) bool {
+	for _, c := range s {
+		if c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= '0' && c <= '9' || strings.ContainsRune("-._~%!$'()*+,;:@", c) {
+			continue
+		}
+		return false
+	}
+	return true
+}
 func mailTarget(u *url.URL) (string, string, bool) {
 	if u.Host != "" || u.Path != "" || u.Fragment != "" {
 		return "", "", false
@@ -238,7 +247,7 @@ func mailTarget(u *url.URL) (string, string, bool) {
 		for pair := range strings.SplitSeq(u.RawQuery, "&") {
 			name, value, ok := strings.Cut(pair, "=")
 			key, err := url.PathUnescape(name)
-			if !ok || err != nil || !validField(key) || strings.Contains(value, "=") {
+			if !ok || err != nil || !validField(key) || !mailComponent(name) || !mailComponent(value) {
 				return "", "", false
 			}
 			v, err := url.PathUnescape(value)

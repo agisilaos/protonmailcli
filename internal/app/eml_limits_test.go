@@ -450,3 +450,10 @@ func TestEMLExtensionFields(t *testing.T) {
 		{"body", "Content-Type: multipart/mixed; boundary=z\n\n--z\nX/Tag: value\n\nHello\n--z--", "Hello", 0},
 	})
 }
+func TestEMLFallbackSafetyAndQuotedCIDs(t *testing.T) {
+	checkSavedMessages(t, []emlExample{
+		{"check", "Content-Disposition: attachment; filename=\"../report.txt\"; filename*=utf-8''report.txt\n\nx", "unsafe_name", 0},
+		{"lists", "List-Help: <mailto:a@b?subject=one?two>\n\nx", `"total":0`, 0},
+		{"parts", "Content-ID: <\"first last\"@example.org>\n\nx", "first last", 0},
+	})
+}

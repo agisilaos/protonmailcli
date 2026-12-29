@@ -50,7 +50,7 @@ func repeatedParameter(value string) bool {
 
 // ParseMediaType silently drops unsupported encoded segments. Also parse
 // starred parameters as ordinary tokens so every segment can be validated.
-func mediaType(value, key string) (string, map[string]string, error) {
+func mediaType(value, key string, names *[]string) (string, map[string]string, error) {
 	value, ok := stripComments(value)
 	if !ok {
 		return "", nil, fmt.Errorf("invalid MIME comment")
@@ -87,12 +87,20 @@ func mediaType(value, key string) (string, map[string]string, error) {
 		}
 	}
 
+	if params[key] != "" && groups[key] != nil {
+		if _, present := literal[key]; present {
+			*names = append(*names, params[key])
+		}
+	}
 	for base, pieces := range groups {
 		assembled, err := assembleName(pieces)
 		if err != nil || assembled == "" {
 			return "", nil, fmt.Errorf("invalid extended parameter")
 		}
 		params[base] = assembled
+	}
+	if params[key] != "" {
+		*names = append(*names, params[key])
 	}
 	return typ, params, nil
 }

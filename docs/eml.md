@@ -76,7 +76,7 @@ transfer encoding or malformed multipart can fail even a filtered request.
   Digest returns SHA-256 for the selected bytes. Text mode converts a whole
   text part to UTF-8. Never use a supplied filename as a destination path.
 - `check` reports common missing, duplicate and malformed fields, recipient
-  overlap, Bcc, unsafe names including direction controls, duplicate names, empty or oversized attachments,
+  overlap, Bcc, unsafe names including fallbacks and direction controls, duplicate names, empty or oversized attachments,
   duplicate content IDs across leaves and containers and absent plain bodies. Each issue includes
   a code and a field or part ID. Findings exit 0. Check the total in scripts.
   This is a heuristic report and cannot certify a message as safe.
