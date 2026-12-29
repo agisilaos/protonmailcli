@@ -600,3 +600,8 @@ func TestEMLBalancedQuotesAndDots(t *testing.T) {
 		{"extract --cid desk.sales@example.org", "Content-ID: <desk(note).sales@example.org>\n\nx", `"part":"1"`, 0},
 	})
 }
+func TestEMLQuotedListURLAfterBrokenText(t *testing.T) {
+	checkSavedMessages(t, []emlExample{
+		{"lists", "List-Unsubscribe: \"broken, <mailto:real@x>, \"see <https://old.example>\" <mailto:other@x>\nList-Unsubscribe-Post: List-Unsubscribe=One-Click\n\nx", `"oneClick":false`, 0},
+	})
+}

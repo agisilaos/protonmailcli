@@ -118,12 +118,12 @@ func hasClosingQuote(s string, start int, ends []int) bool {
 					}
 					break
 				}
-				if next == len(s) || s[next] == ',' || s[next] == '<' {
+				if next == len(s) || s[next] == ',' {
 					return true
 				}
-				// A complete later description can be empty, padded or start
-				// with punctuation. Look for its own unescaped closing quote.
-				for j := i + 1; j < len(s); j++ {
+				// A complete following description may itself contain a URL.
+				// Ignore angle brackets inside it, including as the first character.
+				for j := next; j < len(s); j++ {
 					if s[j] == '\\' {
 						j++
 						continue
@@ -131,11 +131,12 @@ func hasClosingQuote(s string, start int, ends []int) bool {
 					if s[j] == '"' {
 						return false
 					}
-					if s[j] == '<' {
-						break
-					}
 					if s[j] == '(' && ends[j] > 0 {
 						j = ends[j]
+						continue
+					}
+					if s[j] == ',' && s[next] == '<' {
+						return true
 					}
 				}
 			}
