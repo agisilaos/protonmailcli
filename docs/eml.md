@@ -16,7 +16,7 @@ A mail file can include blind recipients, tracking URLs and private content.
 ./protonmailcli eml check --file message.eml --max-attachment 1048576
 ```
 
-Empty string options are invalid. Choose exactly one regular file with `--file` or pipe a message using
+Specify each option at most once. Repeated options exit 2 with `usage_error`. Empty string options are invalid. Choose exactly one regular file with `--file` or pipe a message using
 `--stdin`. Use `eml <action> --help` for all options. The normal JSON and
 plain formats apply. Human output is indented JSON with terminal controls
 escaped. The limit is 16 MiB including headers. Include the blank line

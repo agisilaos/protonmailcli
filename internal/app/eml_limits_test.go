@@ -322,3 +322,21 @@ func TestEMLDateAndFilenameBoundaries(t *testing.T) {
 		{"check", "Content-Disposition: attachment; filename=\"a\u202eb.txt\"\n\nx", "unsafe_name", 0},
 	})
 }
+func TestEMLReplyCommentsAndLiterals(t *testing.T) {
+	checkSavedMessages(t, []emlExample{
+		{"contacts", "Reply-To: <desk(office)@example.org>\n\nx", "desk@example.org", 0},
+		{"thread", "Message-ID: <a@[x<other@host>y]>\n\nx", `"id":"a@[x\u003cother@host\u003ey]"`, 0},
+	})
+}
+func TestEMLRepeatedInput(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "sample.eml")
+	if err := os.WriteFile(path, []byte(sampleEML), 0600); err != nil {
+		t.Fatal(err)
+	}
+	for _, args := range [][]string{{"--file=", "--file", path}, {"--file", path, "--file", path}, {"--stdin", "--stdin"}} {
+		var out, stderr bytes.Buffer
+		if Run(append([]string{"--json", "eml", "headers"}, args...), strings.NewReader(sampleEML), &out, &stderr) != 2 {
+			t.Errorf("accepted %v", args)
+		}
+	}
+}

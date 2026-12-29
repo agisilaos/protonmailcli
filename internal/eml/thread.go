@@ -27,13 +27,13 @@ var replyPrefix = regexp.MustCompile("(?i)^(?:(?:re|fw|fwd):[[:space:]]*)+")
 const atom = "[A-Za-z0-9!#$%&'*+/=?^_`{|}~-]+"
 const dotAtom = atom + "(?:\\." + atom + ")*"
 
-var messageID = regexp.MustCompile("^" + dotAtom + "@(?:" + dotAtom + "|\\[[\\x21-\\x5a\\x5e-\\x7e]*\\])$")
+var idTokens = regexp.MustCompile("\"(?:[^\"\\\\]|\\\\.)*\"|<(" + dotAtom + "@(?:" + dotAtom + "|\\[[\\x21-\\x5a\\x5e-\\x7e]*\\]))>")
 
 func ids(value string) []string {
 	out := []string{}
-	for _, m := range angleValues(value) {
-		if messageID.MatchString(m) {
-			out = append(out, m)
+	for _, m := range idTokens.FindAllStringSubmatch(withoutComments(value), -1) {
+		if m[1] != "" {
+			out = append(out, m[1])
 		}
 	}
 	return out

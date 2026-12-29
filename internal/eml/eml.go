@@ -66,6 +66,30 @@ func Bind(fs *flag.FlagSet, name string) *Options {
 	return o
 }
 
+type onceFlag struct {
+	flag.Value
+	seen bool
+}
+
+func (v *onceFlag) Set(value string) error {
+	if v.seen {
+		return fmt.Errorf("repeated option")
+	}
+	v.seen = true
+	return v.Value.Set(value)
+}
+func (v *onceFlag) IsBoolFlag() bool {
+	b, ok := v.Value.(interface{ IsBoolFlag() bool })
+	return ok && b.IsBoolFlag()
+}
+
+// Restore the original values for help rendering and post-parse validation.
+func (o *Options) Parse(args []string) error {
+	o.flags.VisitAll(func(f *flag.Flag) { f.Value = &onceFlag{Value: f.Value} })
+	defer o.flags.VisitAll(func(f *flag.Flag) { f.Value = f.Value.(*onceFlag).Value })
+	return o.flags.Parse(args)
+}
+
 const maxBytes = 16 << 20
 
 func (o *Options) Run(in io.Reader) (report, error) {

@@ -54,7 +54,11 @@ func (cmd *leafCommand) parse() {
 		path := strings.Join(cmd.args[:n], " ")
 		if fs := cmd.bindFlags(path); fs != nil {
 			cmd.path, cmd.flags = path, fs
-			cmd.parseErr = fs.Parse(cmd.args[n:])
+			if cmd.eml != nil {
+				cmd.parseErr = cmd.eml.Parse(cmd.args[n:])
+			} else {
+				cmd.parseErr = fs.Parse(cmd.args[n:])
+			}
 			return
 		}
 	}
