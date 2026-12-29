@@ -19,11 +19,17 @@ import (
 
 var errEmptyMessage = errors.New("empty message")
 
-func readMessage(raw io.Reader, size int, includeBody bool) (DraftMessage, error) {
-	if size == 0 {
+type messageReader interface {
+	io.Reader
+	Len() int // unread bytes in this message
+}
+
+func readMessage(raw messageReader, includeBody bool) (DraftMessage, error) {
+	if raw.Len() == 0 {
 		return DraftMessage{}, errEmptyMessage
 	}
-	m, err := mail.ReadMessage(raw)
+	reader := bufio.NewReader(raw)
+	m, err := mail.ReadMessage(reader)
 	if err != nil {
 		return DraftMessage{}, err
 	}
@@ -41,7 +47,9 @@ func readMessage(raw io.Reader, size int, includeBody bool) (DraftMessage, error
 		if err != nil {
 			return DraftMessage{}, err
 		}
-		body, _, err = part.decode(m.Body, size)
+		// Count read-ahead, but exclude headers. A returned string can keep
+		// its entire builder allocation alive for the lifetime of a listing.
+		body, _, err = part.decode(m.Body, raw.Len()+reader.Buffered())
 		if err != nil {
 			return DraftMessage{}, err
 		}

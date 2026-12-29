@@ -145,7 +145,7 @@ func (c *IMAPClient) fetchUID(mailbox, uid string, kind fetchKind) (DraftMessage
 				}
 				literal := &fetchLiteral{LimitedReader: io.LimitedReader{R: c.r, N: int64(n)}}
 				if responseUID == "" || responseUID == uid {
-					candidate, candidateErr = readMessage(literal, n, kind == fullMessage)
+					candidate, candidateErr = readMessage(literal, kind == fullMessage)
 				}
 				// Parsing may stop early. Finish exactly this literal before
 				// reading the suffix, even on a MIME error or unrelated UID.
@@ -208,6 +208,8 @@ type fetchLiteral struct {
 	io.LimitedReader
 	err error
 }
+
+func (l *fetchLiteral) Len() int { return int(l.N) }
 
 func (l *fetchLiteral) Read(p []byte) (int, error) {
 	if l.err != nil {

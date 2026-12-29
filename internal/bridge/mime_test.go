@@ -12,7 +12,7 @@ import (
 )
 
 func parseRawMessage(raw []byte, includeBody bool) (DraftMessage, error) {
-	return readMessage(bytes.NewReader(raw), len(raw), includeBody)
+	return readMessage(bytes.NewReader(raw), includeBody)
 }
 
 func BenchmarkMIME(b *testing.B) {
@@ -26,6 +26,7 @@ func BenchmarkMIME(b *testing.B) {
 		fetch bool
 	}{
 		{"text", 2, "text", false},
+		{"largeHeader", 256, "header", true},
 		{"pdf64", 64, "pdf", false},
 		{"pdf1M", 1024, "pdf", false},
 		{"pdf4M", 4096, "pdf", false},
@@ -46,6 +47,9 @@ func BenchmarkMIME(b *testing.B) {
 			raw := header
 			want := ""
 			switch tc.kind {
+			case "header":
+				want = "hello"
+				raw += "X-Long: " + strings.Repeat("x", tc.size*1024) + "\r\n\r\n" + want
 			case "text":
 				want = payload
 				raw += "Content-Type: text/plain\r\n\r\n" + payload
@@ -101,6 +105,7 @@ func TestMIMESelection(t *testing.T) {
 		{"unsupported only", mixed + start + bad + "bad\r\n" + start + attachment + large + end, "", "unsupported MIME charset"},
 		{"fallback", mixed + start + bad + "bad\r\n" + start + html + "html" + end, "html", ""},
 		{"opaque", "Content-Type: application/octet-stream\r\nContent-Transfer-Encoding: base64\r\n\r\nQUJD", "", ""},
+		{"short body after long header", "X-Long: " + large + "\r\n" + plain + "hello", "hello", ""},
 		{"long header", "X-Long: " + large + "\r\n" + plain + large, large, ""},
 		{"encoded container", "Content-Transfer-Encoding: base64\r\n" + mixed + base64.StdEncoding.EncodeToString([]byte(start+plain+"inner"+end)), "inner", ""},
 		{"nested", mixed + start + "Content-Type: multipart/alternative; boundary=y\r\n\r\n--y\r\n" + plain + "nested\r\n--y--" + end, "nested", ""},
