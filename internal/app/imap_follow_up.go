@@ -117,7 +117,7 @@ func followUpSource(c *bridge.IMAPClient, st *model.State, key, mailbox, uid str
 	if err := validateLegacyFollowUpSource(c, st, key, mailbox); err != nil {
 		return bridge.DraftMessage{}, err
 	}
-	orig, err := c.GetMessage(mailbox, uid)
+	orig, err := c.GetFollowUpSource(mailbox, uid)
 	if errors.Is(err, bridge.ErrMessageNotFound) {
 		return bridge.DraftMessage{}, cliError{exit: 5, code: "not_found", msg: "message not found"}
 	}

@@ -64,9 +64,9 @@ func BenchmarkMIME(b *testing.B) {
 			for b.Loop() {
 				if tc.fetch {
 					c := IMAPClient{r: bufio.NewReader(bytes.NewReader(wire)), w: bufio.NewWriter(io.Discard)}
-					result, err = c.fetchUID("INBOX", "1")
+					result, err = c.fetchUID("INBOX", "1", fullMessage)
 				} else {
-					result, err = parseRawMessage(data)
+					result, err = parseRawMessage(data, true)
 				}
 				if err != nil {
 					b.Fatal(err)
@@ -102,7 +102,7 @@ func TestMIMESelection(t *testing.T) {
 		{"nested", mixed + start + "Content-Type: multipart/alternative; boundary=y\r\n\r\n--y\r\n" + plain + "nested\r\n--y--" + end, "nested", ""},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			msg, err := parseRawMessage([]byte(tc.raw))
+			msg, err := parseRawMessage([]byte(tc.raw), true)
 			if tc.errText != "" {
 				if err == nil || !strings.Contains(err.Error(), tc.errText) {
 					t.Fatalf("got %v, want error containing %q", err, tc.errText)
@@ -131,7 +131,7 @@ func BenchmarkMIMECharset(b *testing.B) {
 			var err error
 			b.ReportAllocs()
 			for b.Loop() {
-				msg, err = parseRawMessage(raw)
+				msg, err = parseRawMessage(raw, true)
 				if err != nil {
 					b.Fatal(err)
 				}

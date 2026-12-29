@@ -115,8 +115,13 @@ newlines. A [draft update](cli-spec.md#draft-update) appends a plain text replac
 and deletes the original. It reuses the decoded subject and body when omitted,
 but drops attachments, HTML formatting and Cc/Bcc recipients. Inspection, search, previews and source verification open mailboxes with IMAP
 EXAMINE. Message reads use BODY.PEEK so inspection preserves both unread flags
-and other clients’ ability to observe recent mail. Follow-up creation and replay
-fetch the source UID directly from its mailbox.
+and other clients’ ability to observe recent mail.
+
+Follow-up previews, creation and replay fetch only `From`, `To`, `Subject`,
+`Message-ID` and `References` for the source UID directly from its mailbox.
+The CLI skips the original body and attachments, so malformed MIME bodies
+do not block a follow-up. It still validates the reply and requires a source
+`Message-ID`. Receipt verification still includes the supplied reply body.
 A follow-up uses the source Message-ID as `In-Reply-To`. It keeps the first
 occurrence of each normalized ID in `References`, preserving order and case,
 and appends the source ID only if absent. Without a subject override, it

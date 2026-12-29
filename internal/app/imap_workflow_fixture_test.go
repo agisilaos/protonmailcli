@@ -156,6 +156,11 @@ func newWorkflowServer(t *testing.T, s *workflowServer) imapTestEndpoint {
 									raw = fmt.Sprintf("Subject: row %d\r\n\r\nbody %d", fetchIndex, fetchIndex)
 								}
 								s.mu.Unlock()
+								if strings.Contains(line, "BODY.PEEK[HEADER.FIELDS (FROM TO SUBJECT MESSAGE-ID REFERENCES)]") {
+									headers := followUpFixtureHeaders(raw)
+									fmt.Fprintf(c, "* 1 FETCH (BODY[HEADER.FIELDS (FROM TO SUBJECT MESSAGE-ID REFERENCES)] {%d}\r\n%s UID %s)\r\n%s OK fetched\r\n", len(headers), headers, fields[3], tag)
+									continue
+								}
 								fmt.Fprintf(c, "* 1 FETCH (UID %s FLAGS (%s) BODY[] {%d}\r\n%s\r\n)\r\n%s OK fetched\r\n", fields[3], s.flagsByUID[fields[3]], len(raw), raw, tag)
 							}
 						case "MOVE":
@@ -206,4 +211,27 @@ func newWorkflowServer(t *testing.T, s *workflowServer) imapTestEndpoint {
 		}
 	}()
 	return imapTestEndpoint{port: l.Addr().(*net.TCPAddr).Port, certificate: tc.Certificates[0].Certificate[0]}
+}
+
+// Preserve folded header lines and omit all body bytes, as Bridge would.
+func followUpFixtureHeaders(raw string) string {
+	headers, _, _ := strings.Cut(raw, "\r\n\r\n")
+	var out strings.Builder
+	keep := false
+	for line := range strings.SplitSeq(headers, "\r\n") {
+		if !strings.HasPrefix(line, " ") && !strings.HasPrefix(line, "\t") {
+			name, _, _ := strings.Cut(line, ":")
+			switch strings.ToLower(name) {
+			case "from", "to", "subject", "message-id", "references":
+				keep = true
+			default:
+				keep = false
+			}
+		}
+		if keep {
+			out.WriteString(line + "\r\n")
+		}
+	}
+	out.WriteString("\r\n")
+	return out.String()
 }

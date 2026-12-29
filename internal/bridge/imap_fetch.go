@@ -51,16 +51,33 @@ func (c *IMAPClient) GetDraft(uid string) (DraftMessage, error) {
 	return c.GetMessage(mb, uid)
 }
 
+type fetchKind uint8
+
+const (
+	fullMessage fetchKind = iota
+	followUpHeaders
+)
+
 // GetMessage fetches a known UID from its exact mailbox without a SEARCH or
 // special-use mailbox lookup.
 func (c *IMAPClient) GetMessage(mailbox, uid string) (DraftMessage, error) {
+	return c.getMessage(mailbox, uid, fullMessage)
+}
+
+// GetFollowUpSource reads only the recipient, subject and threading headers
+// used for preview, draft creation and receipt verification.
+func (c *IMAPClient) GetFollowUpSource(mailbox, uid string) (DraftMessage, error) {
+	return c.getMessage(mailbox, uid, followUpHeaders)
+}
+
+func (c *IMAPClient) getMessage(mailbox, uid string, kind fetchKind) (DraftMessage, error) {
 	if err := validateUID(uid); err != nil {
 		return DraftMessage{}, err
 	}
 	if err := c.examineMailbox(mailbox); err != nil {
 		return DraftMessage{}, err
 	}
-	return c.fetchUID(mailbox, uid)
+	return c.fetchUID(mailbox, uid, kind)
 }
 
 func (c *IMAPClient) ListMessages(mailbox, criteria string) ([]DraftMessage, error) {
@@ -81,7 +98,7 @@ func (c *IMAPClient) FetchMatches(mailbox, criteria string) ([]DraftMessage, err
 	}
 	msgs := make([]DraftMessage, 0, len(uids))
 	for _, uid := range uids {
-		m, err := c.fetchUID(mailbox, uid)
+		m, err := c.fetchUID(mailbox, uid, fullMessage)
 		if err != nil {
 			return nil, fmt.Errorf("fetch message UID %s from mailbox %q: %w", uid, mailbox, err)
 		}
@@ -90,12 +107,16 @@ func (c *IMAPClient) FetchMatches(mailbox, criteria string) ([]DraftMessage, err
 	return msgs, nil
 }
 
-func (c *IMAPClient) fetchUID(mailbox, uid string) (DraftMessage, error) {
+func (c *IMAPClient) fetchUID(mailbox, uid string, kind fetchKind) (DraftMessage, error) {
 	if err := validateUID(uid); err != nil {
 		return DraftMessage{}, err
 	}
+	fields := "(UID FLAGS BODY.PEEK[])"
+	if kind == followUpHeaders {
+		fields = "(UID BODY.PEEK[HEADER.FIELDS (FROM TO SUBJECT MESSAGE-ID REFERENCES)])"
+	}
 	tag := c.nextTag()
-	cmd := fmt.Sprintf("%s UID FETCH %s (UID FLAGS BODY.PEEK[])\r\n", tag, uid)
+	cmd := fmt.Sprintf("%s UID FETCH %s %s\r\n", tag, uid, fields)
 	if _, err := c.w.WriteString(cmd); err != nil {
 		return DraftMessage{}, err
 	}
@@ -150,7 +171,7 @@ func (c *IMAPClient) fetchUID(mailbox, uid string) (DraftMessage, error) {
 			if !fetched {
 				return DraftMessage{}, ErrMessageNotFound
 			}
-			msg, err := parseRawMessage(raw)
+			msg, err := parseRawMessage(raw, kind == fullMessage)
 			if err != nil {
 				return DraftMessage{}, err
 			}

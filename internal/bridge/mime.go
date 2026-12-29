@@ -15,7 +15,7 @@ import (
 	"golang.org/x/text/encoding/ianaindex"
 )
 
-func parseRawMessage(raw []byte) (DraftMessage, error) {
+func parseRawMessage(raw []byte, includeBody bool) (DraftMessage, error) {
 	if len(raw) == 0 {
 		return DraftMessage{}, fmt.Errorf("empty message")
 	}
@@ -31,9 +31,12 @@ func parseRawMessage(raw []byte) (DraftMessage, error) {
 			}
 		}
 	}
-	body, err := decodeMessageBody(m.Header, m.Body)
-	if err != nil {
-		return DraftMessage{}, err
+	var body string
+	if includeBody {
+		body, err = decodeMessageBody(m.Header, m.Body)
+		if err != nil {
+			return DraftMessage{}, err
+		}
 	}
 	decoder := &mime.WordDecoder{CharsetReader: charsetReader}
 	subject, err := decoder.DecodeHeader(m.Header.Get("Subject"))

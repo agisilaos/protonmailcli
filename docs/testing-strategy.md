@@ -172,6 +172,14 @@ after an explicit APPEND rejection. Without that opt-in, a rejected draft
 stops the test. The tagged tests for argument construction, certificate
 configuration and fallback policy use isolated fixtures.
 
+## Follow-up source reads
+
+`TestFollowUpFetchesOnlySourceHeaders` checks the requested headers, a
+malformed original body, preview, a single draft write, receipt replay and a
+changed thread. `go test ./internal/bridge -run '^$' -bench '^BenchmarkFollowUpSource$' -benchmem`
+compares full and header-only reads on prebuilt IMAP replies. It measures
+the source lookup and decoding, excluding process startup, TLS and draft writes.
+
 ## Receipt benchmarks
 
 Create state inside each subbenchmark with `newReceiptBenchmarkState`. It

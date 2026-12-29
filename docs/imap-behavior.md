@@ -44,8 +44,9 @@ sending `EXAMINE` or `UID SEARCH`.
 
 ## Fetch and pagination
 
-Message reads, listings, and searches fetch `BODY.PEEK[]`, preserving unread
-state. A successful fetch with no response for the requested UID is classified as
+Full message reads, listings and searches use `BODY.PEEK[]`. Follow-ups use
+`BODY.PEEK[HEADER.FIELDS (FROM TO SUBJECT MESSAGE-ID REFERENCES)]` for
+the original message. Both forms preserve unread state. A successful fetch with no response for the requested UID is classified as
 missing. Unrelated unsolicited FETCH updates do not change that result.
 An existing message with empty or incomplete content produces a decoding error.
 Server, transport, and decoding failures remain errors rather than being
