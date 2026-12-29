@@ -18,13 +18,17 @@ Unix terminal tests use `python3` on `PATH`.
 ## Executable examples
 
 [Run the workbook](../examples/README.md) to trace a single local scenario.
-The smoke check and workbook use the [same sandbox](../examples/sandbox.py).
-They build the current source with the usual Go environment. CLI calls get
-a private home and working directory, explicit configuration and state, and
-`PMAIL_USE_LOCAL_STATE=1`. Each call has a 30-second timeout. The smoke check
-uses the ID returned by draft creation, verifies both output formats, and
-compares state bytes across a send preview. The workbook also exercises
-simulated writes. Neither exercises Bridge, Keychain or actual delivery.
+The workbook and the setup, draft and preview steps in the smoke check
+use the [same sandbox](../examples/sandbox.py). Both build the current source
+with the usual Go environment. Each CLI call inside the sandbox has a
+30-second timeout, a private home and working directory, explicit configuration
+and state, and `PMAIL_USE_LOCAL_STATE=1`. No live mail or Keychain is needed.
+
+The smoke check uses the ID returned by draft creation, verifies JSON and
+plain output, and compares state bytes across a simulated send preview.
+It then runs a separate help snapshot check outside the sandbox. Help capture
+inherits the caller’s environment, selects local or Bridge help for each
+page and has no per-command timeout.
 
 ## What the tests protect
 

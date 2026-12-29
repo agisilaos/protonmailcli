@@ -18,7 +18,7 @@ The runner checks that the saved subject stayed the same.
 | --- | --- | --- |
 | [accounts](accounts.py) | 01–10 | Compare two independent state files in 10. |
 | [compose](drafts.py) | 11–20 | Read a body from a file with spaces in 14. |
-| [edit](drafts.py) | 21–30 | Recover from a failed file edit in 24. |
+| [edit](drafts.py) | 21–30 | Verify a failed edit preserves the draft in 24. |
 | [messages](messages.py) | 31–40 | Compare a sent copy with a later edit in 34. |
 | [replies](messages.py) | 41–50 | Retry a follow-up without duplicating it in 49. |
 | [rules](rules.py) | 51–60 | Compare matched and changed counts in 59. |
@@ -58,5 +58,5 @@ make examples-check
 JSON output is an array, even for one exercise. Each entry has an ID, a
 chapter, a title, a description and ordered steps. A step records a sample
 file or a CLI call. The default `--check` run prints a summary. Use
-`--check --format json` for all transcripts. Failures are reported on stderr
+`--check --format json` for all transcripts. Exercise failures appear on stderr
 by example number and prevent export of incomplete results.
