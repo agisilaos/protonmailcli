@@ -103,8 +103,24 @@ func hasClosingQuote(s string, start int, ends []int) bool {
 		case '"':
 			// A quote after a separator that introduces more display text
 			// belongs to the next entry, not an earlier broken description.
-			if separator && i+1 < len(s) && !strings.ContainsRune(" \t,(<", rune(s[i+1])) {
-				return false
+			if separator {
+				// A complete later description can be empty, padded or start
+				// with punctuation. Look for its own unescaped closing quote.
+				for j := i + 1; j < len(s); j++ {
+					if s[j] == '\\' {
+						j++
+						continue
+					}
+					if s[j] == '"' {
+						return false
+					}
+					if s[j] == '<' {
+						break
+					}
+					if s[j] == '(' && ends[j] > 0 {
+						j = ends[j]
+					}
+				}
 			}
 			return true
 		case ' ', '\t':

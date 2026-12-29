@@ -589,3 +589,8 @@ func TestEMLLaterQuotes(t *testing.T) {
 		{"thread", "References: <bad\"@x> <real@example.org>\n\nx", "real@example.org", 0},
 	})
 }
+func TestEMLPaddedDescriptions(t *testing.T) {
+	checkSavedMessages(t, []emlExample{
+		{"lists", "List-Unsubscribe: \"broken, <https://real.example>, \" label\" <mailto:a@b>\nList-Unsubscribe-Post: List-Unsubscribe=One-Click\n\nx", `"oneClick":true`, 0},
+	})
+}
