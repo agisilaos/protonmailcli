@@ -7,6 +7,6 @@ Usage of tag add/remove:
 Remove a keyword from one message. Copy its full ID from search messages.
 In Bash, set BRIDGE_CONFIG and BRIDGE_STATE to absolute paths, BRIDGE_PROFILE to the profile
 and BRIDGE_ACCOUNT to the exact Bridge username. Record and reuse all four values.
-Replace any sample IDs with your own.
-Example: protonmailcli --config "${BRIDGE_CONFIG:?}" --state "${BRIDGE_STATE:?}" --profile "${BRIDGE_PROFILE:?}" --expect-account "${BRIDGE_ACCOUNT:?}" --dry-run tag remove --message-id 'imap:Archive:123' --tag Example
+Run IFS= read -r MESSAGE_ID in Bash, then paste the full ID on its own line.
+Example: protonmailcli --config "${BRIDGE_CONFIG:?}" --state "${BRIDGE_STATE:?}" --profile "${BRIDGE_PROFILE:?}" --expect-account "${BRIDGE_ACCOUNT:?}" --dry-run tag remove --message-id "${MESSAGE_ID:?}" --tag Example
 ok

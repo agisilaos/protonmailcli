@@ -25,8 +25,8 @@ Keep the receipt. Use a fresh item key for that row only after verifying non-del
 Review each draft with the batch settings before previewing the manifest.
 In Bash, set BATCH_CONFIG and BATCH_STATE to absolute paths, BATCH_PROFILE to the profile
 and BATCH_ACCOUNT to the exact Bridge username. Record and reuse all four values.
-Replace any sample IDs with your own.
 Example: protonmailcli --config "${BATCH_CONFIG:?}" --state "${BATCH_STATE:?}" --profile "${BATCH_PROFILE:?}" --expect-account "${BATCH_ACCOUNT:?}" draft list
-Example: protonmailcli --config "${BATCH_CONFIG:?}" --state "${BATCH_STATE:?}" --profile "${BATCH_PROFILE:?}" --expect-account "${BATCH_ACCOUNT:?}" draft get --draft-id 'imap-v2:Drafts:123'
+Run IFS= read -r DRAFT_ID in Bash, then paste the full ID on its own line.
+Example: protonmailcli --config "${BATCH_CONFIG:?}" --state "${BATCH_STATE:?}" --profile "${BATCH_PROFILE:?}" --expect-account "${BATCH_ACCOUNT:?}" draft get --draft-id "${DRAFT_ID:?}"
 Example: protonmailcli --config "${BATCH_CONFIG:?}" --state "${BATCH_STATE:?}" --profile "${BATCH_PROFILE:?}" --expect-account "${BATCH_ACCOUNT:?}" --no-input --dry-run message send-many --file manifest.json
 ok

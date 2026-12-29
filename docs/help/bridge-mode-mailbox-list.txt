@@ -3,6 +3,5 @@ Usage of mailbox list:
 Use name for the exact mailbox spelling and id for the canonical identifier.
 In Bash, set BRIDGE_CONFIG and BRIDGE_STATE to absolute paths, BRIDGE_PROFILE to the profile
 and BRIDGE_ACCOUNT to the exact Bridge username. Record and reuse all four values.
-Replace any sample IDs with your own.
 Example: protonmailcli --config "${BRIDGE_CONFIG:?}" --state "${BRIDGE_STATE:?}" --profile "${BRIDGE_PROFILE:?}" --expect-account "${BRIDGE_ACCOUNT:?}" mailbox list
 ok

@@ -19,6 +19,5 @@ Check INBOX, Drafts and the original destination even if the Drafts role changed
 Use a fresh item key only for a draft confirmed missing from all those locations.
 In Bash, set BATCH_CONFIG and BATCH_STATE to absolute paths, BATCH_PROFILE to the profile
 and BATCH_ACCOUNT to the exact Bridge username. Record and reuse all four values.
-Replace any sample IDs with your own.
 Example: protonmailcli --config "${BATCH_CONFIG:?}" --state "${BATCH_STATE:?}" --profile "${BATCH_PROFILE:?}" --expect-account "${BATCH_ACCOUNT:?}" --dry-run draft create-many --file manifest.json
 ok

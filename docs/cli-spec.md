@@ -48,8 +48,10 @@ In local mode the root guide shows a simulated listing instead of an IMAP login 
 Local mail examples repeat `PMAIL_USE_LOCAL_STATE=1` so they stay local when copied.
 From a separate directory, use `./simulation.toml` and `./simulation.json` for the
 configuration and state. Stay in that directory when copying examples. Replace
-sample IDs such as `d_123` and `m_123` with your own. Quote each ID as a single shell
-argument, especially when a Bridge mailbox name contains spaces.
+sample IDs such as `d_123` and `m_123` with your own. For Bridge, run
+`IFS= read -r DRAFT_ID` in Bash and paste the full ID on its own line. Use
+`"${DRAFT_ID:?}"` for both the draft and its confirmation. Read message IDs
+the same way into `MESSAGE_ID`. This preserves spaces and apostrophes.
 Keychain migration requires Bridge mode. Local migration help links to the offline Bridge guide.
 
 ### Shell completion

@@ -5,6 +5,5 @@ Usage of tag create:
 Bridge proposes a keyword without saving it. Use tag add to apply it to a message.
 In Bash, set BRIDGE_CONFIG and BRIDGE_STATE to absolute paths, BRIDGE_PROFILE to the profile
 and BRIDGE_ACCOUNT to the exact Bridge username. Record and reuse all four values.
-Replace any sample IDs with your own.
 Example: protonmailcli --config "${BRIDGE_CONFIG:?}" --state "${BRIDGE_STATE:?}" --profile "${BRIDGE_PROFILE:?}" --expect-account "${BRIDGE_ACCOUNT:?}" --dry-run tag create --name Example
 ok

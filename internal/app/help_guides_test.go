@@ -192,12 +192,16 @@ func TestSimulationPaths(t *testing.T) {
 func TestQuotedBridgeIDs(t *testing.T) {
 	t.Setenv("PMAIL_USE_LOCAL_STATE", "0")
 	for _, path := range []string{"draft get", "draft delete", "draft update", "message send", "message get", "message follow-up", "tag add", "tag remove"} {
-		_, example, _ := strings.Cut(commandHelpNotes(path), "Example: ")
+		notes, example, _ := strings.Cut(commandHelpNotes(path), "Example: ")
+		variable := "MESSAGE_ID"
+		if strings.HasPrefix(path, "draft ") || path == "message send" {
+			variable = "DRAFT_ID"
+		}
 		count := 1
 		if path == "message send" {
 			count = 2
 		}
-		if strings.Count(example, "'imap") != count || strings.Count(example, ":123'") != count {
+		if !strings.Contains(notes, "IFS= read -r "+variable) || strings.Count(example, `"${`+variable+`:?}"`) != count {
 			t.Errorf("unquoted IDs: %s", example)
 		}
 	}
@@ -206,7 +210,7 @@ func TestQuotedBridgeIDs(t *testing.T) {
 func TestBatchHelpKeepsReviewAccount(t *testing.T) {
 	t.Setenv("PMAIL_USE_LOCAL_STATE", "0")
 	notes := commandHelpNotes("message send-many")
-	for _, action := range []string{"draft list", "draft get --draft-id '", "message send-many"} {
+	for _, action := range []string{"draft list", `draft get --draft-id "${DRAFT_ID:?}"`, "message send-many"} {
 		found := false
 		for _, line := range strings.Split(notes, "\n") {
 			if strings.Contains(line, "protonmailcli ") && strings.Contains(line, action) {

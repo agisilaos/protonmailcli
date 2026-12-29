@@ -92,7 +92,7 @@ func exampleCLI() string {
 
 func mailExample(command string) string {
 	if useLocalStateMode() {
-		localIDs := strings.NewReplacer("imap-v2:Drafts:123", "d_123", "imap:INBOX:123", "m_123", "imap:Archive:123", "m_123")
+		localIDs := strings.NewReplacer(`"${DRAFT_ID:?}"`, "d_123", `"${MESSAGE_ID:?}"`, "m_123")
 		return "Use separate config and state files for simulations. Replace any sample IDs.\nExample: " + localCLI + " " + localIDs.Replace(command)
 	}
 	return bridgeExamples("BRIDGE", command)
@@ -104,7 +104,7 @@ func batchExample(command string, inspect bool) string {
 	}
 	if inspect {
 		return "Review each draft with the batch settings before previewing the manifest.\n" +
-			bridgeExamples("BATCH", "draft list", "draft get --draft-id 'imap-v2:Drafts:123'", command)
+			bridgeExamples("BATCH", "draft list", `draft get --draft-id "${DRAFT_ID:?}"`, command)
 	}
 	return bridgeExamples("BATCH", command)
 }
@@ -112,9 +112,13 @@ func batchExample(command string, inspect bool) string {
 func bridgeExamples(scope string, commands ...string) string {
 	var b strings.Builder
 	fmt.Fprintf(&b, `In Bash, set %[1]s_CONFIG and %[1]s_STATE to absolute paths, %[1]s_PROFILE to the profile
-and %[1]s_ACCOUNT to the exact Bridge username. Record and reuse all four values.
-Replace any sample IDs with your own.`, scope)
+and %[1]s_ACCOUNT to the exact Bridge username. Record and reuse all four values.`, scope)
 	for _, command := range commands {
+		for _, id := range []string{"DRAFT_ID", "MESSAGE_ID"} {
+			if strings.Contains(command, id) {
+				fmt.Fprintf(&b, "\nRun IFS= read -r %s in Bash, then paste the full ID on its own line.", id)
+			}
+		}
 		fmt.Fprintf(&b, `
 Example: protonmailcli --config "${%[1]s_CONFIG:?}" --state "${%[1]s_STATE:?}" --profile "${%[1]s_PROFILE:?}" --expect-account "${%[1]s_ACCOUNT:?}" %[2]s`, scope, command)
 	}
@@ -160,13 +164,13 @@ The replacement drops attachments, HTML formatting and Cc/Bcc recipients.
 ` + inspectDraftBody + `
 Omit --subject or the body options to reuse the decoded subject or body.
 Use --subject '' or --body '' to clear that field.
-` + mailExample("--dry-run draft update --draft-id 'imap-v2:Drafts:123' --subject Example")
+` + mailExample(`--dry-run draft update --draft-id "${DRAFT_ID:?}" --subject Example`)
 	case "draft get":
 		return `Copy the full --draft-id from draft list, including any mailbox prefix.
-` + mailExample("draft get --draft-id 'imap-v2:Drafts:123'")
+` + mailExample(`draft get --draft-id "${DRAFT_ID:?}"`)
 	case "draft delete":
 		return `Inspect the draft with draft get first. Reuse its exact ID for the preview.
-` + mailExample("--dry-run draft delete --draft-id 'imap-v2:Drafts:123'")
+` + mailExample(`--dry-run draft delete --draft-id "${DRAFT_ID:?}"`)
 	case "draft create-many":
 		return `Supply a JSON array via --file or --stdin. The schema requires a nonempty subject,
 a "to" array with at least one email address and one nonempty "body" or "body_file".
@@ -180,9 +184,9 @@ Use a fresh item key only for a draft confirmed missing from all those locations
 ` + batchExample("--dry-run draft create-many --file manifest.json", false)
 	case "message get":
 		return `Reuse the full ID from search messages. Bridge reads preserve unread status.
-` + mailExample("message get --message-id 'imap:INBOX:123'")
+` + mailExample(`message get --message-id "${MESSAGE_ID:?}"`)
 	case "message send":
-		command := "--no-input --dry-run message send --draft-id 'imap-v2:Drafts:123' --confirm-send 'imap-v2:Drafts:123'"
+		command := `--no-input --dry-run message send --draft-id "${DRAFT_ID:?}" --confirm-send "${DRAFT_ID:?}"`
 		retry := "Local single sends do not accept an idempotency key."
 		if !useLocalStateMode() {
 			command += ` --idempotency-key "${SEND_KEY:?}"`
@@ -209,7 +213,7 @@ Keep the receipt. Use a fresh item key for that row only after verifying non-del
 	case "message follow-up":
 		return `Creates a draft from the original message and one body source.
 Bridge needs its Message-ID header for threading. Repeat --to to override derived recipients.
-` + mailExample("--dry-run message follow-up --message-id 'imap:INBOX:123' --to user@example.invalid --body Example")
+` + mailExample(`--dry-run message follow-up --message-id "${MESSAGE_ID:?}" --to user@example.invalid --body Example`)
 	case "mailbox list":
 		return `Use name for the exact mailbox spelling and id for the canonical identifier.
 ` + mailExample("mailbox list")
@@ -274,10 +278,10 @@ Example: ` + exampleCLI() + ` --dry-run bridge account use --username user@examp
 ` + mailExample("--dry-run tag create --name Example")
 	case "tag add":
 		return `Use a full message ID to target its mailbox. Choose a user keyword without spaces or a system flag prefix.
-` + mailExample("--dry-run tag add --message-id 'imap:Archive:123' --tag Example")
+` + mailExample(`--dry-run tag add --message-id "${MESSAGE_ID:?}" --tag Example`)
 	case "tag remove":
 		return `Remove a keyword from one message. Copy its full ID from search messages.
-` + mailExample("--dry-run tag remove --message-id 'imap:Archive:123' --tag Example")
+` + mailExample(`--dry-run tag remove --message-id "${MESSAGE_ID:?}" --tag Example`)
 	case "filter list":
 		return `List local rules. Use the id of a returned filter as --filter-id.
 Example: ` + exampleCLI() + ` filter list`

@@ -6,5 +6,5 @@ Usage of message get:
 
 Reuse the full ID from search messages. Bridge reads preserve unread status.
 Use separate config and state files for simulations. Replace any sample IDs.
-Example: PMAIL_USE_LOCAL_STATE=1 protonmailcli --config ./simulation.toml --state ./simulation.json message get --message-id 'm_123'
+Example: PMAIL_USE_LOCAL_STATE=1 protonmailcli --config ./simulation.toml --state ./simulation.json message get --message-id m_123
 ok

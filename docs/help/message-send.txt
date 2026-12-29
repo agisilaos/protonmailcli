@@ -17,5 +17,5 @@ They omit attachments, HTML formatting and Cc/Bcc recipients, even after a succe
 Inspect the decoded body with draft get first. In HTML-only drafts,
 raw markup and hidden comments can become visible as plain text.
 Use separate config and state files for simulations. Replace any sample IDs.
-Example: PMAIL_USE_LOCAL_STATE=1 protonmailcli --config ./simulation.toml --state ./simulation.json --no-input --dry-run message send --draft-id 'd_123' --confirm-send 'd_123'
+Example: PMAIL_USE_LOCAL_STATE=1 protonmailcli --config ./simulation.toml --state ./simulation.json --no-input --dry-run message send --draft-id d_123 --confirm-send d_123
 ok

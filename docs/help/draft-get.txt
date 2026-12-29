@@ -4,5 +4,5 @@ Usage of draft get:
 
 Copy the full --draft-id from draft list, including any mailbox prefix.
 Use separate config and state files for simulations. Replace any sample IDs.
-Example: PMAIL_USE_LOCAL_STATE=1 protonmailcli --config ./simulation.toml --state ./simulation.json draft get --draft-id 'd_123'
+Example: PMAIL_USE_LOCAL_STATE=1 protonmailcli --config ./simulation.toml --state ./simulation.json draft get --draft-id d_123
 ok

@@ -5,6 +5,5 @@ Usage of mailbox resolve:
 An exact mailbox name wins over a canonical ID. Quote names to preserve surrounding spaces.
 In Bash, set BRIDGE_CONFIG and BRIDGE_STATE to absolute paths, BRIDGE_PROFILE to the profile
 and BRIDGE_ACCOUNT to the exact Bridge username. Record and reuse all four values.
-Replace any sample IDs with your own.
 Example: protonmailcli --config "${BRIDGE_CONFIG:?}" --state "${BRIDGE_STATE:?}" --profile "${BRIDGE_PROFILE:?}" --expect-account "${BRIDGE_ACCOUNT:?}" mailbox resolve --name INBOX
 ok

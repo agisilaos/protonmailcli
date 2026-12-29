@@ -7,6 +7,6 @@ Usage of message get:
 Reuse the full ID from search messages. Bridge reads preserve unread status.
 In Bash, set BRIDGE_CONFIG and BRIDGE_STATE to absolute paths, BRIDGE_PROFILE to the profile
 and BRIDGE_ACCOUNT to the exact Bridge username. Record and reuse all four values.
-Replace any sample IDs with your own.
-Example: protonmailcli --config "${BRIDGE_CONFIG:?}" --state "${BRIDGE_STATE:?}" --profile "${BRIDGE_PROFILE:?}" --expect-account "${BRIDGE_ACCOUNT:?}" message get --message-id 'imap:INBOX:123'
+Run IFS= read -r MESSAGE_ID in Bash, then paste the full ID on its own line.
+Example: protonmailcli --config "${BRIDGE_CONFIG:?}" --state "${BRIDGE_STATE:?}" --profile "${BRIDGE_PROFILE:?}" --expect-account "${BRIDGE_ACCOUNT:?}" message get --message-id "${MESSAGE_ID:?}"
 ok
