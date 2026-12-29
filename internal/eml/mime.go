@@ -108,7 +108,7 @@ func (m *message) walk(h textproto.MIMEHeader, r io.Reader, id string, depth int
 	if id == "" {
 		id = "1"
 	}
-	p := part{disposition: disp, ID: id, Type: typ, Charset: strings.ToLower(params["charset"]), Encoding: enc, Name: decode(name), CID: strings.Trim(strings.TrimSpace(h.Get("Content-ID")), "<>")}
+	p := part{disposition: disp, ID: id, Type: typ, Charset: strings.ToLower(params["charset"]), Encoding: enc, Name: name, CID: strings.Trim(strings.TrimSpace(h.Get("Content-ID")), "<>")}
 	switch {
 	case disp != "" && disp != "inline":
 		p.Kind = "attachment"

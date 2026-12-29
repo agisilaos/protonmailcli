@@ -16,7 +16,7 @@ var messageID = regexp.MustCompile("^[^<>@[:space:]]+@[^<>@[:space:]]+$")
 
 func ids(value string) []string {
 	out := []string{}
-	for _, m := range bracketed.FindAllStringSubmatch(value, -1) {
+	for _, m := range bracketed.FindAllStringSubmatch(withoutComments(value), -1) {
 		if messageID.MatchString(m[1]) {
 			out = append(out, m[1])
 		}
@@ -74,7 +74,7 @@ func lists(fs *flag.FlagSet) (action, func() error) {
 	act := fs.String("action", "", listActions)
 	scheme := fs.String("scheme", "", "https, http or mailto")
 	return func(m *message) (report, error) {
-			value := m.h.Get("List-Id")
+			value := withoutComments(m.h.Get("List-Id"))
 			name, id := "", ""
 			if match := bracketed.FindStringSubmatch(value); match != nil {
 				name = decode(strings.TrimSpace(strings.SplitN(value, "<", 2)[0]))
@@ -84,7 +84,7 @@ func lists(fs *flag.FlagSet) (action, func() error) {
 			secure := false
 			for _, a := range strings.Fields(listActions) {
 				for _, v := range m.h["List-"+strings.ToUpper(a[:1])+a[1:]] {
-					for _, match := range bracketed.FindAllStringSubmatch(v, -1) {
+					for _, match := range bracketed.FindAllStringSubmatch(withoutComments(v), -1) {
 						u, err := url.Parse(match[1])
 						if err != nil || u.Scheme == "" || !choice(u.Scheme, "https http mailto") {
 							continue

@@ -41,7 +41,7 @@ These actions can inspect headers even if the body cannot be decoded.
   counted after filtering. Unique keeps the first before sorting. Domain
   counts are alphabetical. Bad selected address lists fail the action. Only Bcc can be blank. Sender takes one mailbox.
   Export preserves required mailbox quotes. Supply a complete mailbox with any required quotes to `--exclude`.
-- `thread` uses bracketed IDs, the last In-Reply-To ID or last reference
+- `thread` uses bracketed IDs outside comments, the last In-Reply-To ID or last reference
   for parent, and the first distinct ancestor or current ID for root.
   Reply references put the current ID last. Topic drops initial Re, Fw
   and Fwd prefixes. Timestamps appear only for parseable dates.

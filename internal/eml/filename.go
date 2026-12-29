@@ -13,6 +13,9 @@ import (
 // starred parameters as ordinary tokens so every segment can be validated.
 func mediaType(value, key string) (string, map[string]string, error) {
 	typ, params, err := mime.ParseMediaType(value)
+	if err == nil && params[key] != "" {
+		params[key] = decode(params[key])
+	}
 	if err != nil || !strings.Contains(value, "*") {
 		return typ, params, err
 	}

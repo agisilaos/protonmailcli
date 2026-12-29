@@ -98,7 +98,7 @@ func mailbox(address string) string {
 }
 
 // Pick a stable representative from each EqualFold equivalence class.
-func mailboxKey(value string) string {
+func foldKey(value string) string {
 	return strings.Map(func(r rune) rune {
 		minRune := r
 		for next := unicode.SimpleFold(r); next != r; next = unicode.SimpleFold(next) {
@@ -108,6 +108,9 @@ func mailboxKey(value string) string {
 	}, value)
 }
 func parseContacts(h mail.Header, role string) ([]contact, error) {
+	if role == "sender" && len(h["Sender"]) > 1 {
+		return nil, fmt.Errorf("multiple Sender fields")
+	}
 	out := []contact{}
 	parser := mail.AddressParser{WordDecoder: &decoder}
 	for _, v := range h[textproto.CanonicalMIMEHeaderKey(role)] {
@@ -152,7 +155,7 @@ func contacts(fs *flag.FlagSet) (action, func() error) {
 					if strings.EqualFold(c.Address, *exclude) || (*domain != "" && !strings.EqualFold(c.Domain, *domain)) || (!contains(c.Name, *search) && !contains(c.Address, *search)) {
 						continue
 					}
-					key := mailboxKey(c.Address)
+					key := foldKey(c.Address)
 					counts[key]++
 					if !*unique || counts[key] == 1 {
 						rows = append(rows, c)
@@ -160,7 +163,7 @@ func contacts(fs *flag.FlagSet) (action, func() error) {
 				}
 			}
 			if *duplicates {
-				rows = slices.DeleteFunc(rows, func(c contact) bool { return counts[mailboxKey(c.Address)] < 2 })
+				rows = slices.DeleteFunc(rows, func(c contact) bool { return counts[foldKey(c.Address)] < 2 })
 			}
 			if *order != "" {
 				slices.SortStableFunc(rows, func(a, b contact) int {

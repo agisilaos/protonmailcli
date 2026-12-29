@@ -191,3 +191,27 @@ func TestEMLContinuedNamesAndMailboxIdentity(t *testing.T) {
 		}
 	}
 }
+
+type emlExample struct {
+	args, input, match string
+	exit               int
+}
+
+func checkSavedMessages(t *testing.T, tests []emlExample) {
+	t.Helper()
+	for _, tc := range tests {
+		var out, stderr bytes.Buffer
+		args := append([]string{"--json", "eml"}, strings.Fields(tc.args)...)
+		if Run(append(args, "--stdin"), strings.NewReader(tc.input), &out, &stderr) != tc.exit || !strings.Contains(out.String(), tc.match) {
+			t.Errorf("%v %s", args, &out)
+		}
+	}
+}
+func TestEMLCommentsAndLiteralNames(t *testing.T) {
+	checkSavedMessages(t, []emlExample{
+		{"contacts --role sender", "Sender: one@x\nSender: two@x\n\nx", "validation_error", 2},
+		{"thread", "In-Reply-To: <real@host> (copy (see <note@host>))\n\nx", `"parent":"real@host"`, 0},
+		{"parts", "Content-Disposition: attachment; filename*=utf-8''%3D%3FUTF-8%3FQ%3Freport%3F%3D\n\nx", "=?UTF-8?Q?report?=", 0},
+		{"contacts --contains ς", "From: Σ@x\n\nx", `"total":1`, 0},
+	})
+}

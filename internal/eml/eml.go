@@ -180,7 +180,7 @@ func textOf(p part) (string, error) {
 	}
 	return strings.ReplaceAll(string(b), "\r\n", "\n"), nil
 }
-func contains(s, sub string) bool { return strings.Contains(strings.ToLower(s), strings.ToLower(sub)) }
+func contains(s, sub string) bool { return sub == "" || strings.Contains(foldKey(s), foldKey(sub)) }
 func choice(value, choices string) bool {
 	return value == "" || (!strings.Contains(value, " ") && strings.Contains(" "+choices+" ", " "+value+" "))
 }

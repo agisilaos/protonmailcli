@@ -25,7 +25,7 @@ func check(fs *flag.FlagSet) (action, func() error) {
 			}
 			if id := h.Get("Message-ID"); id == "" {
 				add("missing_id", "Message-ID")
-			} else if list := ids(id); len(list) != 1 || id != "<"+list[0]+">" {
+			} else if list := ids(id); len(list) != 1 || withoutComments(id) != "<"+list[0]+">" {
 				add("invalid_id", "Message-ID")
 			}
 			if strings.TrimSpace(decode(h.Get("Subject"))) == "" {
@@ -49,7 +49,7 @@ func check(fs *flag.FlagSet) (action, func() error) {
 				}
 				if role == "to" || role == "cc" || role == "bcc" {
 					for _, c := range list {
-						key := mailboxKey(c.Address)
+						key := foldKey(c.Address)
 						repeated = repeated || recipients[key]
 						recipients[key] = true
 					}
