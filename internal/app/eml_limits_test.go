@@ -717,3 +717,9 @@ func TestEMLInterveningText(t *testing.T) {
 		{"thread", "References: <\"bad> junk (quote \"@y > <fake@x>) <real@x>\n\nx", `"root":"real@x"`, 0},
 	})
 }
+func TestEMLLaterDomainsAndWebLinks(t *testing.T) {
+	checkSavedMessages(t, []emlExample{
+		{"thread", "References: <\"a>(b\"@x> <real@x> <user@[)]>\n\nx", `"ancestors":2`, 0},
+		{"lists", "List-Unsubscribe: \"hidden, <https://old.example> (draft\" \"label\" <http://real.example/c)>\nList-Unsubscribe-Post: List-Unsubscribe=One-Click\n\nx", `"oneClick":false`, 0},
+	})
+}

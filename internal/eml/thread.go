@@ -58,7 +58,7 @@ func quotedIDEnd(s string, i int, ends []int) int {
 			if pos := strings.IndexByte(local, '>'); pos >= 0 {
 				for j := i + pos + 1; j < i+len(local); j++ {
 					if s[j] == '(' && ends[j] > end {
-						if !inLaterLocal(s, end+1, ends[j], ends) {
+						if !inLaterIdentifier(s, end+1, ends[j], ends) {
 							return 0
 						}
 						break
@@ -71,10 +71,16 @@ func quotedIDEnd(s string, i int, ends []int) int {
 	return 0
 }
 
-// A parenthesis inside a later quoted local part is data, not
+// A parenthesis inside a later quoted local part or domain literal is data, not
 // the end of a comment from a previous identifier.
-func inLaterLocal(s string, start, close int, ends []int) bool {
+func inLaterIdentifier(s string, start, close int, ends []int) bool {
 	for j := start; j < close; j++ {
+		if s[j] == '@' {
+			k := skipListSpace(s, j+1, ends)
+			if k < close && s[k] == '[' && k+len(domainEnd.FindString(s[k:])) > close {
+				return true
+			}
+		}
 		if s[j] != '<' {
 			continue
 		}
@@ -224,7 +230,7 @@ func hasClosingQuote(s string, start int, ends []int, odd []bool) bool {
 		case ' ', '\t':
 			continue
 		case '(':
-			if afterEntry && ends[i] > 0 {
+			if afterEntry && ends[i] > 0 && !endsInsideTarget(s, i, ends[i]) {
 				// Only the first unescaped quote can end the current
 				// description. Later comments can have quotes of their own.
 				for j := i + 1; j < ends[i]; j++ {
