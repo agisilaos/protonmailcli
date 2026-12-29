@@ -101,9 +101,18 @@ leaving the previous session state intact.
 ## Contract fixtures
 
 Run `go test ./internal/app -run TestContractFixtures -v`. The matcher checks
-expected fields, exit codes and stream behavior. It does not require byte-for-byte
-JSON equality. Fixture commands normalize global flag placement and may supply
-`stdin` for batch or body input.
+expected object fields, exact array lengths and ordering, and JSON numbers
+without converting them to floating point. Each fixture needs a `name` matching
+its filename without the extension, an `argv` array without the executable,
+and an `expected` object with `exitCode` and a nonempty `stdoutJson` object.
+Unknown fixture fields fail the test.
+
+The runner supplies temporary config and state paths and preserves argument
+order, spaces and empty values. Put global flags before the resource, except
+when testing invalid placement. Use `stdin` for batch or body input. Set
+`expected.stderrEmpty` to require silence or use `stderrContains` and
+`stderrNotContains` for diagnostics. Set `expected.stateUnchanged` to compare
+the state file byte for byte before and after the command.
 
 Add a fixture for new machine-readable behavior. Keep the
 [CLI specification](cli-spec.md) aligned with the implementation and review

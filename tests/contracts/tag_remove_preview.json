@@ -1,0 +1,19 @@
+{
+  "name": "tag_remove_preview",
+  "argv": ["--json", "--dry-run", "tag", "remove", "--message-id", "m_123", "--tag", "review"],
+  "expected": {
+    "exitCode": 0,
+    "stateUnchanged": true,
+    "stdoutJson": {
+      "ok": true,
+      "data": {
+        "messageId": "m_123",
+        "tag": "review",
+        "changed": false
+      }
+    },
+    "stderrContains": [
+      "no changes applied"
+    ]
+  }
+}

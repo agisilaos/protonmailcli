@@ -1,7 +1,8 @@
 {
-  "name": "message_follow_up_dry_run_no_side_effect",
-  "command": "protonmailcli message follow-up --message-id m_123 --body followup --dry-run --json --no-input",
+  "name": "message_follow_up_dry_run",
+  "argv": ["--dry-run", "--json", "--no-input", "message", "follow-up", "--message-id", "m_123", "--body", "followup"],
   "expected": {
+    "stateUnchanged": true,
     "exitCode": 0,
     "stdoutJson": {
       "ok": true,

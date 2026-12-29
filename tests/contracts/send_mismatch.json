@@ -1,0 +1,19 @@
+{
+  "name": "send_mismatch",
+  "argv": ["--json", "--no-input", "--dry-run", "message", "send", "--draft-id", "d_123", "--confirm-send", "d_456"],
+  "expected": {
+    "exitCode": 7,
+    "stateUnchanged": true,
+    "stdoutJson": {
+      "ok": false,
+      "error": {
+        "code": "confirmation_required",
+        "category": "safety",
+        "retryable": false
+      }
+    },
+    "stderrContains": [
+      "--confirm-send"
+    ]
+  }
+}

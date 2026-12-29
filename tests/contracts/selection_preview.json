@@ -1,0 +1,20 @@
+{
+  "name": "selection_preview",
+  "argv": ["--json", "--dry-run", "bridge", "account", "use", "--username", "second@example.invalid"],
+  "expected": {
+    "exitCode": 0,
+    "stateUnchanged": true,
+    "stdoutJson": {
+      "ok": true,
+      "data": {
+        "changed": true,
+        "active": {
+          "username": "second@example.invalid"
+        }
+      }
+    },
+    "stderrContains": [
+      "no changes applied"
+    ]
+  }
+}

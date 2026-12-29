@@ -1,0 +1,21 @@
+{
+  "name": "empty_draft_edit",
+  "argv": ["--json", "--dry-run", "draft", "update", "--draft-id", "d_123", "--subject", "", "--body", ""],
+  "expected": {
+    "exitCode": 0,
+    "stateUnchanged": true,
+    "stdoutJson": {
+      "ok": true,
+      "data": {
+        "draft": {
+          "id": "d_123",
+          "subject": "",
+          "body": ""
+        }
+      }
+    },
+    "stderrContains": [
+      "no changes applied"
+    ]
+  }
+}

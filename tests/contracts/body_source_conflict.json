@@ -1,0 +1,18 @@
+{
+  "name": "body_source_conflict",
+  "argv": ["--json", "draft", "create", "--to", "test@example.invalid", "--body", "hello", "--stdin"],
+  "stdin": "conflict",
+  "expected": {
+    "exitCode": 2,
+    "stateUnchanged": true,
+    "stdoutJson": {
+      "ok": false,
+      "error": {
+        "code": "validation_error",
+        "category": "usage",
+        "retryable": false
+      }
+    },
+    "stderrEmpty": true
+  }
+}

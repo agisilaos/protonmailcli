@@ -1,0 +1,20 @@
+{
+  "name": "search_phrase",
+  "argv": ["--json", "search", "messages", "--query", "MSG fixture"],
+  "expected": {
+    "exitCode": 0,
+    "stateUnchanged": true,
+    "stdoutJson": {
+      "ok": true,
+      "data": {
+        "count": 1,
+        "messages": [
+          {
+            "id": "m_123"
+          }
+        ]
+      }
+    },
+    "stderrEmpty": true
+  }
+}

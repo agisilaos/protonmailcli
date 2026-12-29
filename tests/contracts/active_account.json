@@ -1,0 +1,22 @@
+{
+  "name": "active_account",
+  "argv": ["--json", "bridge", "account", "list"],
+  "expected": {
+    "exitCode": 0,
+    "stateUnchanged": true,
+    "stdoutJson": {
+      "ok": true,
+      "data": {
+        "count": 1,
+        "active": "agent@example.com",
+        "accounts": [
+          {
+            "username": "agent@example.com",
+            "active": true
+          }
+        ]
+      }
+    },
+    "stderrEmpty": true
+  }
+}

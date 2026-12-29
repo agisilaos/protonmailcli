@@ -1,0 +1,18 @@
+{
+  "name": "malformed_manifest",
+  "argv": ["--json", "message", "send-many", "--stdin"],
+  "stdin": "[{\"draft_id\":\"d_123\",\"confirm_send\":\"d_123\"},",
+  "expected": {
+    "exitCode": 2,
+    "stateUnchanged": true,
+    "stdoutJson": {
+      "ok": false,
+      "error": {
+        "code": "validation_error",
+        "category": "usage",
+        "retryable": false
+      }
+    },
+    "stderrEmpty": true
+  }
+}

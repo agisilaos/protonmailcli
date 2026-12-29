@@ -3,6 +3,7 @@ package app
 import (
 	"bytes"
 	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -15,14 +16,16 @@ import (
 )
 
 type contractFixture struct {
-	Name     string `json:"name"`
-	Command  string `json:"command"`
-	Stdin    string `json:"stdin,omitempty"`
+	Name     string   `json:"name"`
+	Argv     []string `json:"argv"`
+	Stdin    string   `json:"stdin,omitempty"`
 	Expected struct {
-		ExitCode          int             `json:"exitCode"`
-		StdoutJSON        json.RawMessage `json:"stdoutJson"`
-		StderrContains    []string        `json:"stderrContains"`
-		StderrNotContains []string        `json:"stderrNotContains"`
+		ExitCode          *int           `json:"exitCode"`
+		StdoutJSON        map[string]any `json:"stdoutJson"`
+		StateUnchanged    bool           `json:"stateUnchanged"`
+		StderrEmpty       bool           `json:"stderrEmpty"`
+		StderrContains    []string       `json:"stderrContains"`
+		StderrNotContains []string       `json:"stderrNotContains"`
 	} `json:"expected"`
 }
 
@@ -45,8 +48,8 @@ func TestContractFixtures(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			var fx contractFixture
-			if err := json.Unmarshal(b, &fx); err != nil {
+			fx, err := readContract(filepath.Base(f), b)
+			if err != nil {
 				t.Fatal(err)
 			}
 
@@ -60,30 +63,36 @@ func TestContractFixtures(t *testing.T) {
 			}
 			seedContractState(t, statePath)
 
-			args := parseFixtureArgs(fx.Command)
-			args = normalizeGlobalFlags(args)
-			args = append([]string{"--config", cfg, "--state", statePath}, args...)
-
-			stdout := &bytes.Buffer{}
-			stderr := &bytes.Buffer{}
-			input := bytes.NewBufferString(fx.Stdin)
-			exit := Run(args, input, stdout, stderr)
-			if exit != fx.Expected.ExitCode {
-				t.Fatalf("exit mismatch: got=%d want=%d stdout=%s stderr=%s", exit, fx.Expected.ExitCode, stdout.String(), stderr.String())
+			before, err := os.ReadFile(statePath)
+			if err != nil {
+				t.Fatal(err)
 			}
-
-			if len(fx.Expected.StdoutJSON) > 0 {
-				var expected any
-				var got any
-				if err := json.Unmarshal(fx.Expected.StdoutJSON, &expected); err != nil {
-					t.Fatalf("invalid expected stdoutJson: %v", err)
+			args := append([]string{"--config", cfg, "--state", statePath}, fx.Argv...)
+			var stdout, stderr bytes.Buffer
+			exit := Run(args, strings.NewReader(fx.Stdin), &stdout, &stderr)
+			if exit != *fx.Expected.ExitCode {
+				t.Fatalf("exit mismatch: got=%d want=%d stdout=%s stderr=%s", exit, *fx.Expected.ExitCode, &stdout, &stderr)
+			}
+			if fx.Expected.StateUnchanged {
+				after, err := os.ReadFile(statePath)
+				if err != nil || !bytes.Equal(before, after) {
+					t.Fatalf("expected unchanged state, read error: %v", err)
 				}
-				if err := json.Unmarshal(stdout.Bytes(), &got); err != nil {
-					t.Fatalf("stdout is not valid json: %v\nstdout=%s", err, stdout.String())
-				}
-				if ok, path, reason := subsetMatch(expected, got, "$"); !ok {
-					t.Fatalf("stdout json mismatch at %s: %s\nstdout=%s", path, reason, stdout.String())
-				}
+			}
+			if fx.Expected.StderrEmpty && stderr.Len() != 0 {
+				t.Fatalf("unexpected stderr: %s", &stderr)
+			}
+			if !json.Valid(stdout.Bytes()) {
+				t.Fatalf("expected one JSON document: %s", &stdout)
+			}
+			dec := json.NewDecoder(bytes.NewReader(stdout.Bytes()))
+			dec.UseNumber()
+			var got any
+			if err := dec.Decode(&got); err != nil {
+				t.Fatal(err)
+			}
+			if ok, path, reason := subsetMatch(fx.Expected.StdoutJSON, got, "$"); !ok {
+				t.Fatalf("stdout json mismatch at %s: %s\nstdout=%s", path, reason, &stdout)
 			}
 
 			for _, s := range fx.Expected.StderrContains {
@@ -132,44 +141,44 @@ func seedContractState(t *testing.T, statePath string) {
 	}
 }
 
-func parseFixtureArgs(cmd string) []string {
-	parts := strings.Fields(cmd)
-	if len(parts) == 0 {
-		return nil
+func readContract(name string, data []byte) (contractFixture, error) {
+	var fx contractFixture
+	if !json.Valid(data) {
+		return fx, fmt.Errorf("expected a single JSON document")
 	}
-	if parts[0] == "protonmailcli" || strings.HasSuffix(parts[0], "/protonmailcli") {
-		return parts[1:]
+	dec := json.NewDecoder(bytes.NewReader(data))
+	dec.DisallowUnknownFields()
+	dec.UseNumber()
+	if err := dec.Decode(&fx); err != nil {
+		return fx, err
 	}
-	return parts
+	if fx.Name == "" || fx.Name+".json" != name {
+		return fx, fmt.Errorf("fixture name %q does not match %s", fx.Name, name)
+	}
+	if len(fx.Argv) == 0 || fx.Expected.ExitCode == nil || len(fx.Expected.StdoutJSON) == 0 {
+		return fx, fmt.Errorf("require argv, expected.exitCode and nonempty expected.stdoutJson")
+	}
+	return fx, nil
 }
 
-func normalizeGlobalFlags(args []string) []string {
-	globalNames := map[string]bool{
-		"--json":     true,
-		"--plain":    true,
-		"--no-input": true,
-		"--dry-run":  true,
-		"-n":         true,
-		"--profile":  true,
+func TestReadContract(t *testing.T) {
+	const valid = `{"name":"sample","argv":["--json","draft","list"],"expected":{"exitCode":0,"stdoutJson":{"id":9007199254740993}}}`
+	fx, err := readContract("sample.json", []byte(valid))
+	if err != nil || fx.Expected.StdoutJSON["id"] != json.Number("9007199254740993") {
+		t.Fatalf("number lost: %v %v", fx, err)
 	}
-	globalWithValue := map[string]bool{
-		"--profile": true,
-	}
-	var globals []string
-	var rest []string
-	for i := 0; i < len(args); i++ {
-		a := args[i]
-		if globalNames[a] {
-			globals = append(globals, a)
-			if globalWithValue[a] && i+1 < len(args) {
-				globals = append(globals, args[i+1])
-				i++
-			}
-			continue
+	for _, bad := range []string{
+		strings.Replace(valid, "sample", "other", 1),
+		strings.Replace(valid, "exitCode", "exitCodes", 1),
+		strings.Replace(valid, `"exitCode":0,`, "", 1),
+		strings.Replace(valid, `"id":9007199254740993`, "", 1),
+		strings.Replace(valid, `"expected"`, `"typo":1,"expected"`, 1),
+		valid + valid,
+	} {
+		if _, err := readContract("sample.json", []byte(bad)); err == nil {
+			t.Errorf("accepted %s", bad)
 		}
-		rest = append(rest, a)
 	}
-	return append(globals, rest...)
 }
 
 func subsetMatch(expected, got any, path string) (bool, string, string) {
@@ -194,11 +203,11 @@ func subsetMatch(expected, got any, path string) (bool, string, string) {
 		if !ok {
 			return false, path, "type mismatch, expected array"
 		}
-		if len(e) > len(g) {
-			return false, path, "expected array longer than got"
+		if len(e) != len(g) {
+			return false, path, fmt.Sprintf("expected %d rows, got %d", len(e), len(g))
 		}
 		for i := range e {
-			if ok, p, reason := subsetMatch(e[i], g[i], path); !ok {
+			if ok, p, reason := subsetMatch(e[i], g[i], fmt.Sprintf("%s[%d]", path, i)); !ok {
 				return false, p, reason
 			}
 		}
@@ -208,5 +217,14 @@ func subsetMatch(expected, got any, path string) (bool, string, string) {
 			return false, path, "value mismatch"
 		}
 		return true, "", ""
+	}
+}
+
+func TestContractArrayMismatch(t *testing.T) {
+	if ok, _, _ := subsetMatch([]any{"one"}, []any{"one", "two"}, "$.rows"); ok {
+		t.Error("extra result went unnoticed")
+	}
+	if _, path, _ := subsetMatch([]any{"one"}, []any{"two"}, "$.rows"); path != "$.rows[0]" {
+		t.Errorf("missing index in %s", path)
 	}
 }

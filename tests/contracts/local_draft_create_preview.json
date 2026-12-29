@@ -1,8 +1,9 @@
 {
   "name": "local_draft_create_preview",
-  "command": "protonmailcli draft create --to first@example.invalid --to second@example.invalid --subject weekly-report --tag review --stdin --dry-run --json --no-input",
+  "argv": ["--dry-run", "--json", "--no-input", "draft", "create", "--to", "first@example.invalid", "--to", "second@example.invalid", "--subject", "weekly-report", "--tag", "review", "--stdin"],
   "stdin": "Proposed body from stdin.\nSecond line.\n",
   "expected": {
+    "stateUnchanged": true,
     "exitCode": 0,
     "stdoutJson": {
       "ok": true,

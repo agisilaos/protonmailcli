@@ -1,7 +1,8 @@
 {
   "name": "local_filter_create_preview",
-  "command": "protonmailcli filter create --name invoices --contains invoice --add-tag finance --dry-run --json --no-input",
+  "argv": ["--dry-run", "--json", "--no-input", "filter", "create", "--name", "invoices", "--contains", "invoice", "--add-tag", "finance"],
   "expected": {
+    "stateUnchanged": true,
     "exitCode": 0,
     "stdoutJson": {
       "ok": true,

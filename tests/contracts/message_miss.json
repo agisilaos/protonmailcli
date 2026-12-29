@@ -1,0 +1,18 @@
+{
+  "name": "message_miss",
+  "argv": ["--json", "message", "get", "--message-id", "m_missing"],
+  "expected": {
+    "exitCode": 5,
+    "stateUnchanged": true,
+    "stdoutJson": {
+      "ok": false,
+      "error": {
+        "code": "not_found",
+        "category": "not_found",
+        "retryable": false,
+        "message": "message not found"
+      }
+    },
+    "stderrEmpty": true
+  }
+}

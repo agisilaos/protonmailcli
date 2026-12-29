@@ -1,0 +1,18 @@
+{
+  "name": "filter_miss",
+  "argv": ["--json", "filter", "apply", "--filter-id", "f_missing"],
+  "expected": {
+    "exitCode": 5,
+    "stateUnchanged": true,
+    "stdoutJson": {
+      "ok": false,
+      "error": {
+        "code": "not_found",
+        "category": "not_found",
+        "retryable": false,
+        "message": "filter not found"
+      }
+    },
+    "stderrEmpty": true
+  }
+}

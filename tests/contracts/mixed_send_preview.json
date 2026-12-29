@@ -1,0 +1,36 @@
+{
+  "name": "mixed_send_preview",
+  "argv": ["--json", "--no-input", "--dry-run", "message", "send-many", "--stdin"],
+  "stdin": "[{\"draft_id\":\"d_123\",\"confirm_send\":\"d_123\"},{\"draft_id\":\"d_123\",\"confirm_send\":\"d_wrong\"}]",
+  "expected": {
+    "exitCode": 10,
+    "stateUnchanged": true,
+    "stdoutJson": {
+      "ok": true,
+      "data": {
+        "count": 2,
+        "success": 1,
+        "failed": 1,
+        "source": "local",
+        "results": [
+          {
+            "index": 0,
+            "ok": true,
+            "dryRun": true,
+            "draftId": "d_123",
+            "sendPath": "local_state"
+          },
+          {
+            "index": 1,
+            "ok": false,
+            "draftId": "d_123",
+            "errorCode": "confirmation_required"
+          }
+        ]
+      }
+    },
+    "stderrContains": [
+      "no changes applied"
+    ]
+  }
+}

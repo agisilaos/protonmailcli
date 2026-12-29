@@ -1,0 +1,20 @@
+{
+  "name": "global_flag_placement",
+  "argv": ["--json", "draft", "list", "--plain"],
+  "expected": {
+    "exitCode": 2,
+    "stateUnchanged": true,
+    "stdoutJson": {
+      "ok": false,
+      "error": {
+        "code": "usage_error",
+        "category": "usage",
+        "retryable": false,
+        "message": "global flag --plain must appear before the resource"
+      }
+    },
+    "stderrContains": [
+      "Example:"
+    ]
+  }
+}

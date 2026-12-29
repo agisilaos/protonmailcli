@@ -1,0 +1,18 @@
+{
+  "name": "local_command_key",
+  "argv": ["--json", "draft", "create-many", "--stdin", "--idempotency-key", "batch"],
+  "stdin": "[]",
+  "expected": {
+    "exitCode": 2,
+    "stateUnchanged": true,
+    "stdoutJson": {
+      "ok": false,
+      "error": {
+        "code": "usage_error",
+        "category": "usage",
+        "retryable": false
+      }
+    },
+    "stderrEmpty": true
+  }
+}

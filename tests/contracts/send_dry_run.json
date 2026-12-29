@@ -1,7 +1,8 @@
 {
-  "name": "send_dry_run_no_side_effect",
-  "command": "protonmailcli message send --draft-id d_123 --confirm-send d_123 --dry-run --json --no-input",
+  "name": "send_dry_run",
+  "argv": ["--dry-run", "--json", "--no-input", "message", "send", "--draft-id", "d_123", "--confirm-send", "d_123"],
   "expected": {
+    "stateUnchanged": true,
     "exitCode": 0,
     "stdoutJson": {
       "ok": true,

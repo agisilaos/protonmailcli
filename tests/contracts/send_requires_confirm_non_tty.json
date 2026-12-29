@@ -1,6 +1,6 @@
 {
   "name": "send_requires_confirm_non_tty",
-  "command": "protonmailcli message send --draft-id d_123 --json --no-input",
+  "argv": ["--json", "--no-input", "message", "send", "--draft-id", "d_123"],
   "expected": {
     "exitCode": 7,
     "stdoutJson": {

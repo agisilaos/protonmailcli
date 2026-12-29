@@ -1,0 +1,20 @@
+{
+  "name": "search_recipient",
+  "argv": ["--json", "search", "drafts", "--query", "A@EXAMPLE.COM"],
+  "expected": {
+    "exitCode": 0,
+    "stateUnchanged": true,
+    "stdoutJson": {
+      "ok": true,
+      "data": {
+        "count": 1,
+        "drafts": [
+          {
+            "id": "d_123"
+          }
+        ]
+      }
+    },
+    "stderrEmpty": true
+  }
+}

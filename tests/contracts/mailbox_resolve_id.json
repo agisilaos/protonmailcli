@@ -1,6 +1,6 @@
 {
   "name": "mailbox_resolve_id",
-  "command": "protonmailcli mailbox resolve --name inbox --json",
+  "argv": ["--json", "mailbox", "resolve", "--name", "inbox"],
   "expected": {
     "exitCode": 0,
     "stdoutJson": {

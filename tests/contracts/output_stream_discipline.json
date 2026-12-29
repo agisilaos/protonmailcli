@@ -1,6 +1,6 @@
 {
   "name": "output_stream_discipline",
-  "command": "protonmailcli draft get --draft-id d_123 --json",
+  "argv": ["--json", "draft", "get", "--draft-id", "d_123"],
   "expected": {
     "exitCode": 0,
     "stdoutJson": {
@@ -11,13 +11,6 @@
         }
       }
     },
-    "stderrNotContains": [
-      "{\"ok\"",
-      "\"data\""
-    ],
-    "rules": [
-      "primary result payload must be emitted on stdout",
-      "diagnostics and logs must be emitted on stderr"
-    ]
+    "stderrEmpty": true
   }
 }

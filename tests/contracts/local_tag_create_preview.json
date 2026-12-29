@@ -1,7 +1,8 @@
 {
   "name": "local_tag_create_preview",
-  "command": "protonmailcli tag create --name finance --dry-run --json --no-input",
+  "argv": ["--dry-run", "--json", "--no-input", "tag", "create", "--name", "finance"],
   "expected": {
+    "stateUnchanged": true,
     "exitCode": 0,
     "stdoutJson": {
       "ok": true,

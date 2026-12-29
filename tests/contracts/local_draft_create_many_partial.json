@@ -1,6 +1,6 @@
 {
   "name": "local_draft_create_many_partial",
-  "command": "protonmailcli draft create-many --stdin --json --no-input",
+  "argv": ["--json", "--no-input", "draft", "create-many", "--stdin"],
   "stdin": "[{\"to\":[\"ok@example.com\"],\"subject\":\"ok\",\"body\":\"hello\"},{\"to\":[\"bad@example.com\"],\"subject\":\"bad\",\"body_file\":\"./missing.txt\"}]",
   "expected": {
     "exitCode": 10,

@@ -1,0 +1,17 @@
+{
+  "name": "mailbox_miss",
+  "argv": ["--json", "mailbox", "resolve", "--name", "Missing"],
+  "expected": {
+    "exitCode": 5,
+    "stateUnchanged": true,
+    "stdoutJson": {
+      "ok": false,
+      "error": {
+        "code": "not_found",
+        "category": "not_found",
+        "retryable": false
+      }
+    },
+    "stderrEmpty": true
+  }
+}
