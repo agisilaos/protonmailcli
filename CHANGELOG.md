@@ -2,6 +2,22 @@
 
 All notable changes to this project will be documented in this file.
 
+## [v0.5.0] - 2026-12-29
+
+### Added
+
+- Inspect a saved email offline with `eml`. Read headers, contacts, thread references and mailing list links, preview the body, check the message or extract a MIME part without setting up Bridge ([2fd64fa](https://github.com/agisilaos/protonmailcli/commit/2fd64fa104d40b0812d03792abff9d7191f70952), [ff25625](https://github.com/agisilaos/protonmailcli/commit/ff25625a1acc1c5ad80333da5009fc0a776f8034)).
+
+- Filter and sort messages and drafts, choose output fields or summarize matches with reports such as `--report from-domain --top 10`. Bridge still fetches every server match before applying these options ([00b6814](https://github.com/agisilaos/protonmailcli/commit/00b681403acb4e2146ba3c27d32d9506ab3b5b3e), [226ab2e](https://github.com/agisilaos/protonmailcli/commit/226ab2ee97107b2a13804b7365bdc8492eac96e2)).
+
+- Explore command groups with offline `--help` and practice with the local examples. Regenerate Bash or Zsh completions to get grouped actions, global options and file paths ([026f3aa](https://github.com/agisilaos/protonmailcli/commit/026f3aa1995e144e54b34a009967abfee4044adc), [85bdf01](https://github.com/agisilaos/protonmailcli/commit/85bdf010b543522edf4f4df6ece4d3d779567f92), [099af19](https://github.com/agisilaos/protonmailcli/commit/099af19fc1e90d8ddccb901bccaf53caa8bfba13), [8a0b90d](https://github.com/agisilaos/protonmailcli/commit/8a0b90da76501e02490badcdf2f7aec0dbecd3a1)).
+
+### Changed
+
+- Follow-ups now fetch only the five source headers they need, so large attachments and malformed message bodies no longer get in the way of preparing a reply ([a816b9c](https://github.com/agisilaos/protonmailcli/commit/a816b9c02ae356d920bc05b118ce18f2bc953278)).
+
+- Reading mail through Bridge now uses less memory for large multipart messages by decoding the message as it arrives ([5c5b54a](https://github.com/agisilaos/protonmailcli/commit/5c5b54a7286cc8909bcd861d8297d1eb030bf0f8), [3c6de77](https://github.com/agisilaos/protonmailcli/commit/3c6de779cb43a3940833c68a7dec279278195bf8)).
+
 ## [v0.4.0] - 2026-12-25
 
 New interactive macOS setups can save the Bridge password in Keychain.
