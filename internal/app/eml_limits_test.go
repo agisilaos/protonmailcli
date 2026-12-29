@@ -736,3 +736,8 @@ func TestEMLNotesInsideBadTargets(t *testing.T) {
 		{"lists", "List-Unsubscribe: <mailto:bad (see > <https://old.example>)>, <mailto:real@example.org>\nList-Unsubscribe-Post: List-Unsubscribe=One-Click\n\nx", `"oneClick":false`, 0},
 	})
 }
+func TestEMLDescriptionsInsideBadTargets(t *testing.T) {
+	checkSavedMessages(t, []emlExample{
+		{"lists", "List-Unsubscribe: <mailto:bad \"see > <https://old.example> text\">, <mailto:real@example.org>\nList-Unsubscribe-Post: List-Unsubscribe=One-Click\n\nx", `"oneClick":false`, 0},
+	})
+}

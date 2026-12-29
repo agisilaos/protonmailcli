@@ -337,6 +337,12 @@ func outerTokens(clean string, allowLiteral bool) []token {
 			depth = 0
 			afterComma = false
 		}
+		if !allowLiteral && depth > 0 && c == '"' && hasClosingQuote(clean, i+1, ends, odd) {
+			if desc := quotedPart.FindString(clean[i:]); desc != "" {
+				i += len(desc) - 1
+				continue
+			}
+		}
 		if c == '"' && depth == 0 {
 			if !quoted && !allowLiteral && !hasClosingQuote(clean, i+1, ends, odd) {
 				// Discard the malformed entry up to the next list separator.
