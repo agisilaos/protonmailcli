@@ -23,6 +23,13 @@ def check(actual, expected):
     # Keep checks active under python -O and distinguish JSON booleans from numbers.
     if type(actual) is not type(expected) or actual != expected:
         raise AssertionError(f"expected {expected!r}, got {actual!r}")
+    # Python container equality treats True as 1 and False as 0.
+    if isinstance(expected, dict):
+        for key, value in expected.items():
+            check(actual[key], value)
+    elif isinstance(expected, (list, tuple)):
+        for observed, value in zip(actual, expected):
+            check(observed, value)
 
 
 class Sandbox:

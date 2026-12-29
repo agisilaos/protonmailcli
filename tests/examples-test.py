@@ -216,8 +216,12 @@ class SandboxTests(unittest.TestCase):
         self.assertEqual((self.box.folder / "synthetic.txt").stat().st_mode & 0o777, 0o600)
 
     def test_boolean_is_not_a_number(self):
-        with self.assertRaises(AssertionError):
-            check(1, True)
+        for value, expected in ((1, True), ({"active": 0}, {"active": False}),
+                                ({"inbox": True}, {"inbox": 1}),
+                                ([{"flags": (True,)}], [{"flags": (1,)}])):
+            with self.subTest(value=value), self.assertRaises(AssertionError):
+                check(value, expected)
+        check({"a": [1], "b": False}, {"b": False, "a": [1]})
 
 
 class WorkbookTests(unittest.TestCase):
