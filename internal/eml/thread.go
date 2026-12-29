@@ -22,7 +22,7 @@ type token struct {
 func angleValues(s string) []string {
 	values := []string{}
 	for _, t := range outerTokens(s, false) {
-		values = append(values, t.value)
+		values = append(values, strings.ReplaceAll(strings.ReplaceAll(t.value, " ", ""), "\t", ""))
 	}
 	return values
 }
@@ -126,6 +126,9 @@ func outerTokens(clean string, allowLiteral bool) []token {
 			literal = true
 			continue
 		}
+		if afterComma && (c == ' ' || c == '\t') {
+			continue
+		}
 		recoverEntry := afterComma
 		afterComma = !allowLiteral && c == ','
 		switch c {
@@ -144,7 +147,7 @@ func outerTokens(clean string, allowLiteral bool) []token {
 				continue
 			}
 			depth--
-			if depth == 0 && (i+1 == len(clean) || clean[i+1] != '>') && i > start && (allowLiteral || !strings.ContainsAny(clean[start:i], "<>\\\" \t\r\n")) {
+			if depth == 0 && (i+1 == len(clean) || clean[i+1] != '>') && i > start && (allowLiteral || !strings.ContainsAny(clean[start:i], "<>\\\"\r\n")) {
 				out = append(out, token{start - 1, clean[start:i]})
 			}
 		}
@@ -377,7 +380,7 @@ func lists(fs *flag.FlagSet) (action, func() error) {
 	return func(m *message) (report, error) {
 			value := withoutComments(m.h.Get("List-Id"))
 			name, id := "", ""
-			if targets := outerTokens(value, false); len(targets) == 1 {
+			if targets := outerTokens(value, false); len(targets) == 1 && !strings.ContainsAny(targets[0].value, " \t") {
 				name = decode(strings.TrimSpace(value[:targets[0].start]))
 				id = targets[0].value
 			}
@@ -385,7 +388,7 @@ func lists(fs *flag.FlagSet) (action, func() error) {
 			secure := false
 			for _, a := range strings.Fields(listActions) {
 				for _, v := range m.h["List-"+strings.ToUpper(a[:1])+a[1:]] {
-					for _, match := range angleValues(strings.NewReplacer(" ", "", "\t", "").Replace(v)) {
+					for _, match := range angleValues(v) {
 						if decoded, err := url.PathUnescape(match); err != nil || !utf8.ValidString(match) || strings.ContainsRune(decoded, 0) || strings.HasPrefix(strings.ToLower(match), "mailto://") {
 							continue
 						}

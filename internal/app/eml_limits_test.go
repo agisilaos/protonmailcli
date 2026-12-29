@@ -508,3 +508,8 @@ func TestEMLQuotedListAndTextBytes(t *testing.T) {
 		{"extract --part 1 --text", "Content-Type: text/plain\r\n\r\none\r\ntwo", `"text":"one\r\ntwo"`, 0},
 	})
 }
+func TestEMLCommentWhitespace(t *testing.T) {
+	checkSavedMessages(t, []emlExample{
+		{"lists", "List-Unsubscribe: (note\\ (inner) <https://example.org/leave>)\nList-Unsubscribe-Post: List-Unsubscribe=One-Click\n\nx", `"oneClick":false`, 0},
+	})
+}
