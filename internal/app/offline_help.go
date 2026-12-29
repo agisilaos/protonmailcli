@@ -98,7 +98,9 @@ Example: protonmailcli draft list`
 A fresh preview has no saved draft ID. IMAP previews may read Bridge.
 Example: protonmailcli --dry-run draft create --to user@example.invalid --body Example`
 	case "draft update":
-		return `Use the full ID from draft list. Omitted fields stay unchanged.
+		return `Use the full ID from draft list. Bridge replaces the original with plain text.
+The replacement drops attachments, HTML formatting and Cc/Bcc recipients.
+Omit --subject or the body options to reuse the decoded subject or body.
 Use --subject '' or --body '' to clear that field.
 Example: protonmailcli --dry-run draft update --draft-id imap-v2:Drafts:123 --subject Example`
 	case "draft get":

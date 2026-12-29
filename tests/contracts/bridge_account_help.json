@@ -1,0 +1,21 @@
+{
+  "name": "bridge_account_help",
+  "argv": [
+    "--json",
+    "bridge",
+    "account",
+    "--help"
+  ],
+  "expected": {
+    "exitCode": 0,
+    "stateUnchanged": true,
+    "stderrEmpty": true,
+    "stdoutJson": {
+      "ok": true,
+      "data": {
+        "help": "bridge account",
+        "usage": "Usage of bridge account:\n\nUse list to inspect the active username. Use changes the selection in this state file.\nActions: list use\nExample: protonmailcli bridge account list --help"
+      }
+    }
+  }
+}

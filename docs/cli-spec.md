@@ -239,6 +239,12 @@ See [manifest formats and key scope](agent-manifest-schemas.md) for both batch c
 
 ### `draft update`
 
+**Bridge replaces the original draft with a plain text message.** Even a
+subject-only edit drops attachments, HTML formatting and Cc/Bcc recipients.
+If you need to keep those, edit in a mail client that preserves them.
+Omitting the subject or body reuses its decoded value. An explicit empty
+`--subject ''` or `--body ''` clears the field.
+
 - `--draft-id <id>` required
 - `--subject <text>`
 - optional body mutation via one of:

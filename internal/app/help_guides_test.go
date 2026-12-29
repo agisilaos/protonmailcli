@@ -60,3 +60,17 @@ func TestSendHelpDistinguishesReplay(t *testing.T) {
 		t.Fatalf("send help must distinguish fresh previews from replays: %s", &out)
 	}
 }
+
+func TestDraftUpdateHelpWarnsAboutReplacement(t *testing.T) {
+	t.Setenv("PMAIL_USE_LOCAL_STATE", "0")
+	var out, stderr bytes.Buffer
+	args := append(helpPaths(t), "draft", "update", "--help")
+	if exit := Run(args, strings.NewReader(""), &out, &stderr); exit != 0 {
+		t.Fatal(exit)
+	}
+	for _, term := range []string{"plain text", "attachments", "Cc", "Bcc", "HTML"} {
+		if !strings.Contains(out.String(), term) {
+			t.Errorf("missing %q in %s", term, &out)
+		}
+	}
+}

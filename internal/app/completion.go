@@ -57,6 +57,9 @@ _protonmailcli_completions() {
               printf -v match '%q' "$match"
               COMPREPLY+=("$match")
             done < <(compgen -f -- "$cur")
+            if [[ ${#COMPREPLY[@]} == 1 && ${COMPREPLY[0]} != */ ]]; then
+              COMPREPLY[0]+=" "
+            fi
           fi
           return 0
         fi ;;
@@ -71,8 +74,10 @@ _protonmailcli_completions() {
   esac
   if [[ -z "$route" && "$cur" == -* ]]; then candidates="` + globalFlags + `"; fi
   while IFS= read -r match; do COMPREPLY+=("$match"); done < <(compgen -W "$candidates" -- "$cur")
+  if [[ ${#COMPREPLY[@]} == 1 ]]; then COMPREPLY[0]+=" "; fi
 }
-complete -F _protonmailcli_completions protonmailcli
+# Bash 3 lacks compopt. Add spaces ourselves only after complete words.
+complete -o nospace -F _protonmailcli_completions protonmailcli
 `
 }
 

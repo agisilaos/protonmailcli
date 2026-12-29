@@ -76,7 +76,10 @@ func TestGeneratedCompletion(t *testing.T) {
 				cmd := exec.Command(bin, append(args, strings.Split(tc.input, " ")...)...)
 				cmd.Dir = dir
 				if shell == "bash" && tc.want == "my file" {
-					tc.want = `my\ file`
+					tc.want = `my\ file `
+				}
+				if shell == "bash" && tc.want == "--dry-run" {
+					tc.want += " "
 				}
 				out, err := cmd.CombinedOutput()
 				if err != nil || strings.TrimSuffix(string(out), "\n") != tc.want {
@@ -93,5 +96,28 @@ func TestBashCommandsAreNotFilenames(t *testing.T) {
 	out, err := exec.Command("bash", "--noprofile", "--norc", "-c", script).CombinedOutput()
 	if err != nil || strings.Contains(string(out), "filenames") {
 		t.Fatalf("global filename handling: %v %s", err, out)
+	}
+}
+
+func TestBashDirectoryCompletion(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.Mkdir(filepath.Join(dir, "folder"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	script := bashCompletion() + `
+complete -p protonmailcli
+COMP_WORDS=(protonmailcli --state fol)
+COMP_CWORD=2
+_protonmailcli_completions
+printf '<%s>\n' "${COMPREPLY[@]}"
+COMP_WORDS=(protonmailcli dra)
+COMP_CWORD=1
+_protonmailcli_completions
+printf '<%s>\n' "${COMPREPLY[@]}"`
+	cmd := exec.Command("bash", "--noprofile", "--norc", "-c", script)
+	cmd.Dir = dir
+	out, err := cmd.CombinedOutput()
+	if err != nil || !strings.Contains(string(out), "nospace") || !strings.HasSuffix(string(out), "<folder/>\n<draft >\n") {
+		t.Fatalf("incorrect spacing: %v %q", err, out)
 	}
 }

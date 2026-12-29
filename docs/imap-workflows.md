@@ -111,8 +111,9 @@ in sorted name order after `MIME-Version` and `Content-Type`. An SMTP
 envelope override does not change the visible `To` header.
 
 Draft creation and updates reject CR/LF in header inputs. Body text may contain
-newlines. Update changes only supplied fields; explicit `--subject ''` and
-`--body ''` clear those fields. Inspection, search, previews and source verification open mailboxes with IMAP
+newlines. A [draft update](cli-spec.md#draft-update) appends a plain text replacement
+and deletes the original. It reuses the decoded subject and body when omitted,
+but drops attachments, HTML formatting and Cc/Bcc recipients. Inspection, search, previews and source verification open mailboxes with IMAP
 EXAMINE. Message reads use BODY.PEEK so inspection preserves both unread flags
 and other clients’ ability to observe recent mail. Follow-up creation and replay
 fetch the source UID directly from its mailbox.
