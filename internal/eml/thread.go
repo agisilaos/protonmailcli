@@ -71,6 +71,26 @@ func commentEnds(s string) []int {
 	return ends
 }
 
+// Parentheses in complete URLs may balance across list entries. Only
+// use the recovery path if the proposed comment precedes a new opener.
+func nextTarget(s string, ends []int, start int) int {
+	for i := ends[start] + 1; i < len(s); i++ {
+		switch s[i] {
+		case ' ', '\t':
+			continue
+		case '(':
+			if ends[i] > 0 {
+				i = ends[i]
+				continue
+			}
+		case '<':
+			return i
+		}
+		return -1
+	}
+	return -1
+}
+
 func hasClosingQuote(s string, start int, ends []int) bool {
 	afterEntry := false
 	for i := start; i < len(s); i++ {
@@ -132,8 +152,10 @@ func outerTokens(clean string, allowLiteral bool) []token {
 				continue
 			}
 			if afterComma && ends[i] > 0 {
-				i = ends[i]
-				continue
+				if next := nextTarget(clean, ends, i); next >= 0 {
+					i = next - 1
+					continue
+				}
 			}
 		}
 		if quoted && c == '\\' {

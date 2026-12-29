@@ -532,3 +532,8 @@ func TestEMLQuotedProseAndSeparatorComments(t *testing.T) {
 		{"lists", "List-Unsubscribe: <mailto:broken, (see > <https://example.org/old>) <mailto:leave@example.org>\n\nx", `"total":1`, 0},
 	})
 }
+func TestEMLIndependentLiteralParentheses(t *testing.T) {
+	checkSavedMessages(t, []emlExample{
+		{"lists", "List-Unsubscribe: <https://example.org/a,(b>, <https://example.org/c)>\n\nx", `"total":2`, 0},
+	})
+}
