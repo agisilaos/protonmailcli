@@ -60,7 +60,7 @@ These actions can inspect headers even if the body cannot be decoded.
   GMT or a standard US mail abbreviation such as EST or PDT. Two-digit years use
   the 1950–2049 range.
 - `lists` reads bracketed HTTP, HTTPS and mailto targets. Folded URLs ignore
-  spaces and tabs. Each comma-separated target is checked separately, including after comments. Parentheses inside complete URLs are literal. Comments outside links and quoted descriptions are ignored. Mailto accepts bare mailboxes in canonical form. Malformed
+  spaces and tabs. Each comma-separated target is checked separately, including after comments. Commas and parentheses inside complete URLs are literal. Comments outside links and quoted descriptions are ignored. Mailto accepts bare mailboxes in canonical form. Malformed
   query fields, NUL bytes and invalid recipient lists are skipped. Web targets
   require a hostname and any explicit port must be in the range 1–65535. Mailto
   combines path recipients and all to query fields with commas. Recipients and

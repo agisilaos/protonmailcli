@@ -549,3 +549,9 @@ func TestEMLTerminalSeparatorComments(t *testing.T) {
 		{"lists", "List-Unsubscribe: \"hidden, <https://old.example> (draft\" (note), <http://real.example/c)>\nList-Unsubscribe-Post: List-Unsubscribe=One-Click\n\nx", `"oneClick":false`, 0},
 	})
 }
+func TestEMLCompleteTargetsWithCommas(t *testing.T) {
+	checkSavedMessages(t, []emlExample{
+		{"lists", "List-Help: <https://a.example/a,(b>, <https://b.example/c),d>\n\nx", `"total":2`, 0},
+		{"lists", "List-Unsubscribe: <mailto:broken, \"hidden, <https://old.example>\", <http://real.example>\nList-Unsubscribe-Post: List-Unsubscribe=One-Click\n\nx", `"oneClick":false`, 0},
+	})
+}

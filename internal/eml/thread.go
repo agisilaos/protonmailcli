@@ -124,10 +124,22 @@ func hasClosingQuote(s string, start int, ends []int) bool {
 	return false
 }
 
+// A closing delimiter followed by a list separator ends this URL even
+// when parentheses in the URL would pair with a different entry.
+func completeTarget(s string, ends []int, start int) bool {
+	n := strings.IndexAny(s[start:], "<>\r\n\"")
+	if n < 0 || s[start+n] != '>' {
+		return false
+	}
+	next := afterComments(s, ends, start+n+1)
+	return next == len(s) || s[next] == ','
+}
+
 func outerTokens(clean string, allowLiteral bool) []token {
 	out := []token{}
 	depth, start, comment := 0, 0, 0
 	afterComma := false
+	complete := false
 	ends := commentEnds(clean)
 	quoted, escaped, literal := false, false, false
 	for i := 0; i < len(clean); i++ {
@@ -162,7 +174,7 @@ func outerTokens(clean string, allowLiteral bool) []token {
 				comment = 1
 				continue
 			}
-			if afterComma && ends[i] > 0 {
+			if afterComma && !complete && ends[i] > 0 {
 				if next := afterComments(clean, ends, ends[i]+1); next == len(clean) || clean[next] == '<' || clean[next] == ',' {
 					i = next - 1
 					continue
@@ -172,6 +184,10 @@ func outerTokens(clean string, allowLiteral bool) []token {
 		if quoted && c == '\\' {
 			escaped = true
 			continue
+		}
+		if !quoted && c == '"' && afterComma && !allowLiteral {
+			depth = 0
+			afterComma = false
 		}
 		if c == '"' && (depth == 0 || allowLiteral) {
 			if !quoted && !allowLiteral && !hasClosingQuote(clean, i+1, ends) {
@@ -207,6 +223,7 @@ func outerTokens(clean string, allowLiteral bool) []token {
 			}
 			if depth == 0 {
 				start = i + 1
+				complete = !allowLiteral && completeTarget(clean, ends, start)
 			}
 			depth++
 		case '>':
