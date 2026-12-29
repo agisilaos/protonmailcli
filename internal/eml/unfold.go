@@ -9,10 +9,11 @@ import (
 // The multipart reader compresses whitespace on folded headers. Remove
 // just the line break before it sees the header. Stream payloads unchanged.
 type unfoldedParts struct {
-	in                 *bufio.Reader
-	marker             []byte
-	header, continuing bool
-	pending            []byte
+	in                                      *bufio.Reader
+	marker                                  []byte
+	header, continuing                      bool
+	started, crlf, previousCRLF, previousCR bool
+	pending                                 []byte
 }
 
 func unfoldParts(r io.Reader, boundary string) io.Reader {
@@ -36,7 +37,14 @@ func (u *unfoldedParts) Read(dst []byte) (int, error) {
 		u.pending = line
 		if !partial {
 			value := bytes.TrimSuffix(bytes.TrimSuffix(line, []byte("\n")), []byte("\r"))
-			if !u.continuing && bytes.Equal(bytes.TrimRight(value, " \t"), u.marker) {
+			// Match the newline mode that multipart.Reader chooses from
+			// the first boundary, including the separator before later markers.
+			crlf := bytes.HasSuffix(line, []byte("\r\n")) || (u.continuing && u.previousCR && len(line) == 1 && line[0] == '\n')
+			valid := !u.started || (crlf == u.crlf && (!u.crlf || u.previousCRLF))
+			u.previousCRLF = crlf
+			if valid && !u.continuing && bytes.Equal(bytes.TrimRight(value, " \t"), u.marker) {
+				u.started = true
+				u.crlf = crlf
 				u.header = true
 			} else if u.header {
 				if !u.continuing && len(value) == 0 {
@@ -46,6 +54,7 @@ func (u *unfoldedParts) Read(dst []byte) (int, error) {
 				}
 			}
 		}
+		u.previousCR = line[len(line)-1] == '\r'
 		u.continuing = partial
 	}
 	n := copy(dst, u.pending)

@@ -44,7 +44,7 @@ These actions can inspect headers even if the body cannot be decoded.
 - `thread` uses bracketed IDs outside comments, the last In-Reply-To ID or last reference
   for parent, and the first distinct ancestor or current ID for root.
   Reply references put the current ID last. Topic drops initial Re, Fw
-  and Fwd prefixes. Timestamps require a parseable date with a numeric zone, UT, UTC, GMT
+  and Fwd prefixes. Timestamps require a parseable date with one numeric zone, UT, UTC, GMT
   or a standard US mail abbreviation such as EST or PDT.
 - `lists` reads bracketed HTTP, HTTPS and mailto targets. Folded URLs ignore spaces and tabs. Mailto subjects preserve literal plus signs. One-click
   indicates a matching declaration with an HTTPS unsubscribe target.
@@ -63,7 +63,7 @@ transfer encoding or malformed multipart can fail even a filtered request.
 - `parts` filters before stable sorting and limiting. Ties keep message
   order. Counts and byte totals describe returned leaves after the limit.
   Use `--type 'text/*'` to select a family. Names are decoded metadata. Extended filenames can use legacy charsets. Continuations are
-  assembled before charset conversion. Repeated parameters, empty decoded names, empty extended values and malformed segments fail the command.
+  assembled before charset conversion. Repeated parameters, empty names, empty extended values and malformed segments fail the command.
 - `body` selects the first plain body or falls back to HTML source.
   Explicit format disables fallback. Text uses UTF-8 by default and
   normalizes CRLF. Quote and signature removal are line heuristics.

@@ -300,3 +300,11 @@ func TestEMLFilenameIntegrity(t *testing.T) {
 		{"parts", "Content-Disposition: attachment; filename=\"bad\xff(x)\"\n\nx", "validation_error", 2},
 	})
 }
+func TestEMLExactPayloadAndDates(t *testing.T) {
+	checkSavedMessages(t, []emlExample{
+		{"extract --part 1", "Content-Type: multipart/mixed; boundary=z\r\n\r\n--z\r\nContent-Type: application/octet-stream\r\n\r\nx\n--z\nfoo\n bar\r\n--z--", `"bytes":14`, 0},
+		{"body", "Content-Type: text/plain; name=\"\"\n\nx", "validation_error", 2},
+		{"contacts", "Reply-To: <desk@example.org (office)>\n\nx", "desk@example.org", 0},
+		{"check", "Date: 2 Jan 2025 10:30:00 +0200 +0000\n\nx", "invalid_date", 0},
+	})
+}

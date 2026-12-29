@@ -17,7 +17,41 @@ func emptyBlindField(s string) bool {
 	return ok && strings.TrimSpace(cleaned) == ""
 }
 
-func stripComments(s string) (string, bool) {
+func stripComments(s string) (string, bool) { return cleanComments(s, true) }
+func mailboxComments(s string) (string, bool) {
+	clean, ok := cleanComments(s, false)
+	if !ok {
+		return "", false
+	}
+	var out strings.Builder
+	quoted, escaped, angle := false, false, false
+	space := false
+	for i := 0; i < len(clean); i++ {
+		c := clean[i]
+		if !quoted && angle && (c == ' ' || c == '\t') {
+			space = true
+			continue
+		}
+		if space && c != '>' && out.Len() > 0 && out.String()[out.Len()-1] != '<' {
+			out.WriteByte(' ')
+		}
+		space = false
+		if escaped {
+			escaped = false
+		} else if quoted && c == '\\' {
+			escaped = true
+		} else if c == '"' {
+			quoted = !quoted
+		} else if !quoted && c == '<' {
+			angle = true
+		} else if !quoted && c == '>' {
+			angle = false
+		}
+		out.WriteByte(c)
+	}
+	return out.String(), true
+}
+func cleanComments(s string, preserveAngles bool) (string, bool) {
 	if !strings.Contains(s, "(") {
 		return s, true
 	}
@@ -53,7 +87,7 @@ func stripComments(s string) (string, bool) {
 			angle = true
 		case r == '>':
 			angle = false
-		case r == '(' && !angle:
+		case r == '(' && (!angle || !preserveAngles):
 			depth++
 			b.WriteByte(' ')
 			continue

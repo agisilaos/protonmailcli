@@ -128,7 +128,7 @@ func parseContacts(h mail.Header, role string) ([]contact, error) {
 			continue
 		}
 		if strings.HasPrefix(strings.TrimSpace(v), "(") {
-			cleaned, ok := stripComments(v)
+			cleaned, ok := mailboxComments(v)
 			if !ok || cleaned == "" {
 				return nil, fmt.Errorf("invalid %s address list", role)
 			}
@@ -141,7 +141,7 @@ func parseContacts(h mail.Header, role string) ([]contact, error) {
 		}
 		list, err := parser.ParseList(v)
 		if err != nil && strings.Contains(v, "(") {
-			if clean, ok := stripComments(v); ok && clean != "" {
+			if clean, ok := mailboxComments(v); ok && clean != "" {
 				list, err = parser.ParseList(clean)
 			}
 		}

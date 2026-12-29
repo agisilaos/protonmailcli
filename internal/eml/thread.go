@@ -37,14 +37,20 @@ func ids(value string) []string {
 
 var mailZones = map[string]string{"UT": "+0000", "UTC": "+0000", "GMT": "+0000", "EST": "-0500", "EDT": "-0400", "CST": "-0600", "CDT": "-0500", "MST": "-0700", "MDT": "-0600", "PST": "-0800", "PDT": "-0700"}
 
+var mailClock = regexp.MustCompile("^[0-9]{2}:[0-9]{2}(:[0-9]{2})?$")
+var mailOffset = regexp.MustCompile("^[+-][0-9]{4}$")
+
 // Resolve obsolete mail zones without depending on the machine's time zone.
 func mailDate(raw string) (time.Time, error) {
 	fields := strings.Fields(withoutComments(raw))
-	if len(fields) > 0 {
+	if len(fields) < 2 || !mailClock.MatchString(fields[len(fields)-2]) {
+		return time.Time{}, fmt.Errorf("invalid mail date")
+	}
+	{
 		zone := strings.ToUpper(fields[len(fields)-1])
 		if replacement, ok := mailZones[zone]; ok {
 			fields[len(fields)-1] = replacement
-		} else if len(zone) != 5 || (zone[0] != '+' && zone[0] != '-') || zone[1:3] > "23" || zone[3:] > "59" {
+		} else if !mailOffset.MatchString(zone) || zone[1:3] > "23" || zone[3:] > "59" {
 			return time.Time{}, fmt.Errorf("unsupported mail zone")
 		}
 	}

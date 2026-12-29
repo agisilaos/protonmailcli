@@ -90,7 +90,7 @@ func mediaType(value, key string) (string, map[string]string, error) {
 		}
 		params[base] = assembled
 	}
-	if groups[key] == nil && params[key] != "" {
+	if _, exists := params[key]; groups[key] == nil && exists {
 		params[key], err = filenameWords(params[key])
 		if err != nil || params[key] == "" || !utf8.ValidString(params[key]) {
 			return "", nil, fmt.Errorf("invalid filename text")
