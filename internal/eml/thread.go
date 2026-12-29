@@ -101,19 +101,12 @@ func hasClosingQuote(s string, start int, ends []int) bool {
 			continue
 		case '(':
 			if afterEntry && ends[i] > 0 {
-				// A quote followed by a list separator ends the description,
-				// even when a later URL happens to contain a closing parenthesis.
-				for j := i + 1; j < ends[i]; j++ {
-					if s[j] == '\\' {
-						j++
-						continue
-					}
-					if s[j] == '"' {
-						next := afterComments(s, ends, j+1)
-						if next == len(s) || s[next] == ',' || s[next] == '<' {
-							return true
-						}
-					}
+				// If the matching parenthesis belongs to a later URL,
+				// this opener is literal prose. Otherwise skip the comment
+				// including quoted text, commas and any nested comments.
+				segment := s[i:ends[i]]
+				if strings.LastIndexByte(segment, '<') > strings.LastIndexByte(segment, '>') {
+					continue
 				}
 				i = ends[i]
 				continue
@@ -175,10 +168,8 @@ func outerTokens(clean string, allowLiteral bool) []token {
 				continue
 			}
 			if afterComma && !complete && ends[i] > 0 {
-				if next := afterComments(clean, ends, ends[i]+1); next == len(clean) || clean[next] == '<' || clean[next] == ',' {
-					i = next - 1
-					continue
-				}
+				i = afterComments(clean, ends, ends[i]+1) - 1
+				continue
 			}
 		}
 		if quoted && c == '\\' {
