@@ -95,6 +95,11 @@ func outerTokens(clean string, allowLiteral bool) []token {
 		}
 		switch c {
 		case '<':
+			// A comma immediately followed by a new URL opener separates
+			// list entries even if the previous URL lacks a closing bracket.
+			if !allowLiteral && i > 0 && clean[i-1] == ',' {
+				depth = 0
+			}
 			if depth == 0 {
 				start = i + 1
 			}

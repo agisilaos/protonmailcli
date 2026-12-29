@@ -485,3 +485,8 @@ func TestEMLListTargetComments(t *testing.T) {
 		{"lists", "List-Help: <https://example.org/help>, (unfinished\n\nx", `"total":1`, 0},
 	})
 }
+func TestEMLMissingTargetClose(t *testing.T) {
+	checkSavedMessages(t, []emlExample{
+		{"lists", "List-Unsubscribe: <mailto:broken, <https://example.org/leave>\nList-Unsubscribe-Post: List-Unsubscribe=One-Click\n\nx", `"oneClick":true`, 0},
+	})
+}
