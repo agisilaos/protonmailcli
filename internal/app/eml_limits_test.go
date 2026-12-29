@@ -386,3 +386,10 @@ func TestEMLMailTargetsAndBase64(t *testing.T) {
 		{"lists", "List-Help: <mailto:a@b?to=c@d&TO=e@f>\n\nx", "a@b,c@d,e@f", 0},
 	})
 }
+func TestEMLExactIdsAndMailtoLists(t *testing.T) {
+	checkSavedMessages(t, []emlExample{
+		{"lists", "List-Help: <mailto:a@b?to=bad>\n\nx", `"total":0`, 0},
+		{"extract --cid invoice", "Content-ID: <<invoice>>\n\nx", "validation_error", 2},
+		{"thread --id <<a@b>", "Message-ID: <a@b>\n\nx", "validation_error", 2},
+	})
+}

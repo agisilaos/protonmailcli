@@ -28,7 +28,14 @@ type part struct {
 }
 
 func contentID(raw string) string {
-	return strings.Trim(strings.TrimSpace(withoutComments(raw)), "<>")
+	s := strings.TrimSpace(withoutComments(raw))
+	if strings.HasPrefix(s, "<") && strings.HasSuffix(s, ">") {
+		s = s[1 : len(s)-1]
+	}
+	if strings.ContainsAny(s, "<> \t\r\n") {
+		return ""
+	}
+	return s
 }
 func (m *message) walk(h textproto.MIMEHeader, r io.Reader, id string, depth int, digest bool) error {
 	if depth > 12 {
@@ -45,6 +52,9 @@ func (m *message) walk(h textproto.MIMEHeader, r io.Reader, id string, depth int
 		}
 	}
 	cid := contentID(h.Get("Content-ID"))
+	if len(h["Content-Id"]) > 0 && cid == "" {
+		return fmt.Errorf("invalid content ID")
+	}
 	if cid != "" {
 		path := id
 		if path == "" {

@@ -117,7 +117,13 @@ func thread(fs *flag.FlagSet) action {
 		}
 		out := report{"topic": topic, "replySubject": strings.TrimSpace("Re: " + topic), "id": current, "parent": parent, "root": root, "selfReference": seen[current], "ancestors": ancestors, "replyReferences": chain}
 		if *id != "" {
-			key := strings.Trim(*id, "<>")
+			key := *id
+			if strings.HasPrefix(key, "<") && strings.HasSuffix(key, ">") {
+				key = key[1 : len(key)-1]
+			}
+			if found := ids("<" + key + ">"); len(found) != 1 || found[0] != key {
+				return nil, fmt.Errorf("invalid message ID selector")
+			}
 			out["matches"] = key != "" && (current == key || seen[key])
 		}
 		if date, err := mailDate(m.h.Get("Date")); err == nil {
@@ -130,21 +136,43 @@ func thread(fs *flag.FlagSet) action {
 
 const listActions = "unsubscribe subscribe help archive post owner"
 
-func mailtoField(query, field string) string {
-	var values []string
-	for pair := range strings.SplitSeq(query, "&") {
+func mailTarget(u *url.URL) (string, string, bool) {
+	if u.Host != "" || u.Path != "" {
+		return "", "", false
+	}
+	recipients := []string{}
+	if u.Opaque != "" {
+		address, err := url.PathUnescape(u.Opaque)
+		if err != nil {
+			return "", "", false
+		}
+		recipients = append(recipients, address)
+	}
+	subject := ""
+	for pair := range strings.SplitSeq(u.RawQuery, "&") {
 		name, value, ok := strings.Cut(pair, "=")
 		key, err := url.PathUnescape(name)
-		if ok && err == nil && strings.EqualFold(key, field) {
-			if decoded, err := url.PathUnescape(value); err == nil && decoded != "" {
-				if field == "subject" {
-					return decoded
-				}
-				values = append(values, decoded)
-			}
+		if !ok || err != nil {
+			continue
+		}
+		v, err := url.PathUnescape(value)
+		if err != nil {
+			return "", "", false
+		}
+		if strings.EqualFold(key, "to") {
+			recipients = append(recipients, v)
+		}
+		if strings.EqualFold(key, "subject") && subject == "" {
+			subject = v
 		}
 	}
-	return strings.Join(values, ",")
+	for _, value := range recipients {
+		list, err := mail.ParseAddressList(value)
+		if err != nil || len(list) == 0 || strings.ContainsAny(value, "\r\n\x00") {
+			return "", "", false
+		}
+	}
+	return strings.Join(recipients, ","), subject, len(recipients) > 0
 }
 func lists(fs *flag.FlagSet) (action, func() error) {
 	act := fs.String("action", "", listActions)
@@ -183,21 +211,12 @@ func lists(fs *flag.FlagSet) (action, func() error) {
 						}
 						link := report{"action": a, "scheme": u.Scheme, "target": match}
 						if u.Scheme == "mailto" {
-							address, err := url.PathUnescape(u.Opaque)
-							if u.Host != "" || u.Path != "" {
-								continue
-							}
-							if extra := mailtoField(u.RawQuery, "to"); extra != "" {
-								if address != "" {
-									address += ","
-								}
-								address += extra
-							}
-							if err != nil || address == "" || strings.ContainsAny(address, "\r\n\x00") {
+							address, subject, ok := mailTarget(u)
+							if !ok {
 								continue
 							}
 							link["mailbox"] = address
-							link["subject"] = mailtoField(u.RawQuery, "subject")
+							link["subject"] = subject
 						}
 						links = append(links, link)
 					}
