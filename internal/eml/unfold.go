@@ -3,7 +3,9 @@ package eml
 import (
 	"bufio"
 	"bytes"
+	"fmt"
 	"io"
+	"strings"
 )
 
 // The multipart reader compresses whitespace on folded headers. Remove
@@ -26,6 +28,21 @@ func (u *unfoldedParts) Read(dst []byte) (int, error) {
 		if u.header {
 			// Peek can reuse the reader buffer, so keep an owned line.
 			line, err = u.in.ReadBytes('\n')
+			// multipart.Reader accepts only HTTP token names. Validate the wider
+			// mail syntax first, then mask unsupported bytes in ignored child
+			// extension names. The original top-level fields remain available.
+			if len(line) > 0 && line[0] != ' ' && line[0] != '\t' {
+				if colon := bytes.IndexByte(line, ':'); colon >= 0 {
+					if !validField(string(line[:colon])) {
+						return 0, fmt.Errorf("invalid child header")
+					}
+					for i, b := range line[:colon] {
+						if strings.IndexByte("()<>@,;:\\\"/[]?={}", b) >= 0 {
+							line[i] = '_'
+						}
+					}
+				}
+			}
 		} else {
 			line, err = u.in.ReadSlice('\n')
 		}

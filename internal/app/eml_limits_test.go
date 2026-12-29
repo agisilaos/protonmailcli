@@ -445,3 +445,8 @@ func TestEMLRawFieldsAndContentComments(t *testing.T) {
 		{"extract --cid desk@example.org", "Content-ID: <desk(office)@example.org>\n\nx", `"part":"1"`, 0},
 	})
 }
+func TestEMLExtensionFields(t *testing.T) {
+	checkSavedMessages(t, []emlExample{
+		{"body", "Content-Type: multipart/mixed; boundary=z\n\n--z\nX/Tag: value\n\nHello\n--z--", "Hello", 0},
+	})
+}
