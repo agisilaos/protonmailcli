@@ -63,7 +63,7 @@ transfer encoding or malformed multipart can fail even a filtered request.
 - `parts` filters before stable sorting and limiting. Ties keep message
   order. Counts and byte totals describe returned leaves after the limit.
   Use `--type 'text/*'` to select a family. Names are decoded metadata. Extended filenames can use legacy charsets. Continuations are
-  assembled before charset conversion. Repeated parameters, empty extended values and malformed segments fail the command.
+  assembled before charset conversion. Repeated parameters, empty decoded names, empty extended values and malformed segments fail the command.
 - `body` selects the first plain body or falls back to HTML source.
   Explicit format disables fallback. Text uses UTF-8 by default and
   normalizes CRLF. Quote and signature removal are line heuristics.

@@ -92,7 +92,7 @@ func mediaType(value, key string) (string, map[string]string, error) {
 	}
 	if groups[key] == nil && params[key] != "" {
 		params[key], err = filenameWords(params[key])
-		if err != nil || !utf8.ValidString(params[key]) {
+		if err != nil || params[key] == "" || !utf8.ValidString(params[key]) {
 			return "", nil, fmt.Errorf("invalid filename text")
 		}
 	}

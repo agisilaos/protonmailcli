@@ -24,10 +24,11 @@ func stripComments(s string) (string, bool) {
 	var b strings.Builder
 	depth := 0
 	escaped, angle, quoted := false, false, false
-	for _, r := range s {
+	for i := 0; i < len(s); i++ {
+		r := s[i]
 		if escaped {
 			if depth == 0 {
-				b.WriteRune(r)
+				b.WriteByte(r)
 			}
 			escaped = false
 			continue
@@ -57,7 +58,7 @@ func stripComments(s string) (string, bool) {
 			b.WriteByte(' ')
 			continue
 		}
-		b.WriteRune(r)
+		b.WriteByte(r)
 	}
 	return strings.TrimSpace(b.String()), depth == 0
 }

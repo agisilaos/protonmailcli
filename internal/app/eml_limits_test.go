@@ -294,3 +294,9 @@ func TestEMLExtendedParameterValidation(t *testing.T) {
 		{"body", "Content-Transfer-Encoding: base64 (binary data)\n\neA==", `"text":"x"`, 0},
 	})
 }
+func TestEMLFilenameIntegrity(t *testing.T) {
+	checkSavedMessages(t, []emlExample{
+		{"body", "Content-Type: text/plain; name=\"=?UTF-8?B??=\"\n\nx", "validation_error", 2},
+		{"parts", "Content-Disposition: attachment; filename=\"bad\xff(x)\"\n\nx", "validation_error", 2},
+	})
+}
