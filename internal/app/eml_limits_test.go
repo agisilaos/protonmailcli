@@ -537,3 +537,9 @@ func TestEMLIndependentLiteralParentheses(t *testing.T) {
 		{"lists", "List-Unsubscribe: <https://example.org/a,(b>, <https://example.org/c)>\n\nx", `"total":2`, 0},
 	})
 }
+func TestEMLIndependentQuotesAndNestedComments(t *testing.T) {
+	checkSavedMessages(t, []emlExample{
+		{"lists", "List-Unsubscribe: \"hidden, <https://old.example> (draft\", <http://real.example/c)>\nList-Unsubscribe-Post: List-Unsubscribe=One-Click\n\nx", `"oneClick":false`, 0},
+		{"thread", "References: <bad(comment > <fake@x> )@x> <real@x>\n\nx", `"root":"real@x"`, 0},
+	})
+}

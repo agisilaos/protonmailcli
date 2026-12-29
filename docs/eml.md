@@ -51,7 +51,7 @@ These actions can inspect headers even if the body cannot be decoded.
   just comments. Sender takes one mailbox and cannot be a group. Export
   preserves required mailbox quotes. Supply a complete mailbox with any required
   quotes to `--exclude`.
-- `thread` reads bracketed IDs outside comments. It accepts dot-atom local parts
+- `thread` reads bracketed IDs outside comments. IDs in comments are ignored even inside malformed references. It accepts dot-atom local parts
   and dot-atom or bracketed domains. It reads all References before In-Reply-To
   values in field order. The last In-Reply-To ID or last reference is the
   parent. The first distinct ancestor or current ID is the root. Reply

@@ -104,6 +104,22 @@ func hasClosingQuote(s string, start int, ends []int) bool {
 			continue
 		case '(':
 			if afterEntry && ends[i] > 0 {
+				// A quote followed by a list separator ends the description,
+				// even when a later URL happens to contain a closing parenthesis.
+				for j := i + 1; j < ends[i]; j++ {
+					if s[j] == '\\' {
+						j++
+						continue
+					}
+					if s[j] == '"' {
+						for j+1 < ends[i] && (s[j+1] == ' ' || s[j+1] == '\t') {
+							j++
+						}
+						if j+1 < ends[i] && s[j+1] == ',' {
+							return true
+						}
+					}
+				}
 				i = ends[i]
 				continue
 			}
@@ -147,7 +163,7 @@ func outerTokens(clean string, allowLiteral bool) []token {
 		// A balanced comment following a separator may contain angle
 		// brackets of its own. Preserve literal parentheses in complete URLs.
 		if !quoted && c == '(' {
-			if depth == 0 {
+			if depth == 0 || allowLiteral {
 				comment = 1
 				continue
 			}
