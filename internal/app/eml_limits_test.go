@@ -641,3 +641,8 @@ func TestEMLDescriptionsAndUTF16(t *testing.T) {
 		{"body", "Content-Type: text/plain; charset=UTF-16\n\n\xff\xfd\x00a", "�a", 0},
 	})
 }
+func TestEMLInvalidLocalBoundary(t *testing.T) {
+	checkSavedMessages(t, []emlExample{
+		{"thread", "References: <bad\"@x> (quote \"@y > <fake@x>) <real@x>\n\nx", `"root":"real@x"`, 0},
+	})
+}

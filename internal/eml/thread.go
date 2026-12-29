@@ -235,7 +235,7 @@ func outerTokens(clean string, allowLiteral bool) []token {
 		}
 		// Unsupported quoted local parts are opaque. Their punctuation
 		// must not change the nesting of subsequent references.
-		if allowLiteral && depth > 0 && c == '"' && !quoted {
+		if allowLiteral && depth == 1 && i == start && c == '"' && !quoted {
 			if local := quotedLocal.FindString(clean[i:]); local != "" {
 				i += len(local) - 1
 				continue
