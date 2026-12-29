@@ -68,7 +68,7 @@ func cleanComments(s string, preserveAngles bool) (string, bool) {
 			}
 			continue
 		}
-		if !quoted && depth == 0 && r == '[' && i > 0 && s[i-1] == '@' {
+		if !quoted && depth == 0 && r == '[' && strings.HasSuffix(strings.TrimRight(b.String(), " \t"), "@") {
 			literal = true
 			b.WriteByte(r)
 			continue

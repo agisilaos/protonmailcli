@@ -155,20 +155,20 @@ func hasClosingQuote(s string, start int, ends []int) bool {
 			continue
 		case '(':
 			if afterEntry && ends[i] > 0 {
-				// Parentheses can also be display text. A lone unescaped
-				// quote closes the description even when a later entry
-				// happens to supply the matching right parenthesis.
-				odd := false
+				// Only the first unescaped quote can end the current
+				// description. Later comments can have quotes of their own.
 				for j := i + 1; j < ends[i]; j++ {
-					switch s[j] {
-					case '\\':
+					if s[j] == '\\' {
 						j++
-					case '"':
-						odd = !odd
+						continue
 					}
-				}
-				if odd {
-					return true
+					if s[j] == '"' {
+						k := skipListSpace(s, j+1, ends)
+						if k == len(s) || s[k] == ',' || s[k] == '<' {
+							return true
+						}
+						break
+					}
 				}
 				i = ends[i]
 				continue

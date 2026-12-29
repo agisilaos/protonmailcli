@@ -622,3 +622,9 @@ func TestEMLQuotesAcrossComments(t *testing.T) {
 		{"lists", "List-Unsubscribe: \"hidden, <https://old.example> (draft\", (see <https://x/(>)) <mailto:a@b>\nList-Unsubscribe-Post: List-Unsubscribe=One-Click\n\nx", `"oneClick":false`, 0},
 	})
 }
+func TestEMLQuotedNotesAndCID(t *testing.T) {
+	checkSavedMessages(t, []emlExample{
+		{"lists", "List-Unsubscribe: \"hidden, <https://old.example> (draft\", (5\") <http://real.example/c)>\nList-Unsubscribe-Post: List-Unsubscribe=One-Click\n\nx", `"oneClick":false`, 0},
+		{"extract --cid img@[a(b)c]", "Content-ID: <img@(note)[a(b)c]>\n\nx", `"part":"1"`, 0},
+	})
+}
