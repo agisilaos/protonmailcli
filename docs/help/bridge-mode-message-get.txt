@@ -6,5 +6,5 @@ Usage of message get:
 
 Reuse the full ID from search messages. Bridge reads preserve unread status.
 Replace the example account with your exact Bridge username and use your own IDs.
-Example: protonmailcli --expect-account user@example.invalid message get --message-id imap:INBOX:123
+Example: protonmailcli --expect-account user@example.invalid message get --message-id 'imap:INBOX:123'
 ok

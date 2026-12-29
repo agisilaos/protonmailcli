@@ -5,5 +5,5 @@ Usage of search:
 Search saved drafts. Bridge discovers the Drafts mailbox automatically.
 The --mailbox option belongs to search messages only.
 Use separate config and state files for simulations. Replace any sample IDs.
-Example: PMAIL_USE_LOCAL_STATE=1 protonmailcli search drafts --query Example
+Example: PMAIL_USE_LOCAL_STATE=1 protonmailcli --config ./simulation.toml --state ./simulation.json search drafts --query Example
 ok

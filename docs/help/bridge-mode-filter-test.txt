@@ -1,0 +1,7 @@
+Usage of filter test/apply:
+  -filter-id string
+    	filter id
+
+Count matching local messages without changing their tags.
+Example: protonmailcli filter test --filter-id f_123
+ok

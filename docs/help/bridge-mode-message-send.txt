@@ -19,5 +19,5 @@ They omit attachments, HTML formatting and Cc/Bcc recipients, even after a succe
 Inspect the decoded body with draft get first. In HTML-only drafts,
 raw markup and hidden comments can become visible as plain text.
 Replace the example account with your exact Bridge username and use your own IDs.
-Example: protonmailcli --expect-account user@example.invalid --no-input --dry-run message send --draft-id imap-v2:Drafts:123 --confirm-send imap-v2:Drafts:123
+Example: protonmailcli --expect-account user@example.invalid --no-input --dry-run message send --draft-id 'imap-v2:Drafts:123' --confirm-send 'imap-v2:Drafts:123'
 ok

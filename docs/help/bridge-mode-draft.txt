@@ -1,0 +1,6 @@
+Usage of draft:
+
+Inspect with list and get. Preview create, create-many, update or delete with --dry-run before the resource.
+Actions: create create-many update get list delete
+Example: protonmailcli draft create --help
+ok

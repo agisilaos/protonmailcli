@@ -3,5 +3,5 @@ Usage of auth logout:
     	remove the current account's Keychain item without confirmation
 
 File logout marks the session logged out and retains the password path.
-Example: PMAIL_USE_LOCAL_STATE=1 protonmailcli --dry-run auth logout
+Example: PMAIL_USE_LOCAL_STATE=1 protonmailcli --config ./simulation.toml --state ./simulation.json --dry-run auth logout
 ok

@@ -4,5 +4,5 @@ Usage of tag create:
 
 Bridge proposes a keyword without saving it. Use tag add to apply it to a message.
 Use separate config and state files for simulations. Replace any sample IDs.
-Example: PMAIL_USE_LOCAL_STATE=1 protonmailcli --dry-run tag create --name Example
+Example: PMAIL_USE_LOCAL_STATE=1 protonmailcli --config ./simulation.toml --state ./simulation.json --dry-run tag create --name Example
 ok

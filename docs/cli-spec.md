@@ -41,7 +41,10 @@ Use the full ID from the relevant listing in place of example IDs. Run send
 previews with `--no-input` to check noninteractive confirmation policy.
 In local mode the root guide shows a simulated listing instead of an IMAP login check.
 Local mail examples repeat `PMAIL_USE_LOCAL_STATE=1` so they stay local when copied.
-Use separate configuration and state files and local IDs such as `d_123` and `m_123`.
+From a separate directory, use `./simulation.toml` and `./simulation.json` for the
+configuration and state. Stay in that directory when copying examples. Replace
+sample IDs such as `d_123` and `m_123` with your own. Quote each ID as a single shell
+argument, especially when a Bridge mailbox name contains spaces.
 Keychain migration requires Bridge mode. Local migration help links to the offline Bridge guide.
 
 ### Shell completion

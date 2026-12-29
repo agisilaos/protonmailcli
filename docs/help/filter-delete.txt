@@ -3,5 +3,5 @@ Usage of filter delete:
     	filter id
 
 Choose the local rule from filter list. Deleting a rule leaves existing tags in place.
-Example: protonmailcli --dry-run filter delete --filter-id f_123
+Example: PMAIL_USE_LOCAL_STATE=1 protonmailcli --config ./simulation.toml --state ./simulation.json --dry-run filter delete --filter-id f_123
 ok

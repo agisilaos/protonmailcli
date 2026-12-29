@@ -7,5 +7,5 @@ Usage of filter create:
     	name
 
 Match text in the local subject and body without regard to case. Test the rule before applying it.
-Example: protonmailcli --dry-run filter create --name Example --contains Example --add-tag Example
+Example: PMAIL_USE_LOCAL_STATE=1 protonmailcli --config ./simulation.toml --state ./simulation.json --dry-run filter create --name Example --contains Example --add-tag Example
 ok

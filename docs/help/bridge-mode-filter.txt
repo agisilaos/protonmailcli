@@ -1,0 +1,6 @@
+Usage of filter:
+
+Filters work on local messages. Create a rule, test its match count, then apply it to add tags.
+Actions: list create delete test apply
+Example: protonmailcli filter list --help
+ok

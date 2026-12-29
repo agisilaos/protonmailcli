@@ -1,0 +1,7 @@
+Usage of bridge account use:
+  -username string
+    	bridge account username/email
+
+Preview the active username before saving the selection. This does not verify login.
+Example: protonmailcli --dry-run bridge account use --username user@example.invalid
+ok

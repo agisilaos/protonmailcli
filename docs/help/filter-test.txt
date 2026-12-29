@@ -3,5 +3,5 @@ Usage of filter test/apply:
     	filter id
 
 Count matching local messages without changing their tags.
-Example: protonmailcli filter test --filter-id f_123
+Example: PMAIL_USE_LOCAL_STATE=1 protonmailcli --config ./simulation.toml --state ./simulation.json filter test --filter-id f_123
 ok

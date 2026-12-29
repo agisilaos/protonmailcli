@@ -42,27 +42,45 @@ tag-create.txt	tag create --help
 tag-list.txt	tag list --help
 tag-remove.txt	tag remove --help
 
-# Capture mode-specific Bridge flags and guarded examples.
+# Capture the same offline guides in Bridge mode.
+bridge-mode-root.txt	--help
+bridge-mode-auth.txt	auth --help
 bridge-mode-auth-login.txt	auth login --help
 bridge-mode-auth-logout.txt	auth logout --help
 bridge-mode-auth-migrate.txt	auth migrate --help
 bridge-mode-auth-status.txt	auth status --help
+bridge-mode-bridge.txt	bridge --help
+bridge-mode-bridge-account.txt	bridge account --help
+bridge-mode-bridge-account-list.txt	bridge account list --help
+bridge-mode-bridge-account-use.txt	bridge account use --help
+bridge-mode-completion.txt	completion --help
+bridge-mode-doctor.txt	doctor --help
+bridge-mode-draft.txt	draft --help
 bridge-mode-draft-create.txt	draft create --help
 bridge-mode-draft-create-many.txt	draft create-many --help
 bridge-mode-draft-delete.txt	draft delete --help
 bridge-mode-draft-get.txt	draft get --help
 bridge-mode-draft-list.txt	draft list --help
 bridge-mode-draft-update.txt	draft update --help
+bridge-mode-filter.txt	filter --help
+bridge-mode-filter-apply.txt	filter apply --help
+bridge-mode-filter-create.txt	filter create --help
+bridge-mode-filter-delete.txt	filter delete --help
+bridge-mode-filter-list.txt	filter list --help
+bridge-mode-filter-test.txt	filter test --help
+bridge-mode-mailbox.txt	mailbox --help
 bridge-mode-mailbox-list.txt	mailbox list --help
 bridge-mode-mailbox-resolve.txt	mailbox resolve --help
+bridge-mode-message.txt	message --help
 bridge-mode-message-follow-up.txt	message follow-up --help
 bridge-mode-message-get.txt	message get --help
 bridge-mode-message-send.txt	message send --help
 bridge-mode-message-send-many.txt	message send-many --help
-bridge-mode-root.txt	--help
+bridge-mode-search.txt	search --help
 bridge-mode-search-drafts.txt	search drafts --help
 bridge-mode-search-messages.txt	search messages --help
 bridge-mode-setup.txt	setup --help
+bridge-mode-tag.txt	tag --help
 bridge-mode-tag-add.txt	tag add --help
 bridge-mode-tag-create.txt	tag create --help
 bridge-mode-tag-list.txt	tag list --help

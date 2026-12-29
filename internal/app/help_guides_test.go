@@ -44,10 +44,7 @@ func TestActionExamples(t *testing.T) {
 	for _, path := range []string{"tag remove", "filter apply", "filter delete", "draft delete", "bridge account use", "search drafts"} {
 		var out, stderr bytes.Buffer
 		exit := Run(append(append(helpPaths(t), strings.Fields(path)...), "--help"), strings.NewReader(""), &out, &stderr)
-		prefix := "Example: protonmailcli "
-		if path == "tag remove" || path == "draft delete" || path == "search drafts" {
-			prefix = "Example: PMAIL_USE_LOCAL_STATE=1 protonmailcli "
-		}
+		prefix := "Example: " + simulationCommand + " "
 		if path != "search drafts" {
 			prefix += "--dry-run "
 		}
@@ -112,7 +109,7 @@ func TestGuardedMailExamples(t *testing.T) {
 			}
 			prefix := "Example: protonmailcli "
 			if local == "1" {
-				prefix = "Example: PMAIL_USE_LOCAL_STATE=1 protonmailcli "
+				prefix = "Example: " + simulationCommand + " "
 			}
 			_, example, ok := strings.Cut(out.String(), prefix)
 			if !ok || strings.Contains(example, "--expect-account user@example.invalid") != (local == "0") {
@@ -132,7 +129,7 @@ func TestGuardedMailExamples(t *testing.T) {
 	}
 	var out bytes.Buffer
 	printHelp(&out)
-	if !strings.Contains(out.String(), "protonmailcli mailbox list") || strings.Contains(out.String(), "--expect-account user@example.invalid mailbox list") {
+	if !strings.Contains(out.String(), simulationCommand+" mailbox list") || strings.Contains(out.String(), "--expect-account user@example.invalid mailbox list") {
 		t.Error("wrong local mailbox example")
 	}
 	out.Reset()
@@ -147,7 +144,7 @@ func TestLocalCredentialExamples(t *testing.T) {
 	t.Setenv("PMAIL_USE_LOCAL_STATE", "1")
 	for _, name := range []string{"setup", "auth login", "auth logout", "auth status"} {
 		notes := commandHelpNotes(name)
-		if !strings.Contains(notes, "Example: PMAIL_USE_LOCAL_STATE=1 protonmailcli ") || strings.Contains(notes, "Example: protonmailcli ") {
+		if !strings.Contains(notes, "Example: "+simulationCommand+" ") || strings.Contains(notes, "Example: protonmailcli ") {
 			t.Errorf("%s would lose local mode: %s", name, notes)
 		}
 	}
@@ -158,5 +155,38 @@ func TestLocalCredentialExamples(t *testing.T) {
 	t.Setenv("PMAIL_USE_LOCAL_STATE", "0")
 	if !strings.Contains(commandHelpNotes("auth migrate"), "--dry-run --expect-account user@example.invalid auth migrate --to keychain") {
 		t.Error("missing guarded Bridge migration preview")
+	}
+}
+
+const simulationCommand = "PMAIL_USE_LOCAL_STATE=1 protonmailcli --config ./simulation.toml --state ./simulation.json"
+
+func TestSimulationPaths(t *testing.T) {
+	t.Setenv("PMAIL_USE_LOCAL_STATE", "1")
+	var out bytes.Buffer
+	printHelp(&out)
+	for _, path := range []string{"draft --help", "draft create --help", "mailbox list"} {
+		if !strings.Contains(out.String(), simulationCommand+" "+path) {
+			t.Errorf("wrong simulation paths for %s", path)
+		}
+	}
+	for _, group := range commandGroups {
+		notes := commandHelpNotes(group.path)
+		if !strings.Contains(notes, "Example: "+simulationCommand+" "+group.path+" ") {
+			t.Errorf("%s loses simulation mode", group.path)
+		}
+	}
+}
+
+func TestQuotedBridgeIDs(t *testing.T) {
+	t.Setenv("PMAIL_USE_LOCAL_STATE", "0")
+	for _, path := range []string{"draft get", "draft delete", "draft update", "message send", "message get", "message follow-up", "tag add", "tag remove"} {
+		_, example, _ := strings.Cut(commandHelpNotes(path), "Example: ")
+		count := 1
+		if path == "message send" {
+			count = 2
+		}
+		if strings.Count(example, "'imap") != count || strings.Count(example, ":123'") != count {
+			t.Errorf("unquoted IDs: %s", example)
+		}
 	}
 }

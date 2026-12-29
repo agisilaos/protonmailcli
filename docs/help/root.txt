@@ -9,7 +9,7 @@ Usage:
 Local simulation (PMAIL_USE_LOCAL_STATE=1):
   Use separate config and state files for simulations. With local settings in place,
   list simulated mailboxes without testing Bridge login.
-  PMAIL_USE_LOCAL_STATE=1 protonmailcli mailbox list
+  PMAIL_USE_LOCAL_STATE=1 protonmailcli --config ./simulation.toml --state ./simulation.json mailbox list
 
 Resources:
   setup
@@ -22,7 +22,9 @@ Resources:
   tag        list|create|add|remove
   filter     list|create|delete|test|apply
 
-For offline help, try protonmailcli draft --help or protonmailcli draft create --help.
+For offline help, try:
+  PMAIL_USE_LOCAL_STATE=1 protonmailcli --config ./simulation.toml --state ./simulation.json draft --help
+  PMAIL_USE_LOCAL_STATE=1 protonmailcli --config ./simulation.toml --state ./simulation.json draft create --help
 
 Global flags (place before the resource):
   --json                       Print a JSON result envelope

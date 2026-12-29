@@ -17,5 +17,5 @@ Usage of message follow-up:
 Creates a draft from the original message and one body source.
 Bridge needs its Message-ID header for threading. Repeat --to to override derived recipients.
 Use separate config and state files for simulations. Replace any sample IDs.
-Example: PMAIL_USE_LOCAL_STATE=1 protonmailcli --dry-run message follow-up --message-id m_123 --to user@example.invalid --body Example
+Example: PMAIL_USE_LOCAL_STATE=1 protonmailcli --config ./simulation.toml --state ./simulation.json --dry-run message follow-up --message-id 'm_123' --to user@example.invalid --body Example
 ok

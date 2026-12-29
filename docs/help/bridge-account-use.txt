@@ -3,5 +3,5 @@ Usage of bridge account use:
     	bridge account username/email
 
 Preview the active username before saving the selection. This does not verify login.
-Example: protonmailcli --dry-run bridge account use --username user@example.invalid
+Example: PMAIL_USE_LOCAL_STATE=1 protonmailcli --config ./simulation.toml --state ./simulation.json --dry-run bridge account use --username user@example.invalid
 ok

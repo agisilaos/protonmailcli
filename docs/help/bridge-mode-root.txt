@@ -24,7 +24,9 @@ Resources:
   tag        list|create|add|remove
   filter     list|create|delete|test|apply
 
-For offline help, try protonmailcli draft --help or protonmailcli draft create --help.
+For offline help, try:
+  protonmailcli draft --help
+  protonmailcli draft create --help
 
 Global flags (place before the resource):
   --json                       Print a JSON result envelope

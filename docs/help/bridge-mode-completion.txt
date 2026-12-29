@@ -1,0 +1,6 @@
+Usage of completion:
+
+Usage: protonmailcli completion <bash|zsh|fish>
+Regenerate your installed script after upgrading the CLI.
+Example: protonmailcli completion bash > protonmailcli.bash
+ok

@@ -1,0 +1,6 @@
+Usage of auth:
+
+Check status before login. Keychain operations require Bridge mode. Use migrate to import a password file into Keychain. Logout removes a Keychain password. In file mode, mail access can continue after logout.
+Actions: login status logout migrate
+Example: protonmailcli auth login --help
+ok

@@ -1,0 +1,6 @@
+Usage of search:
+
+Use messages for INBOX or a selected Bridge mailbox. Use drafts to search saved drafts.
+Actions: messages drafts
+Example: protonmailcli search messages --help
+ok

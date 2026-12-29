@@ -4,5 +4,5 @@ Usage of draft delete:
 
 Inspect the draft with draft get first. Reuse its exact ID for the preview.
 Use separate config and state files for simulations. Replace any sample IDs.
-Example: PMAIL_USE_LOCAL_STATE=1 protonmailcli --dry-run draft delete --draft-id d_123
+Example: PMAIL_USE_LOCAL_STATE=1 protonmailcli --config ./simulation.toml --state ./simulation.json --dry-run draft delete --draft-id 'd_123'
 ok

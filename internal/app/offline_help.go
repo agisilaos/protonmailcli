@@ -81,10 +81,19 @@ const batchRecovery = `Use a distinct idempotency_key per row from the first att
 Keep the same state and account. Reconcile earlier outcomes first because new keys
 cannot identify earlier successes. Omit the command key for individual retries.`
 
+const localCLI = "PMAIL_USE_LOCAL_STATE=1 protonmailcli --config ./simulation.toml --state ./simulation.json"
+
+func exampleCLI() string {
+	if useLocalStateMode() {
+		return localCLI
+	}
+	return "protonmailcli"
+}
+
 func mailExample(command string) string {
 	if useLocalStateMode() {
 		localIDs := strings.NewReplacer("imap-v2:Drafts:123", "d_123", "imap:INBOX:123", "m_123", "imap:Archive:123", "m_123")
-		return "Use separate config and state files for simulations. Replace any sample IDs.\nExample: PMAIL_USE_LOCAL_STATE=1 protonmailcli " + localIDs.Replace(command)
+		return "Use separate config and state files for simulations. Replace any sample IDs.\nExample: " + localCLI + " " + localIDs.Replace(command)
 	}
 	return "Replace the example account with your exact Bridge username and use your own IDs.\nExample: protonmailcli --expect-account user@example.invalid " + command
 }
@@ -93,8 +102,9 @@ func commandHelpNotes(name string) string {
 	switch name {
 	case "setup":
 		if useLocalStateMode() {
-			return `Use separate config and state files for local simulations. Preview setup without saving.
-Example: PMAIL_USE_LOCAL_STATE=1 protonmailcli --config ./simulation.toml --dry-run --no-input setup --credential-store file --username user@example.invalid`
+			return `Preview setup in a separate directory. Omit --dry-run to save the simulation config there.
+Use the same directory for the other local examples.
+Example: ` + localCLI + ` --dry-run --no-input setup --credential-store file --username user@example.invalid`
 		}
 		return `Start Proton Mail Bridge and open your account’s mailbox details.
 New interactive Bridge setups in a macOS terminal default to Keychain
@@ -108,7 +118,8 @@ Example: protonmailcli --dry-run --no-input setup --username user@example.invali
 		return `Checks configured TLS connections and credential prerequisites without logging in.
 Exit 3 indicates missing prerequisites. Exit 4 indicates a connection or TLS failure.
 Before setup, checks default local ports and exits 3 for missing configuration.
-Example: protonmailcli doctor`
+Doctor checks real connections even in local simulation mode.
+Example: ` + exampleCLI() + ` doctor`
 	case "completion":
 		return `Usage: protonmailcli completion <bash|zsh|fish>
 Regenerate your installed script after upgrading the CLI.
@@ -126,13 +137,13 @@ The replacement drops attachments, HTML formatting and Cc/Bcc recipients.
 ` + inspectDraftBody + `
 Omit --subject or the body options to reuse the decoded subject or body.
 Use --subject '' or --body '' to clear that field.
-` + mailExample("--dry-run draft update --draft-id imap-v2:Drafts:123 --subject Example")
+` + mailExample("--dry-run draft update --draft-id 'imap-v2:Drafts:123' --subject Example")
 	case "draft get":
 		return `Copy the full --draft-id from draft list, including any mailbox prefix.
-` + mailExample("draft get --draft-id imap-v2:Drafts:123")
+` + mailExample("draft get --draft-id 'imap-v2:Drafts:123'")
 	case "draft delete":
 		return `Inspect the draft with draft get first. Reuse its exact ID for the preview.
-` + mailExample("--dry-run draft delete --draft-id imap-v2:Drafts:123")
+` + mailExample("--dry-run draft delete --draft-id 'imap-v2:Drafts:123'")
 	case "draft create-many":
 		return `Supply a JSON array via --file or --stdin. The schema requires a nonempty subject,
 a "to" array with at least one email address and one nonempty "body" or "body_file".
@@ -145,14 +156,14 @@ Use a fresh item key only for a draft confirmed missing from all those locations
 ` + mailExample("--dry-run draft create-many --file manifest.json")
 	case "message get":
 		return `Reuse the full ID from search messages. Bridge reads preserve unread status.
-` + mailExample("message get --message-id imap:INBOX:123")
+` + mailExample("message get --message-id 'imap:INBOX:123'")
 	case "message send":
 		return `Copy the reviewed draft ID unchanged into --draft-id and --confirm-send.
 Noninteractive sends require confirmation by default. Policy can disable --force.
 A fresh preview checks policy and may read Bridge without sending mail.
 A matching Bridge key can replay a saved receipt before that policy check.
 ` + bridgeSendLimits + `
-` + mailExample("--no-input --dry-run message send --draft-id imap-v2:Drafts:123 --confirm-send imap-v2:Drafts:123")
+` + mailExample("--no-input --dry-run message send --draft-id 'imap-v2:Drafts:123' --confirm-send 'imap-v2:Drafts:123'")
 	case "message send-many":
 		return `Supply a JSON array via --file or --stdin. Copy each reviewed draft_id into confirm_send.
 Use --no-input to check noninteractive confirmation policy during a fresh preview.
@@ -166,7 +177,7 @@ Keep the receipt. Use a fresh item key for that row only after verifying non-del
 	case "message follow-up":
 		return `Creates a draft from the original message and one body source.
 Bridge needs its Message-ID header for threading. Repeat --to to override derived recipients.
-` + mailExample("--dry-run message follow-up --message-id imap:INBOX:123 --to user@example.invalid --body Example")
+` + mailExample("--dry-run message follow-up --message-id 'imap:INBOX:123' --to user@example.invalid --body Example")
 	case "mailbox list":
 		return `Use name for the exact mailbox spelling and id for the canonical identifier.
 ` + mailExample("mailbox list")
@@ -184,7 +195,7 @@ The --mailbox option belongs to search messages only.
 	case "auth status":
 		if useLocalStateMode() {
 			return `Use a file configuration for simulations. The loggedIn field reflects the saved session.
-Example: PMAIL_USE_LOCAL_STATE=1 protonmailcli auth status`
+Example: ` + localCLI + ` auth status`
 		}
 		return `For files, loggedIn reflects the saved session. For Keychain, it reflects local password availability.
 This check does not test IMAP login or prompt for authorization.
@@ -192,7 +203,7 @@ Example: protonmailcli auth status`
 	case "auth logout":
 		if useLocalStateMode() {
 			return `File logout marks the session logged out and retains the password path.
-Example: PMAIL_USE_LOCAL_STATE=1 protonmailcli --dry-run auth logout`
+Example: ` + localCLI + ` --dry-run auth logout`
 		}
 		return `Keychain logout requires confirmation or --yes and removes the password.
 The remembered username remains listed. File logout marks the session logged out but
@@ -209,17 +220,17 @@ Example: protonmailcli --dry-run --expect-account user@example.invalid auth migr
 	case "auth login":
 		if useLocalStateMode() {
 			return `Local mail simulations do not require login. To preview file login, supply a test password file.
-Example: PMAIL_USE_LOCAL_STATE=1 protonmailcli --no-input --dry-run auth login --username user@example.invalid --password-file /path/to/test-password`
+Example: ` + localCLI + ` --no-input --dry-run auth login --username user@example.invalid --password-file /path/to/test-password`
 		}
 		return `Keychain login verifies IMAP credentials before saving the password. Enter it at the hidden prompt.
 File login checks the password file locally. Noninteractive login needs a username and file from flags or configuration.
-Example: protonmailcli --no-input auth login --username user@example.invalid --password-file /path/to/bridge-password`
+Example: protonmailcli --dry-run --no-input auth login --username user@example.invalid --password-file /path/to/bridge-password`
 	case "bridge account list":
 		return `Read data.active in JSON for the effective Bridge username when one is selected.
-Example: protonmailcli --json bridge account list`
+Example: ` + exampleCLI() + ` --json bridge account list`
 	case "bridge account use":
 		return `Preview the active username before saving the selection. This does not verify login.
-Example: protonmailcli --dry-run bridge account use --username user@example.invalid`
+Example: ` + exampleCLI() + ` --dry-run bridge account use --username user@example.invalid`
 	case "tag list":
 		return `Bridge lists user keywords from INBOX. Local mode lists saved tags.
 ` + mailExample("tag list")
@@ -228,32 +239,32 @@ Example: protonmailcli --dry-run bridge account use --username user@example.inva
 ` + mailExample("--dry-run tag create --name Example")
 	case "tag add":
 		return `Use a full message ID to target its mailbox. Choose a user keyword without spaces or a system flag prefix.
-` + mailExample("--dry-run tag add --message-id imap:Archive:123 --tag Example")
+` + mailExample("--dry-run tag add --message-id 'imap:Archive:123' --tag Example")
 	case "tag remove":
 		return `Remove a keyword from one message. Copy its full ID from search messages.
-` + mailExample("--dry-run tag remove --message-id imap:Archive:123 --tag Example")
+` + mailExample("--dry-run tag remove --message-id 'imap:Archive:123' --tag Example")
 	case "filter list":
 		return `List local rules. Use the id of a returned filter as --filter-id.
-Example: protonmailcli filter list`
+Example: ` + exampleCLI() + ` filter list`
 	case "filter create":
 		return `Match text in the local subject and body without regard to case. Test the rule before applying it.
-Example: protonmailcli --dry-run filter create --name Example --contains Example --add-tag Example`
+Example: ` + exampleCLI() + ` --dry-run filter create --name Example --contains Example --add-tag Example`
 	case "filter delete":
 		return `Choose the local rule from filter list. Deleting a rule leaves existing tags in place.
-Example: protonmailcli --dry-run filter delete --filter-id f_123`
+Example: ` + exampleCLI() + ` --dry-run filter delete --filter-id f_123`
 	case "filter test":
 		return `Count matching local messages without changing their tags.
-Example: protonmailcli filter test --filter-id f_123`
+Example: ` + exampleCLI() + ` filter test --filter-id f_123`
 	case "filter apply":
 		return `Preview the match count and how many messages would gain a tag. Existing tags count as matches only.
-Example: protonmailcli --dry-run filter apply --filter-id f_123`
+Example: ` + exampleCLI() + ` --dry-run filter apply --filter-id f_123`
 	default:
 		for _, group := range commandGroups {
 			if group.path == name {
-				return fmt.Sprintf("%s\nActions: %s\nExample: protonmailcli %s %s --help", group.guide, group.actions, name, strings.Fields(group.actions)[0])
+				return fmt.Sprintf("%s\nActions: %s\nExample: %s %s %s --help", group.guide, group.actions, exampleCLI(), name, strings.Fields(group.actions)[0])
 			}
 		}
-		return "Example: protonmailcli " + name
+		return "Example: " + exampleCLI() + " " + name
 	}
 }
 
@@ -268,7 +279,7 @@ func printHelp(w io.Writer) {
 		gettingStarted = `Local simulation (PMAIL_USE_LOCAL_STATE=1):
   Use separate config and state files for simulations. With local settings in place,
   list simulated mailboxes without testing Bridge login.
-  PMAIL_USE_LOCAL_STATE=1 protonmailcli mailbox list`
+  ` + localCLI + ` mailbox list`
 	}
 	fmt.Fprintln(w, `protonmailcli - Proton Mail Bridge CLI
 
@@ -291,7 +302,9 @@ Resources:
   tag        list|create|add|remove
   filter     list|create|delete|test|apply
 
-For offline help, try protonmailcli draft --help or protonmailcli draft create --help.
+For offline help, try:
+  `+exampleCLI()+` draft --help
+  `+exampleCLI()+` draft create --help
 
 Global flags (place before the resource):
   --json                       Print a JSON result envelope

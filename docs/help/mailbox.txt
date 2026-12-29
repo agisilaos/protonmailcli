@@ -2,5 +2,5 @@ Usage of mailbox:
 
 Use list to find exact server names, then resolve to check which mailbox a name or ID selects.
 Actions: list resolve
-Example: protonmailcli mailbox list --help
+Example: PMAIL_USE_LOCAL_STATE=1 protonmailcli --config ./simulation.toml --state ./simulation.json mailbox list --help
 ok

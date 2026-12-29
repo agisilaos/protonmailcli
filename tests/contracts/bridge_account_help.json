@@ -14,7 +14,7 @@
       "ok": true,
       "data": {
         "help": "bridge account",
-        "usage": "Usage of bridge account:\n\nUse list to inspect the active username. Use changes the selection in this state file.\nActions: list use\nExample: protonmailcli bridge account list --help"
+        "usage": "Usage of bridge account:\n\nUse list to inspect the active username. Use changes the selection in this state file.\nActions: list use\nExample: PMAIL_USE_LOCAL_STATE=1 protonmailcli --config ./simulation.toml --state ./simulation.json bridge account list --help"
       }
     }
   }

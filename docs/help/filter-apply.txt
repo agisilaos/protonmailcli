@@ -3,5 +3,5 @@ Usage of filter test/apply:
     	filter id
 
 Preview the match count and how many messages would gain a tag. Existing tags count as matches only.
-Example: protonmailcli --dry-run filter apply --filter-id f_123
+Example: PMAIL_USE_LOCAL_STATE=1 protonmailcli --config ./simulation.toml --state ./simulation.json --dry-run filter apply --filter-id f_123
 ok

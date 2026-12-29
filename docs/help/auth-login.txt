@@ -5,5 +5,5 @@ Usage of auth login:
     	Bridge username/email
 
 Local mail simulations do not require login. To preview file login, supply a test password file.
-Example: PMAIL_USE_LOCAL_STATE=1 protonmailcli --no-input --dry-run auth login --username user@example.invalid --password-file /path/to/test-password
+Example: PMAIL_USE_LOCAL_STATE=1 protonmailcli --config ./simulation.toml --state ./simulation.json --no-input --dry-run auth login --username user@example.invalid --password-file /path/to/test-password
 ok

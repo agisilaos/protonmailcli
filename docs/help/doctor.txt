@@ -3,5 +3,6 @@ Usage of doctor:
 Checks configured TLS connections and credential prerequisites without logging in.
 Exit 3 indicates missing prerequisites. Exit 4 indicates a connection or TLS failure.
 Before setup, checks default local ports and exits 3 for missing configuration.
-Example: protonmailcli doctor
+Doctor checks real connections even in local simulation mode.
+Example: PMAIL_USE_LOCAL_STATE=1 protonmailcli --config ./simulation.toml --state ./simulation.json doctor
 ok

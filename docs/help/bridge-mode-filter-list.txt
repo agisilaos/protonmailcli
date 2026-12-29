@@ -1,0 +1,5 @@
+Usage of filter list:
+
+List local rules. Use the id of a returned filter as --filter-id.
+Example: protonmailcli filter list
+ok

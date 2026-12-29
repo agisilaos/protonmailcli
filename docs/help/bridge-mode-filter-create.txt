@@ -1,0 +1,11 @@
+Usage of filter create:
+  -add-tag string
+    	tag to add
+  -contains string
+    	subject/body contains
+  -name string
+    	name
+
+Match text in the local subject and body without regard to case. Test the rule before applying it.
+Example: protonmailcli --dry-run filter create --name Example --contains Example --add-tag Example
+ok

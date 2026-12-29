@@ -1,5 +1,5 @@
 Usage of filter list:
 
 List local rules. Use the id of a returned filter as --filter-id.
-Example: protonmailcli filter list
+Example: PMAIL_USE_LOCAL_STATE=1 protonmailcli --config ./simulation.toml --state ./simulation.json filter list
 ok

@@ -2,5 +2,5 @@ Usage of draft:
 
 Inspect with list and get. Preview create, create-many, update or delete with --dry-run before the resource.
 Actions: create create-many update get list delete
-Example: protonmailcli draft create --help
+Example: PMAIL_USE_LOCAL_STATE=1 protonmailcli --config ./simulation.toml --state ./simulation.json draft create --help
 ok

@@ -2,5 +2,5 @@ Usage of bridge:
 
 Manage which Bridge username the CLI selects. Start with bridge account --help.
 Actions: account
-Example: protonmailcli bridge account --help
+Example: PMAIL_USE_LOCAL_STATE=1 protonmailcli --config ./simulation.toml --state ./simulation.json bridge account --help
 ok

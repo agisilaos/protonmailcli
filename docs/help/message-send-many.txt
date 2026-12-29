@@ -19,5 +19,5 @@ Keep the original item key for undispatched rows without saved intent.
 A pending item key blocks the entire Bridge retry, even after SMTP rejection.
 Keep the receipt. Use a fresh item key for that row only after verifying non-delivery.
 Use separate config and state files for simulations. Replace any sample IDs.
-Example: PMAIL_USE_LOCAL_STATE=1 protonmailcli --no-input --dry-run message send-many --file manifest.json
+Example: PMAIL_USE_LOCAL_STATE=1 protonmailcli --config ./simulation.toml --state ./simulation.json --no-input --dry-run message send-many --file manifest.json
 ok

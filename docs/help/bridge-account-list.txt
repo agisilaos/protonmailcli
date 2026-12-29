@@ -1,5 +1,5 @@
 Usage of bridge account list:
 
 Read data.active in JSON for the effective Bridge username when one is selected.
-Example: protonmailcli --json bridge account list
+Example: PMAIL_USE_LOCAL_STATE=1 protonmailcli --config ./simulation.toml --state ./simulation.json --json bridge account list
 ok

@@ -6,5 +6,5 @@ Usage of tag add/remove:
 
 Remove a keyword from one message. Copy its full ID from search messages.
 Replace the example account with your exact Bridge username and use your own IDs.
-Example: protonmailcli --expect-account user@example.invalid --dry-run tag remove --message-id imap:Archive:123 --tag Example
+Example: protonmailcli --expect-account user@example.invalid --dry-run tag remove --message-id 'imap:Archive:123' --tag Example
 ok

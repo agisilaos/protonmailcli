@@ -17,5 +17,5 @@ raw markup and hidden comments can become visible as plain text.
 Omit --subject or the body options to reuse the decoded subject or body.
 Use --subject '' or --body '' to clear that field.
 Replace the example account with your exact Bridge username and use your own IDs.
-Example: protonmailcli --expect-account user@example.invalid --dry-run draft update --draft-id imap-v2:Drafts:123 --subject Example
+Example: protonmailcli --expect-account user@example.invalid --dry-run draft update --draft-id 'imap-v2:Drafts:123' --subject Example
 ok
