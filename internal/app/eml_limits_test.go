@@ -400,3 +400,10 @@ func TestEMLLegacyBodyAndNestedIDs(t *testing.T) {
 		{"thread", "References: <<false@x>><one@x><two@x>\n\nx", `"ancestors":2`, 0},
 	})
 }
+func TestEMLMailTargetsAndNestedAncestors(t *testing.T) {
+	checkSavedMessages(t, []emlExample{
+		{"lists", "List-Help: <mailto:Team:a@b;(office)>\n\nx", `"total":0`, 0},
+		{"parts", "Content-ID: <a\xff>\n\nx", "validation_error", 2},
+		{"thread", "References: <bad<false@example.org>tail><one@x>\n\nx", `"ancestors":1`, 0},
+	})
+}

@@ -10,6 +10,7 @@ import (
 	"net/textproto"
 	"strconv"
 	"strings"
+	"unicode/utf8"
 )
 
 type contentRef struct{ id, cid string }
@@ -32,7 +33,7 @@ func contentID(raw string) string {
 	if strings.HasPrefix(s, "<") && strings.HasSuffix(s, ">") {
 		s = s[1 : len(s)-1]
 	}
-	if strings.ContainsAny(s, "<> \t\r\n") {
+	if !utf8.ValidString(s) || strings.ContainsAny(s, "<> \t\r\n") {
 		return ""
 	}
 	return s

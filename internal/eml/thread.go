@@ -27,16 +27,57 @@ var replyPrefix = regexp.MustCompile("(?i)^(?:(?:re|fw|fwd):[[:space:]]*)+")
 const atom = "[A-Za-z0-9!#$%&'*+/=?^_`{|}~-]+"
 const dotAtom = atom + "(?:\\." + atom + ")*"
 
-var idTokens = regexp.MustCompile("\"(?:[^\"\\\\]|\\\\.)*\"|<(" + dotAtom + "@(?:" + dotAtom + "|\\[[\\x21-\\x5a\\x5e-\\x7e]*\\]))>")
+var messageID = regexp.MustCompile("^" + dotAtom + "@(?:" + dotAtom + "|\\[[\\x21-\\x5a\\x5e-\\x7e]*\\])$")
 
+// Only complete outer tokens participate in threading. A domain literal
+// can contain angle brackets and quotes that are not delimiters.
 func ids(value string) []string {
-	out := []string{}
 	clean := withoutComments(value)
-	for _, loc := range idTokens.FindAllStringSubmatchIndex(clean, -1) {
-		if loc[2] < 0 || loc[0] > 0 && clean[loc[0]-1] == '<' || loc[1] < len(clean) && clean[loc[1]] == '>' {
+	out := []string{}
+	depth, start := 0, 0
+	quoted, escaped, literal := false, false, false
+	for i := 0; i < len(clean); i++ {
+		c := clean[i]
+		if literal {
+			if c == ']' {
+				literal = false
+			}
 			continue
 		}
-		out = append(out, clean[loc[2]:loc[3]])
+		if escaped {
+			escaped = false
+			continue
+		}
+		if quoted && c == '\\' {
+			escaped = true
+			continue
+		}
+		if c == '"' {
+			quoted = !quoted
+			continue
+		}
+		if quoted {
+			continue
+		}
+		if c == '[' && depth > 0 && clean[i-1] == '@' {
+			literal = true
+			continue
+		}
+		switch c {
+		case '<':
+			if depth == 0 {
+				start = i + 1
+			}
+			depth++
+		case '>':
+			if depth == 0 {
+				continue
+			}
+			depth--
+			if depth == 0 && (i+1 == len(clean) || clean[i+1] != '>') && messageID.MatchString(clean[start:i]) {
+				out = append(out, clean[start:i])
+			}
+		}
 	}
 	return out
 }
@@ -123,7 +164,7 @@ func thread(fs *flag.FlagSet) action {
 			if strings.HasPrefix(key, "<") && strings.HasSuffix(key, ">") {
 				key = key[1 : len(key)-1]
 			}
-			if found := ids("<" + key + ">"); len(found) != 1 || found[0] != key {
+			if !messageID.MatchString(key) {
 				return nil, fmt.Errorf("invalid message ID selector")
 			}
 			out["matches"] = key != "" && (current == key || seen[key])
@@ -147,7 +188,7 @@ func validRecipients(value string) bool {
 	for i := 0; i <= len(value); i++ {
 		if i == len(value) || (!quoted && value[i] == ',') {
 			item := value[start:i]
-			if _, err := mail.ParseAddress(item); err != nil || strings.HasSuffix(strings.TrimSpace(item), ";") {
+			if addr, err := mail.ParseAddress(item); err != nil || addr.Name != "" || mailbox(addr.Address) != item {
 				return false
 			}
 			start = i + 1
