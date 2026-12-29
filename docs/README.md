@@ -29,10 +29,14 @@ See [AGENTS.md](../AGENTS.md) for the development workflow and conventions.
 
 ## Help snapshots
 
-- [Command help snapshots](help/) capture both stdout and stderr in local-state mode.
-- Add new snapshot topics to [the help manifest](../scripts/help-snapshots.txt).
+- [Command help snapshots](help/) capture both streams. The default is local mode.
+  Files prefixed with `bridge-mode-` capture the different Bridge flags offline.
+- Add a unique lowercase text filename, a tab and a command path ending in
+  `--help` to [the manifest](../scripts/help-snapshots.txt). Omit all other flags.
 - `make update-help` explicitly refreshes stdout/stderr snapshots from a
-  temporary binary, cache, config and local state.
+  temporary binary and cache without running setup. A failed capture leaves
+  the previous pages intact. Run `make check-help` to see all differences,
+  including stale pages that need manual removal.
 - `make help-script-test` checks stream capture, drift detection and cleanup.
 
 ## Local verification

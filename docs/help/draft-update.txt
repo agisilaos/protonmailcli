@@ -1,0 +1,16 @@
+Usage of draft update:
+  -body string
+    	body
+  -body-file string
+    	body from file or -
+  -draft-id string
+    	draft id
+  -stdin
+    	read body from stdin
+  -subject string
+    	subject
+
+Use the full ID from draft list. Omitted fields stay unchanged.
+Use --subject '' or --body '' to clear that field.
+Example: protonmailcli --dry-run draft update --draft-id imap-v2:Drafts:123 --subject Example
+ok

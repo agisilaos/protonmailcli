@@ -1,0 +1,16 @@
+Usage of message send:
+  -confirm-send string
+    	confirmation token
+  -draft-id string
+    	draft id
+  -force
+    	force send without confirm token
+  -idempotency-key string
+    	reuse this key for the same operation and inputs
+  -smtp-password-file string
+    	path to smtp password file
+
+Copy the reviewed draft ID unchanged into --draft-id and --confirm-send.
+Policy can disable --force. A preview checks policy and may read Bridge without sending mail.
+Example: protonmailcli --dry-run message send --draft-id imap-v2:Drafts:123 --confirm-send imap-v2:Drafts:123
+ok

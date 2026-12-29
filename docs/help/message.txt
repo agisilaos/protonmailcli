@@ -1,0 +1,6 @@
+Usage of message:
+
+Read with get. A follow-up creates a draft. Only send and send-many submit drafts to recipients over Bridge.
+Actions: send send-many get follow-up
+Example: protonmailcli message send --help
+ok

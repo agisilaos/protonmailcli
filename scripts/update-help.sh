@@ -29,20 +29,6 @@ export GOCACHE="${WORK_DIR}/gocache"
 mkdir -p "${OUT_DIR}"
 go build -o "${BIN_PATH}" ./cmd/protonmailcli
 
-CFG_PATH="${WORK_DIR}/config.toml"
-STATE_PATH="${WORK_DIR}/state.json"
-if PMAIL_USE_LOCAL_STATE=1 "${BIN_PATH}" --config "${CFG_PATH}" --state "${STATE_PATH}" setup --non-interactive --username docs@example.com > "${WORK_DIR}/setup.log" 2>&1; then
-  :
-else
-  status=$?
-  cat "${WORK_DIR}/setup.log" >&2
-  exit "$status"
-fi
-
-while IFS=$'\t' read -r out_file cmdline || [[ -n "${out_file:-}" ]]; do
-  [[ -z "${out_file:-}" || "${out_file}" =~ ^# ]] && continue
-  read -r -a cmd_args <<< "${cmdline}"
-  PMAIL_USE_LOCAL_STATE=1 "${BIN_PATH}" --config "${CFG_PATH}" --state "${STATE_PATH}" "${cmd_args[@]}" > "${OUT_DIR}/${out_file}" 2>&1
-done < "${SNAPSHOT_LIST}"
+python3 "${ROOT_DIR}/scripts/capture-help.py" "${BIN_PATH}" "${SNAPSHOT_LIST}" "${OUT_DIR}"
 
 echo "Updated help snapshots in ${OUT_DIR}"

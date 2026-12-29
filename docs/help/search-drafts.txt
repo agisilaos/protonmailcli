@@ -1,0 +1,8 @@
+Usage of search:
+  -query string
+    	query
+
+Search saved drafts. Bridge discovers the Drafts mailbox automatically.
+The --mailbox option belongs to search messages only.
+Example: protonmailcli search drafts --query Example
+ok

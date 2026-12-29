@@ -1,0 +1,7 @@
+Usage of filter test/apply:
+  -filter-id string
+    	filter id
+
+Preview the match count and how many messages would gain a tag. Existing tags count as matches only.
+Example: protonmailcli --dry-run filter apply --filter-id f_123
+ok

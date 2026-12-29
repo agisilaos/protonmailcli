@@ -1,0 +1,5 @@
+Usage of tag list:
+
+Bridge lists user keywords from INBOX. Local mode lists saved tags.
+Example: protonmailcli tag list
+ok

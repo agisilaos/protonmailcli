@@ -22,17 +22,16 @@ import os
 from pathlib import Path
 import sys
 
-assert os.environ.get('PMAIL_USE_LOCAL_STATE') == '1'
+assert os.environ.get('PMAIL_USE_LOCAL_STATE') == ('0' if 'search' in sys.argv else '1')
 args = sys.argv[1:]
 config = Path(args[args.index('--config') + 1])
 state = Path(args[args.index('--state') + 1])
-if 'setup' in args:
-    config.write_text('fixture configuration')
-    state.write_text('{}')
-    print('setup completed')
-    raise SystemExit(0)
-assert config.exists() and state.exists()
-print('help on stdout', flush=True)
+if 'bad' in args:
+    print('fixture error', file=sys.stderr)
+    raise SystemExit(13)
+assert not config.exists() and not state.exists()
+assert args[-1] == '--help'
+print(f'Usage of {args[4]}:' if len(args) > 5 else 'protonmailcli - help on stdout', flush=True)
 print('help on stderr', file=sys.stderr)
 '''
 GO_STUB = '''#!/usr/bin/env python3
@@ -60,12 +59,12 @@ class HelpScriptsTests(unittest.TestCase):
         self.repo = self.root / "repo"
         for relative in ("scripts", "docs/help", "cmd/protonmailcli", ".tmp", ".gocache"):
             (self.repo / relative).mkdir(parents=True, exist_ok=True)
-        for name in ("update-help.sh", "check-help.sh"):
+        for name in ("update-help.sh", "check-help.sh", "capture-help.py"):
             shutil.copy2(ROOT / "scripts" / name, self.repo / "scripts" / name)
         (self.repo / "scripts/help-snapshots.txt").write_text("root.txt\t--help\n")
         (self.repo / ".tmp/user-artifact").write_text("keep existing binary artifacts\n")
         (self.repo / ".gocache/user-artifact").write_text("keep existing cache artifacts\n")
-        (self.repo / "docs/help/root.txt").write_text("help on stdout\nhelp on stderr\n")
+        (self.repo / "docs/help/root.txt").write_text("protonmailcli - help on stdout\nhelp on stderr\n")
         self.bin = self.root / "bin"
         self.bin.mkdir()
         (self.bin / "go").write_text(GO_STUB)
@@ -82,10 +81,45 @@ class HelpScriptsTests(unittest.TestCase):
     def artifacts(self) -> dict[str, bytes]:
         return {str(path.relative_to(self.repo)): path.read_bytes() for directory in (self.repo / ".tmp", self.repo / ".gocache") for path in directory.rglob("*") if path.is_file()}
 
+    def test_only_help_paths_are_allowed(self) -> None:
+        for record in ("x.txt\tdraft create --subject --help", "../x.txt\t--help",
+                       "x.txt\tmessage send", "x.txt\t--help\nx.txt\t--help"):
+            with self.subTest(record=record):
+                (self.repo / "scripts/help-snapshots.txt").write_text(record)
+                result = self.run_script("update-help.sh", "--out-dir", str(self.output))
+                self.assertNotEqual(result.returncode, 0)
+                self.assertFalse((self.root / "x.txt").exists())
+
+    def test_capture_failure_preserves_earlier_topics(self) -> None:
+        (self.repo / "scripts/help-snapshots.txt").write_text("root.txt\t--help\nbad.txt\tbad --help\n")
+        target = self.repo / "docs/help/root.txt"
+        target.write_text("keep")
+        result = self.run_script("update-help.sh")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("bad.txt", result.stderr)
+        self.assertIn("fixture error", result.stderr)
+        self.assertEqual(target.read_text(), "keep")
+        self.assertFalse((target.parent / "bad.txt").exists())
+
+    def test_check_reports_all_changes_and_stale_topics(self) -> None:
+        (self.repo / "scripts/help-snapshots.txt").write_text("root.txt\t--help\nsetup.txt\tsetup --help")
+        for topic in ("root.txt", "setup.txt", "orphan.txt"):
+            (self.repo / "docs/help" / topic).write_text("old")
+        result = self.run_script("check-help.sh")
+        self.assertEqual(result.returncode, 1)
+        for topic in ("root.txt", "setup.txt", "orphan.txt"):
+            self.assertIn(topic, result.stdout + result.stderr)
+
+    def test_bridge_help_uses_no_configuration(self) -> None:
+        (self.repo / "scripts/help-snapshots.txt").write_text("bridge-mode-search.txt\tsearch drafts --help")
+        result = self.run_script("update-help.sh", "--out-dir", str(self.output))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("Usage of search:", (self.output / "bridge-mode-search.txt").read_text())
+
     def test_generator_captures_both_streams(self) -> None:
         result = self.run_script("update-help.sh", "--out-dir", str(self.output))
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual((self.output / "root.txt").read_text(), "help on stdout\nhelp on stderr\n")
+        self.assertEqual((self.output / "root.txt").read_text(), "protonmailcli - help on stdout\nhelp on stderr\n")
 
     def test_generator_owns_temp_binary_cache_config_and_state(self) -> None:
         before = self.artifacts()
@@ -106,11 +140,11 @@ class HelpScriptsTests(unittest.TestCase):
         self.assertEqual(list(self.scratch.iterdir()), [])
 
     def test_stderr_only_snapshot_drift_fails_with_refresh_hint(self) -> None:
-        (self.repo / "docs/help/root.txt").write_text("help on stdout\n")
+        (self.repo / "docs/help/root.txt").write_text("protonmailcli - help on stdout\n")
         result = self.run_script("check-help.sh")
         self.assertEqual(result.returncode, 1)
         self.assertIn("run: scripts/update-help.sh", result.stderr)
-        self.assertEqual((self.repo / "docs/help/root.txt").read_text(), "help on stdout\n")
+        self.assertEqual((self.repo / "docs/help/root.txt").read_text(), "protonmailcli - help on stdout\n")
 
     def test_build_failure_preserves_artifacts_and_cleans_owned_work(self) -> None:
         before = self.artifacts()

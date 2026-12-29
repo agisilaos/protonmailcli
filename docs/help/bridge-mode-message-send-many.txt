@@ -1,0 +1,14 @@
+Usage of message send-many:
+  -file string
+    	manifest json path or -
+  -idempotency-key string
+    	replay the whole batch including failures (use row idempotency_key alone for individual retries)
+  -smtp-password-file string
+    	path to smtp password file
+  -stdin
+    	read manifest json from stdin
+
+Supply a JSON array via --file or --stdin. Copy each reviewed draft_id into confirm_send.
+IMAP previews may read Bridge. For partial success (exit 10), inspect results before retrying.
+Example: protonmailcli --dry-run message send-many --file manifest.json
+ok

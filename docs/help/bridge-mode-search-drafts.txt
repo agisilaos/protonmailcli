@@ -1,0 +1,30 @@
+Usage of search:
+  -after string
+    	on or after this day (YYYY-MM-DD or RFC3339)
+  -before string
+    	before this day (exclusive, YYYY-MM-DD or RFC3339)
+  -cursor string
+    	nextCursor from the same search criteria
+  -from string
+    	from filter
+  -has-tag string
+    	imap keyword/tag
+  -limit int
+    	page size up to 500 (Bridge still fetches all matches) (default 50)
+  -mailbox string
+    	mailbox name (messages only)
+  -query string
+    	query
+  -since-id string
+    	minimum UID (inclusive)
+  -subject string
+    	subject filter
+  -to string
+    	to filter
+  -unread
+    	only unread messages
+
+Search saved drafts. Bridge discovers the Drafts mailbox automatically.
+The --mailbox option belongs to search messages only.
+Example: protonmailcli search drafts --query Example
+ok

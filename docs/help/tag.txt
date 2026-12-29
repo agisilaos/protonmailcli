@@ -1,0 +1,6 @@
+Usage of tag:
+
+List existing tags first. On Bridge, create proposes a keyword and add applies it. Use remove to clear it from a message.
+Actions: list create add remove
+Example: protonmailcli tag list --help
+ok

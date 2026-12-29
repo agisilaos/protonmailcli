@@ -1,0 +1,8 @@
+Usage of auth logout:
+  -yes
+    	remove the current account's Keychain item without confirmation
+
+Keychain logout requires confirmation or --yes and removes the password.
+The remembered username remains listed. File logout retains the password file.
+Example: protonmailcli --dry-run auth logout
+ok

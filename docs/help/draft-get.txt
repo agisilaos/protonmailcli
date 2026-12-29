@@ -1,0 +1,7 @@
+Usage of draft get:
+  -draft-id string
+    	draft id
+
+Copy the full --draft-id from draft list, including any mailbox prefix.
+Example: protonmailcli draft get --draft-id imap-v2:Drafts:123
+ok

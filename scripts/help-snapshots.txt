@@ -1,16 +1,52 @@
 # output_file<TAB>command args
 root.txt	--help
-draft-create-many.txt	draft create-many --help
-filter-create.txt	filter create --help
-mailbox-resolve.txt	mailbox resolve --help
-message-send.txt	message send --help
-message-follow-up.txt	message follow-up --help
-message-send-many.txt	message send-many --help
-search-messages.txt	search messages --help
-tag-create.txt	tag create --help
-
-setup.txt	setup --help
+auth.txt	auth --help
+auth-login.txt	auth login --help
+auth-logout.txt	auth logout --help
+auth-migrate.txt	auth migrate --help
+auth-status.txt	auth status --help
+bridge.txt	bridge --help
+bridge-account.txt	bridge account --help
+bridge-account-list.txt	bridge account list --help
+bridge-account-use.txt	bridge account use --help
 completion.txt	completion --help
+doctor.txt	doctor --help
+draft.txt	draft --help
 draft-create.txt	draft create --help
-message-get.txt	message get --help
+draft-create-many.txt	draft create-many --help
+draft-delete.txt	draft delete --help
+draft-get.txt	draft get --help
+draft-list.txt	draft list --help
+draft-update.txt	draft update --help
+filter.txt	filter --help
+filter-apply.txt	filter apply --help
+filter-create.txt	filter create --help
+filter-delete.txt	filter delete --help
+filter-list.txt	filter list --help
+filter-test.txt	filter test --help
+mailbox.txt	mailbox --help
 mailbox-list.txt	mailbox list --help
+mailbox-resolve.txt	mailbox resolve --help
+message.txt	message --help
+message-follow-up.txt	message follow-up --help
+message-get.txt	message get --help
+message-send.txt	message send --help
+message-send-many.txt	message send-many --help
+search.txt	search --help
+search-drafts.txt	search drafts --help
+search-messages.txt	search messages --help
+setup.txt	setup --help
+tag.txt	tag --help
+tag-add.txt	tag add --help
+tag-create.txt	tag create --help
+tag-list.txt	tag list --help
+tag-remove.txt	tag remove --help
+
+# Bridge mode has different flag sets for these commands.
+bridge-mode-draft-create.txt	draft create --help
+bridge-mode-draft-create-many.txt	draft create-many --help
+bridge-mode-draft-list.txt	draft list --help
+bridge-mode-message-send.txt	message send --help
+bridge-mode-message-send-many.txt	message send-many --help
+bridge-mode-search-drafts.txt	search drafts --help
+bridge-mode-search-messages.txt	search messages --help

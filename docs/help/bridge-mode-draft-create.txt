@@ -1,0 +1,18 @@
+Usage of draft create:
+  -body string
+    	body
+  -body-file string
+    	body from file or -
+  -idempotency-key string
+    	reuse this key for the same operation and inputs
+  -stdin
+    	read body from stdin
+  -subject string
+    	subject
+  -to value
+    	recipient (repeat)
+
+Requires at least one --to and exactly one body source: --body, --body-file or --stdin.
+A fresh preview has no saved draft ID. IMAP previews may read Bridge.
+Example: protonmailcli --dry-run draft create --to user@example.invalid --body Example
+ok

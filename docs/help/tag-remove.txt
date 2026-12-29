@@ -1,0 +1,9 @@
+Usage of tag add/remove:
+  -message-id string
+    	message id
+  -tag string
+    	tag name
+
+Remove a keyword from one message. Copy its full ID from search messages.
+Example: protonmailcli --dry-run tag remove --message-id imap:Archive:123 --tag Example
+ok

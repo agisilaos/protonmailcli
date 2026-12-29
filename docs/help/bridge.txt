@@ -1,0 +1,6 @@
+Usage of bridge:
+
+Manage which Bridge username the CLI selects. Start with bridge account --help.
+Actions: account
+Example: protonmailcli bridge account --help
+ok

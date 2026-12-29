@@ -1,0 +1,6 @@
+Usage of bridge account:
+
+Use list to inspect the active username. Use changes the selection in this state file.
+Actions: list use
+Example: protonmailcli bridge account list --help
+ok

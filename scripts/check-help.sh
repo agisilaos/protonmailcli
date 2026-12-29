@@ -3,20 +3,14 @@ set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 EXPECTED_DIR="${ROOT_DIR}/docs/help"
-SNAPSHOT_LIST="${ROOT_DIR}/scripts/help-snapshots.txt"
 TMP_DIR="$(mktemp -d "${TMPDIR:-/tmp}/proton-help-check.XXXXXX")"
 trap 'rm -rf "${TMP_DIR}"' EXIT
 
 "${ROOT_DIR}/scripts/update-help.sh" --out-dir "${TMP_DIR}" >/dev/null
 
-while IFS=$'\t' read -r file _ || [[ -n "${file:-}" ]]; do
-  [[ -z "${file:-}" || "${file}" =~ ^# ]] && continue
-  if ! diff -u "${EXPECTED_DIR}/${file}" "${TMP_DIR}/${file}"; then
-    echo >&2
-    echo "help output drift detected in ${file}" >&2
-    echo "run: scripts/update-help.sh" >&2
-    exit 1
-  fi
-done < "${SNAPSHOT_LIST}"
+if ! diff -ru "${EXPECTED_DIR}" "${TMP_DIR}"; then
+  echo "help output drift detected. Remove obsolete pages and run: scripts/update-help.sh" >&2
+  exit 1
+fi
 
 echo "help snapshots are up to date"

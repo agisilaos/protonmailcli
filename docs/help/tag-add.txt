@@ -1,0 +1,9 @@
+Usage of tag add/remove:
+  -message-id string
+    	message id
+  -tag string
+    	tag name
+
+Use a full message ID to target its mailbox. Choose a user keyword without spaces or a system flag prefix.
+Example: protonmailcli --dry-run tag add --message-id imap:Archive:123 --tag Example
+ok

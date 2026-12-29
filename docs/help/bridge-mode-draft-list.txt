@@ -1,0 +1,19 @@
+Usage of draft list:
+  -after string
+    	on or after this day (YYYY-MM-DD or RFC3339)
+  -before string
+    	before this day (exclusive, YYYY-MM-DD or RFC3339)
+  -cursor string
+    	nextCursor from the same search criteria
+  -from string
+    	from filter
+  -limit int
+    	page size up to 500 (Bridge still fetches all matches) (default 50)
+  -query string
+    	text query
+  -to string
+    	to filter
+
+Bridge lists drafts in pages, newest UID first. Local mode lists all drafts without filters.
+Example: protonmailcli draft list
+ok
