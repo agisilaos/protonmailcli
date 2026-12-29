@@ -49,6 +49,7 @@ func outerTokens(clean string, allowLiteral bool) []token {
 	out := []token{}
 	depth, start, comment := 0, 0, 0
 	afterComma := false
+	nextAngle := -1
 	quoted, escaped, literal := false, false, false
 	for i := 0; i < len(clean); i++ {
 		c := clean[i]
@@ -75,7 +76,16 @@ func outerTokens(clean string, allowLiteral bool) []token {
 			}
 			continue
 		}
-		if !quoted && (depth == 0 || afterComma) && c == '(' {
+		// Inside a URL, parentheses stay literal until a new opener
+		// precedes the closing bracket. Cache the lookahead for long URLs.
+		if afterComma && depth > 0 && c == '(' && i > nextAngle {
+			n := strings.IndexAny(clean[i:], "<>")
+			nextAngle = len(clean)
+			if n >= 0 {
+				nextAngle = i + n
+			}
+		}
+		if !quoted && (depth == 0 || afterComma && nextAngle < len(clean) && nextAngle >= i && clean[nextAngle] == '<') && c == '(' {
 			comment = 1
 			continue
 		}

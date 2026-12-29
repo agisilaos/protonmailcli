@@ -496,3 +496,8 @@ func TestEMLInterveningComments(t *testing.T) {
 		{"thread", "References: <root@example.org> (unfinished\n\nx", "root@example.org", 0},
 	})
 }
+func TestEMLLiteralURLPunctuation(t *testing.T) {
+	checkSavedMessages(t, []emlExample{
+		{"lists", "List-Unsubscribe: <https://example.org/a,(b>, <https://example.org/leave>\n\nx", `"total":2`, 0},
+	})
+}
