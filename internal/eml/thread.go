@@ -242,8 +242,14 @@ func mailTarget(u *url.URL) (string, string, bool) {
 				return "", "", false
 			}
 			v, err := url.PathUnescape(value)
-			if err != nil || !utf8.ValidString(v) || (!strings.EqualFold(key, "body") && strings.ContainsAny(v, "\r\n\x00")) {
+			if err != nil || !utf8.ValidString(v) || strings.ContainsRune(v, 0) || (!strings.EqualFold(key, "body") && strings.ContainsAny(v, "\r\n")) {
 				return "", "", false
+			}
+			switch strings.ToLower(key) {
+			case "cc", "bcc", "reply-to", "from", "sender", "resent-to", "resent-cc", "resent-bcc", "resent-from", "resent-sender":
+				if !validRecipients(v) {
+					return "", "", false
+				}
 			}
 			if strings.EqualFold(key, "to") {
 				recipients = append(recipients, v)

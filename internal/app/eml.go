@@ -22,13 +22,11 @@ func (a App) runEML(cmd *leafCommand, g globalOptions, requestID string, start t
 	// Keep JSON escapes intact and make direction overrides visible in every mode.
 	var buf bytes.Buffer
 	err = output.PrintSuccess(&buf, mode, data, g.profile, requestID, start)
-	if err == nil {
-		_, err = fmt.Fprint(a.Stdout, escapeMailControls(buf.String()))
-	}
 	if err != nil {
 		fmt.Fprintf(a.Stderr, "output: %v\n", err)
 		return 1
 	}
+	_, _ = fmt.Fprint(a.Stdout, escapeMailControls(buf.String()))
 	return 0
 }
 

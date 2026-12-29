@@ -419,3 +419,15 @@ func TestEMLListTargetValidity(t *testing.T) {
 		{"lists", "List-Help: <mailto:a@b?subject=%FF>\n\nx", `"total":0`, 0},
 	})
 }
+func TestEMLLinksAndOutput(t *testing.T) {
+	var stderr bytes.Buffer
+	if Run([]string{"eml", "body", "--stdin"}, strings.NewReader(sampleEML), &failingOutput{}, &stderr) != 1 || strings.Count(stderr.String(), "sink closed") != 1 {
+		t.Errorf("%s", &stderr)
+	}
+}
+func TestEMLLinksAndOutputFields(t *testing.T) {
+	checkSavedMessages(t, []emlExample{
+		{"lists", "List-Help: <mailto:a@b?cc=bad>\n\nx", `"total":0`, 0},
+		{"lists", "List-Help: <mailto:a@b?body=%00>\n\nx", `"total":0`, 0},
+	})
+}
