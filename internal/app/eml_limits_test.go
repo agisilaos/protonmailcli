@@ -573,3 +573,8 @@ func TestEMLInertAnglesAndLaterLiterals(t *testing.T) {
 		{"thread", "References: <bad@[oops> <real@[127.0.0.1]>\n\nx", "real@[127.0.0.1]", 0},
 	})
 }
+func TestEMLURLBeforeDescription(t *testing.T) {
+	checkSavedMessages(t, []emlExample{
+		{"lists", "List-Help: <https://a.example/a,(b>, \"topic)\" <https://b.example/>\n\nx", `"total":2`, 0},
+	})
+}

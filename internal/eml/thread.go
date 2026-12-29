@@ -58,6 +58,25 @@ func commentEnds(s string) []int {
 	stack := []int{}
 	spans := listURL.FindAllStringIndex(s, -1)
 	for i := 0; i < len(s); i++ {
+		// Keep parentheses inside complete targets local to the URL.
+		if len(spans) > 0 && spans[0][0] == i {
+			end := spans[0][1]
+			spans = spans[1:]
+			raw := strings.ReplaceAll(strings.ReplaceAll(s[i+1:end-1], " ", ""), "\t", "")
+			if u, err := url.Parse(raw); err == nil {
+				valid := validWebTarget(u)
+				if u.Scheme == "mailto" {
+					_, _, valid = mailTarget(u)
+				}
+				if valid {
+					i = end - 1
+					continue
+				}
+			}
+		}
+		for len(spans) > 0 && spans[0][0] < i {
+			spans = spans[1:]
+		}
 		switch s[i] {
 		case '\\':
 			i++
@@ -67,14 +86,7 @@ func commentEnds(s string) []int {
 			if len(stack) > 0 {
 				j := stack[len(stack)-1]
 				stack = stack[:len(stack)-1]
-				// Do not pair across independent URL tokens. A literal
-				// comparison operator inside prose has no effect on pairing.
-				for len(spans) > 0 && spans[0][1] <= i {
-					spans = spans[1:]
-				}
-				if len(spans) == 0 || i < spans[0][0] || j > spans[0][0] {
-					ends[j] = i
-				}
+				ends[j] = i
 			}
 		}
 	}
