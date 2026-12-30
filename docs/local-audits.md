@@ -31,6 +31,7 @@ A tag on a message does not establish how it got there.
 `filter list --audit impact` scans all messages for each selected rule.
 Narrow a large scan with `--query`, `--contains` or `--add-tag`.
 All rule reports follow list order, including `--sort created`.
+`covered`, `all-pending`, `universal` and `target-exact` require at least one match.
 Rows identify the rule, pattern and target. Peer counts exclude the current rule.
 An action peer has the same lowercase pattern and exact target.
 `total` counts all messages, `targetUses` counts messages bearing the tag
@@ -53,7 +54,7 @@ either timestamp is unknown.
 | `unregistered` | List rules targeting names outside the tag catalog |
 | `untouched` | Find targets absent from all messages |
 | `outside` | Check target tags also found on nonmatching mail |
-| `target-exact` | Verify that the target set equals the match set |
+| `target-exact` | Find nonempty match sets that exactly equal the tagged set |
 | `same-name` | Find rule names that collide ignoring case |
 | `same-pattern` | Find repeated lowercase match text |
 | `same-action` | Identify equivalent patterns adding the same exact tag |
