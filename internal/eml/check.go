@@ -10,10 +10,23 @@ import (
 )
 
 func check(fs *flag.FlagSet) (action, func() error) {
+	opts := bindChecklist(fs)
 	maxSize := fs.Int("max-attachment", 0, "flag decoded attachments larger than N bytes, zero disables")
 	return func(m *message) (report, error) {
 			issues := []report{}
-			add := func(code, field string) { issues = append(issues, report{"code": code, "field": field}) }
+			counts := map[string]int{}
+			total := 0
+			add := func(code, field string) {
+				if opts.only != "" && code != opts.only {
+					return
+				}
+				total++
+				if opts.counts {
+					counts[code]++
+					return
+				}
+				issues = append(issues, report{"code": code, "field": field})
+			}
 			h := m.h
 			if strings.TrimSpace(h.Get("From")) == "" {
 				add("missing_from", "From")
@@ -38,6 +51,8 @@ func check(fs *flag.FlagSet) (action, func() error) {
 			}
 			recipients := map[string]bool{}
 			repeated := false
+			domains := map[string]bool{}
+			hasTo := false
 			for _, role := range strings.Fields(fields) {
 				list, err := parseContacts(h, role)
 				if err != nil {
@@ -48,6 +63,10 @@ func check(fs *flag.FlagSet) (action, func() error) {
 				}
 				if role == "to" || role == "cc" || role == "bcc" {
 					for _, c := range list {
+						if role == "to" {
+							hasTo = true
+						}
+						domains[foldKey(c.Domain)] = true
 						key := foldKey(c.Address)
 						repeated = repeated || recipients[key]
 						recipients[key] = true
@@ -102,11 +121,15 @@ func check(fs *flag.FlagSet) (action, func() error) {
 			if !plain {
 				add("no_plain", "body")
 			}
-			return report{"issues": issues, "total": len(issues)}, nil
+			opts.inspect(m, hasTo, len(recipients), len(domains), add)
+			if opts.counts {
+				return report{"counts": counts, "total": total}, nil
+			}
+			return report{"issues": issues, "total": total}, nil
 		}, func() error {
 			if *maxSize < 0 {
 				return fmt.Errorf("negative attachment threshold")
 			}
-			return nil
+			return opts.validate()
 		}
 }

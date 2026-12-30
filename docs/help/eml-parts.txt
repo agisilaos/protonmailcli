@@ -3,6 +3,10 @@ Usage of eml parts:
     	character set
   -cid string
     	exact Content-ID without brackets
+  -digests
+    	include decoded SHA-256 per part
+  -disposition string
+    	explicit MIME disposition token
   -encoding string
     	transfer encoding
   -ext string
@@ -10,23 +14,43 @@ Usage of eml parts:
   -file string
     	read a regular .eml file (16 MiB maximum)
   -group string
-    	counts only by type or kind
+    	counts only by type, kind, extension, encoding or charset
+  -ids
+    	only return part IDs and totals
   -kind string
     	body, inline or attachment
   -limit int
     	maximum results, zero for all
   -max-bytes int
     	maximum decoded size (default 16777216)
+  -max-depth int
+    	deepest dotted path depth
   -min-bytes int
     	minimum decoded size
+  -min-depth int
+    	shallowest dotted path depth (default 1)
   -name string
     	filename substring
+  -name-is string
+    	exact decoded filename
+  -name-prefix string
+    	filename prefix ignoring case
+  -name-regex string
+    	Go regular expression for decoded filename (4096 bytes maximum)
+  -select string
+    	named unnamed has-cid no-cid duplicate-digest duplicate-name
+  -sha256 string
+    	exact decoded SHA-256 in hexadecimal
   -sort string
     	size descending or name ascending
   -stdin
     	read one message from stdin (16 MiB maximum)
   -type string
     	media type or family such as text/*
+  -under string
+    	part path or subtree
+  -wire-sizes
+    	include transfer payload sizes per part
 
 Read one message offline. Output can include private content. Links and markup stay inert.
 Example: protonmailcli eml parts --file message.eml

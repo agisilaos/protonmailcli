@@ -1,0 +1,11 @@
+{
+  "name": "eml_inspection",
+  "argv": ["--json", "eml", "check", "--stdin", "--max-subject", "3", "--only", "long_subject", "--counts"],
+  "stdin": "Subject: Test\n\nHello",
+  "expected": {
+    "exitCode": 0,
+    "stateUnchanged": true,
+    "stderrEmpty": true,
+    "stdoutJson": {"ok": true, "data": {"total": 1, "counts": {"long_subject": 1}}}
+  }
+}

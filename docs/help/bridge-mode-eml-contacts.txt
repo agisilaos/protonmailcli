@@ -1,24 +1,46 @@
 Usage of eml contacts:
+  -address-is string
+    	exact mailbox
+  -address-regex string
+    	Go regular expression for exported address (4096 bytes maximum)
   -addresses
     	bare addresses only
   -contains string
     	name or mailbox substring
   -domain string
     	exact domain
+  -domain-tree string
+    	domain or subdomain
   -domains
     	counts by domain only
   -duplicates
     	only repeated mailboxes
   -exclude string
     	omit one mailbox
+  -exclude-domain string
+    	omit one exact domain
   -file string
     	read a regular .eml file (16 MiB maximum)
+  -local string
+    	exact unquoted local part
+  -name-contains string
+    	display name substring
+  -name-regex string
+    	Go regular expression for display name (4096 bytes maximum)
+  -names
+    	display names only
   -role string
-    	from sender reply-to to cc bcc all reply reply-all visible recipients (default "all")
+    	from sender reply-to to cc bcc all reply reply-all visible recipients originators copies (default "all")
+  -roles
+    	counts by role
+  -select string
+    	named unnamed plus cross-role singletons repeated-role
   -sort string
-    	address or name
+    	address, name, domain or frequency (most first)
   -stdin
     	read one message from stdin (16 MiB maximum)
+  -total-only
+    	count only
   -unique
     	keep first occurrence per mailbox
 

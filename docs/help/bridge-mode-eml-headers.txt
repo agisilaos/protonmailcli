@@ -3,6 +3,10 @@ Usage of eml headers:
     	value substring
   -counts
     	show field frequencies only
+  -ends-with string
+    	value suffix
+  -equals string
+    	exact field value ignoring case
   -file string
     	read a regular .eml file (16 MiB maximum)
   -first
@@ -11,6 +15,12 @@ Usage of eml headers:
     	last matching header
   -name string
     	exact field name
+  -name-regex string
+    	Go regular expression for canonical field name (4096 bytes maximum)
+  -names
+    	field names only
+  -number
+    	include original one-based field positions
   -omit string
     	exclude field name
   -prefix string
@@ -19,8 +29,24 @@ Usage of eml headers:
     	keep encoded words after unfolding
   -repeated
     	only repeated fields
+  -select string
+    	blank folded decoded non-ascii trace addressing mime list
+  -sort string
+    	length (longest first) or name
+  -starts-with string
+    	value prefix
   -stdin
     	read one message from stdin (16 MiB maximum)
+  -suffix string
+    	field name suffix
+  -unique
+    	keep first exact field and value pair
+  -value-regex string
+    	Go regular expression for value (4096 bytes maximum)
+  -values
+    	field values only
+  -without string
+    	exclude value containing this text
 
 Read one message offline. Output can include private content. Links and markup stay inert.
 Example: protonmailcli eml headers --file message.eml

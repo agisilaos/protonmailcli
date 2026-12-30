@@ -3,11 +3,42 @@ package eml
 import (
 	"cmp"
 	"crypto/sha256"
+	"encoding/hex"
 	"flag"
 	"fmt"
 	"slices"
 	"strings"
 )
+
+const partSelections = "named unnamed has-cid no-cid duplicate-digest duplicate-name"
+
+type partRow struct {
+	part
+	SHA256    string `json:"sha256,omitempty"`
+	WireBytes *int   `json:"wireBytes,omitempty"`
+}
+
+func digestOf(p part) string {
+	sum := sha256.Sum256(p.data)
+	return hex.EncodeToString(sum[:])
+}
+
+func partGroup(p part, group string) string {
+	switch group {
+	case "type":
+		return p.Type
+	case "encoding":
+		return p.Encoding
+	case "charset":
+		return p.Charset
+	case "extension":
+		if i := strings.LastIndexByte(p.Name, '.'); i > 0 {
+			return strings.ToLower(p.Name[i+1:])
+		}
+		return ""
+	}
+	return p.Kind
+}
 
 func parts(fs *flag.FlagSet) (action, func() error) {
 	kind := fs.String("kind", "", "body, inline or attachment")
@@ -21,11 +52,34 @@ func parts(fs *flag.FlagSet) (action, func() error) {
 	maxSize := fs.Int("max-bytes", maxBytes, "maximum decoded size")
 	order := fs.String("sort", "", "size descending or name ascending")
 	limit := fs.Int("limit", 0, "maximum results, zero for all")
-	group := fs.String("group", "", "counts only by type or kind")
+	group := fs.String("group", "", "counts only by type, kind, extension, encoding or charset")
+	selectBy := fs.String("select", "", partSelections)
+	nameRE := bindPattern(fs, "name-regex", "decoded filename")
+	exact := fs.String("name-is", "", "exact decoded filename")
+	prefix := fs.String("name-prefix", "", "filename prefix ignoring case")
+	disposition := fs.String("disposition", "", "explicit MIME disposition token")
+	under := fs.String("under", "", "part path or subtree")
+	minimum := fs.Int("min-depth", 1, "shallowest dotted path depth")
+	maximum := fs.Int("max-depth", 0, "deepest dotted path depth")
+	digest := fs.String("sha256", "", "exact decoded SHA-256 in hexadecimal")
+	digests := fs.Bool("digests", false, "include decoded SHA-256 per part")
+	wire := fs.Bool("wire-sizes", false, "include transfer payload sizes per part")
+	ids := fs.Bool("ids", false, "only return part IDs and totals")
 	return func(m *message) (report, error) {
 			matches := substring(*name)
 			rows := []part{}
 			media := strings.ToLower(*typ)
+			foldedPrefix := foldKey(*prefix)
+			freq := map[string]int{}
+			if *selectBy == "duplicate-digest" || *selectBy == "duplicate-name" {
+				for _, p := range m.parts {
+					if *selectBy == "duplicate-name" {
+						freq[foldKey(p.Name)]++
+					} else {
+						freq[digestOf(p)]++
+					}
+				}
+			}
 			for _, p := range m.parts {
 				if *kind != "" && p.Kind != *kind || *cid != "" && p.CID != *cid || p.Bytes < *minSize || p.Bytes > *maxSize {
 					continue
@@ -38,6 +92,42 @@ func parts(fs *flag.FlagSet) (action, func() error) {
 				}
 				if *charset != "" && !strings.EqualFold(*charset, p.Charset) || *enc != "" && !strings.EqualFold(*enc, p.Encoding) {
 					continue
+				}
+				depth := strings.Count(p.ID, ".") + 1
+				if depth < *minimum || depth > *maximum || *under != "" && p.ID != *under && !strings.HasPrefix(p.ID, *under+".") {
+					continue
+				}
+				if *disposition != "" && !strings.EqualFold(*disposition, p.disposition) || *exact != "" && p.Name != *exact || !nameRE.matches(p.Name) || foldedPrefix != "" && !strings.HasPrefix(foldKey(p.Name), foldedPrefix) {
+					continue
+				}
+				if *digest != "" && !strings.EqualFold(digestOf(p), *digest) {
+					continue
+				}
+				switch *selectBy {
+				case "named":
+					if p.Name == "" {
+						continue
+					}
+				case "unnamed":
+					if p.Name != "" {
+						continue
+					}
+				case "has-cid":
+					if p.CID == "" {
+						continue
+					}
+				case "no-cid":
+					if p.CID != "" {
+						continue
+					}
+				case "duplicate-name":
+					if p.Name == "" || freq[foldKey(p.Name)] < 2 {
+						continue
+					}
+				case "duplicate-digest":
+					if freq[digestOf(p)] < 2 {
+						continue
+					}
 				}
 				rows = append(rows, p)
 			}
@@ -54,22 +144,57 @@ func parts(fs *flag.FlagSet) (action, func() error) {
 			counts := map[string]int{}
 			for _, p := range rows {
 				size += p.Bytes
-				if *group == "type" {
-					counts[p.Type]++
-				} else {
-					counts[p.Kind]++
+				if *group != "" {
+					counts[partGroup(p, *group)]++
 				}
 			}
 			out := report{"bytes": size, "total": len(rows)}
 			if *group != "" {
 				out["counts"] = counts
+			} else if *ids {
+				paths := make([]string, len(rows))
+				for i, p := range rows {
+					paths[i] = p.ID
+				}
+				out["ids"] = paths
+			} else if *wire || *digests {
+				details := make([]partRow, len(rows))
+				for i, p := range rows {
+					details[i].part = p
+					if *digests {
+						details[i].SHA256 = digestOf(p)
+					}
+					if *wire {
+						n := len(p.raw)
+						details[i].WireBytes = &n
+					}
+				}
+				out["parts"] = details
 			} else {
 				out["parts"] = rows
 			}
 			return out, nil
 		}, func() error {
-			if !choice(*kind, "body attachment inline") || !choice(*order, "name size") || !choice(*group, "kind type") {
+			if !choice(*kind, "body attachment inline") || !choice(*order, "name size") || !choice(*group, "kind type extension encoding charset") || !choice(*selectBy, partSelections) {
 				return fmt.Errorf("invalid part kind, sort or grouping")
+			}
+			if conflict(*ids, *group != "", *wire || *digests) {
+				return fmt.Errorf("choose part details, grouping or IDs")
+			}
+			*maximum = upperBound(fs, "max-depth", *maximum)
+			if *minimum < 1 || *maximum < *minimum || *under != "" && !partPath.MatchString(*under) {
+				return fmt.Errorf("invalid part depth or path")
+			}
+			if *digest != "" {
+				if len(*digest) != 64 {
+					return fmt.Errorf("--sha256 requires 64 hex digits")
+				}
+				if _, err := hex.DecodeString(*digest); err != nil {
+					return fmt.Errorf("invalid hexadecimal SHA-256")
+				}
+			}
+			if err := validatePatterns(nameRE); err != nil {
+				return err
 			}
 			if *minSize < 0 || *maxSize < *minSize || *limit < 0 {
 				return fmt.Errorf("invalid size range or limit")
@@ -77,6 +202,7 @@ func parts(fs *flag.FlagSet) (action, func() error) {
 			return nil
 		}
 }
+
 func extract(fs *flag.FlagSet) (action, func() error) {
 	id := fs.String("part", "", "exact part number from eml parts")
 	name := fs.String("name", "", "exact decoded filename")

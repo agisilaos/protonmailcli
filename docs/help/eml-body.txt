@@ -1,26 +1,66 @@
 Usage of eml body:
+  -after-signature
+    	only lines after the standard signature separator
   -chars int
     	maximum Unicode characters, zero for all
+  -collapse-space
+    	join words with single spaces
   -contains string
     	keep matching lines
+  -ends-with string
+    	line suffix
   -file string
     	read a regular .eml file (16 MiB maximum)
   -format string
     	auto (plain first), plain or html source (default "auto")
+  -from-line int
+    	first source line (one-based) (default 1)
   -head int
     	first N lines
+  -longest
+    	only the first longest transformed line
+  -max-length int
+    	maximum original line length in characters
+  -min-length int
+    	minimum original line length in characters
+  -no-blank
+    	omit whitespace-only lines
   -no-quotes
     	omit lines starting with >
   -no-signature
     	stop at the standard -- signature line
+  -number
+    	prefix original line numbers
+  -only-quotes
+    	only quoted lines
+  -part string
+    	exact body leaf path, compatible with --format
   -quote
     	prefix each line with >
+  -regex string
+    	Go regular expression for line (4096 bytes maximum)
+  -reverse
+    	reverse selected lines before paging
+  -skip int
+    	skip this many matches before head or tail
+  -starts-with string
+    	line prefix
   -stats
     	count lines, words and characters only
   -stdin
     	read one message from stdin (16 MiB maximum)
   -tail int
     	last N lines
+  -to-line int
+    	last source line (inclusive)
+  -trim-lines
+    	trim whitespace on each line
+  -unique
+    	keep first occurrence of transformed lines
+  -unquote
+    	strip one leading quote marker
+  -without string
+    	exclude line containing this text
 
 Read one message offline. Output can include private content. Links and markup stay inert.
 Example: protonmailcli eml body --file message.eml

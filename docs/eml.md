@@ -110,3 +110,142 @@ transfer encoding or malformed multipart can fail even a filtered request.
   leaves and containers and absent plain bodies. Each issue includes a code and
   a field or part ID. Valid fields still count toward recipient overlap when another field fails. Findings exit 0. Check the total in scripts. This is a
   heuristic report and cannot certify a message as safe.
+
+## Inspect a saved message in detail
+
+These examples work without setup. Use synthetic input for shared logs.
+A list of names, a digest or a count can still reveal private information.
+
+```sh
+./protonmailcli --json eml headers --file message.eml --select folded --number
+./protonmailcli --json eml contacts --file message.eml --role recipients --select cross-role --unique
+./protonmailcli --json eml parts --file message.eml --kind attachment --digests --wire-sizes
+./protonmailcli --json eml body --file message.eml --regex '(?i)invoice' --number --head 10
+./protonmailcli --json eml check --file message.eml --require-attachment --max-attachment-count 3 --counts
+```
+
+All filters on an action must match. Specify at most one `--select` value
+per action. Regular expressions use Go syntax and match substrings by
+default. Quote patterns in the shell. Use `(?i)` for case-insensitive
+matching and anchors for whole values. Each expression allows up to 4096
+bytes. Invalid patterns fail before input is read. Character counts use
+Unicode code points. Sorting is stable. Examples use unpadded decimal
+arguments for integer flags.
+
+### Header selection
+
+Use `--name-regex` on canonical names or `--suffix` for an ending such as
+`-Id`. Apply `--value-regex`, `--equals`, `--starts-with`, `--ends-with`
+or `--without` to the displayed value. Literal filters ignore case.
+`--without` excludes a substring.
+
+| Selection | Fields retained |
+| --- | --- |
+| `blank`, `non-ascii` | Whitespace-only or empty values, or values with non-ASCII characters, respectively. |
+| `folded`, `decoded` | Original fields with continuation lines, or fields changed by MIME word decoding. These tests are independent of `--raw`. |
+| `trace`, `addressing` | Received and Return-Path, or the six address fields supported by contacts. |
+| `mime`, `list` | MIME-Version and Content-* fields, or List-* fields. |
+
+After filtering, `--unique` keeps the first exact canonical name and value
+pair. Use `--sort length` for longest values first or `--sort name` for
+ascending canonical names. Then apply `--first` or `--last`. Use `--number`
+to add the original one-based field number. Alternatively `--names` or
+`--values` returns the corresponding string array. Choose only one of
+these three options or `--counts`. Counts cannot be sorted.
+
+### Contact selection
+
+Use `--role originators` for From, Sender and Reply-To, or `--role copies`
+for Cc and Bcc. `--name-contains` searches display names. `--name-regex`
+and `--address-regex` match parsed names and exported mailboxes, respectively.
+`--address-is` takes a complete mailbox like `--exclude`. `--local` matches
+the unquoted local part including any plus suffix. `--domain-tree` matches
+a domain and its subdomains at a dot boundary. `--exclude-domain` excludes
+one exact domain. These comparisons ignore case except regular expressions.
+
+- `--select named` and `unnamed` distinguish nonblank and blank display
+  names. `plus` finds a plus sign in the local part.
+- `cross-role` keeps occurrences of mailboxes represented in two or more
+  selected roles. `repeated-role` keeps only occurrences in a role where
+  that mailbox occurs at least twice. `singletons` keeps mailboxes occurring
+  exactly once and conflicts with `--duplicates`. Counts use all occurrences
+  after text and role filters, before `--unique`.
+- `--sort domain` orders by folded domain. `--sort frequency` orders by
+  descending mailbox count. Both preserve input order on ties.
+- Choose one output shortcut. `--names` returns display names, including
+  empty strings. `--roles` counts rows by role, omitting zero counts.
+  `--total-only` returns just the total. The latter two reject sorting.
+  Existing `--addresses` and `--domains` are also mutually exclusive with
+  these shortcuts. Domain counts always use folded domain order and ignore
+  the row sort option.
+
+### Part inventories
+
+`--under 1.2` matches that path and descendants like 1.2.1, never 1.20.
+Paths use positive decimal components without leading zeros. Use inclusive
+`--min-depth` and `--max-depth` bounds, counting components from one.
+`--disposition` matches an explicitly declared disposition ignoring case.
+`--name-is` matches the exact decoded filename, `--name-prefix` ignores
+case and `--name-regex` searches the decoded name.
+
+Choose `--select named`, `unnamed`, `has-cid` or `no-cid` to check metadata.
+`duplicate-name` and `duplicate-digest` identify every member of a repeated
+set across **all** leaves before filtering. The first uses nonempty displayed
+names ignoring case. The second uses SHA-256 of transfer-decoded payloads
+including empty ones. `--sha256` takes exactly 64 hexadecimal digits.
+
+Add `--digests` for `sha256` and `--wire-sizes` for `wireBytes` on each
+returned part. Wire sizes count transfer payload bytes excluding headers
+and multipart framing. Alternatively use `--ids` for an array of part paths
+or `--group extension`, `encoding` or `charset` for counts. Extension is
+the lowercased suffix after the last noninitial dot in the displayed name.
+Missing extensions or charsets use the empty key. Absent transfer encoding
+defaults to 7bit. All modes include the returned count and decoded bytes.
+
+### Body line selection
+
+Use `--part` to select an exact body leaf compatible with `--format`.
+Attachments and inline resources are ineligible. HTML stays source text.
+The following steps run in order.
+
+1. `--from-line` and `--to-line` use one-based inclusive source positions.
+   `--after-signature` keeps only text after the first exact two-hyphen,
+   one-space delimiter in the original body. Without a delimiter it returns
+   empty text. It conflicts with `--no-signature`.
+2. Apply `--only-quotes` or `--no-quotes` using the first non-whitespace
+   character. `--no-blank` removes whitespace-only and empty source lines.
+   Match the original line with `--regex`, `--starts-with`, `--ends-with`,
+   `--contains` or `--without`. Literal matches ignore case. `--min-length`
+   and `--max-length` include their bounds and exclude line endings.
+3. `--unquote` strips indentation before one leading quote marker, that
+   marker and one optional following space. `--trim-lines` trims both
+   edges. `--collapse-space` joins whitespace-separated words with single
+   spaces. `--unique` keeps the first exact transformed line. `--longest`
+   keeps just the first longest transformed line.
+4. Apply `--reverse`, then `--skip`, then `--head` or `--tail`.
+   `--number` adds the original line number and a colon before each line.
+   Quoting, character limits and stats apply to the resulting text.
+
+Extended line operations retain at most 100,000 selected lines after
+transformation and deduplication, before paging. Exceeding that limit
+fails with exit 2. Narrow the source range first. The original options
+alone and body selection by part alone do not add this limit.
+
+### Custom checks
+
+`--counts` replaces the issue list with a map of code to count, omitting
+zeros. `--only CODE` filters findings and the total to a known issue code.
+It does not enable that check. Findings still exit 0. Custom maxima below
+take decimal integers from 0 to 2147483647 and flag values strictly above
+the limit. Omitting a limit disables it. The original `--max-attachment`
+is a per-attachment byte limit and still treats zero as disabled.
+
+| Options | Issue codes and scope |
+| --- | --- |
+| `--require-header`, `--forbid-header` | `required_header`, `forbidden_header` check presence by case-insensitive name, even for an empty value. |
+| `--max-headers`, `--max-header-chars`, `--max-subject` | `too_many_headers` counts all top-level occurrences. `long_header` and `long_subject` check each decoded value. |
+| `--require-to`, `--max-recipients`, `--max-domains` | `missing_to` needs a parsed To recipient. `too_many_recipients` and `too_many_domains` count distinct parsed mailboxes and domains across To, Cc and Bcc ignoring case. |
+| `--max-parts`, `--max-attachment-count` | `too_many_parts` counts leaves. `too_many_attachments` counts attachment leaves only. |
+| `--max-total-bytes`, `--max-body-bytes`, `--max-inline-bytes` | `large_message`, `large_body`, `large_inline` sum all leaves, body alternatives or inline resources after transfer decoding, before charset conversion. |
+| `--require-type`, `--forbid-type` | `missing_type` for an absent leaf media type or `forbidden_type` per matching leaf. Use exact types without parameters or wildcards. |
+| `--require-attachment`, `--require-names`, `--duplicate-digest` | `missing_attachment` for none, `unnamed_attachment` for each unnamed attachment or `duplicate_digest` for each subsequent attachment with the same decoded digest. |

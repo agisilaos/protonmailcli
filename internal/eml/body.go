@@ -8,6 +8,8 @@ import (
 )
 
 func body(fs *flag.FlagSet) (action, func() error) {
+	lineOpts := bindLines(fs)
+	partID := fs.String("part", "", "exact body leaf path, compatible with --format")
 	format := fs.String("format", "auto", "auto (plain first), plain or html source")
 	chars := fs.Int("chars", 0, "maximum Unicode characters, zero for all")
 	head := fs.Int("head", 0, "first N lines")
@@ -21,7 +23,7 @@ func body(fs *flag.FlagSet) (action, func() error) {
 			matches := substring(*search)
 			var selected *part
 			for i, p := range m.parts {
-				if p.Kind != "body" || *format != "auto" && p.Type != "text/"+*format {
+				if p.Kind != "body" || *partID != "" && p.ID != *partID || *format != "auto" && p.Type != "text/"+*format {
 					continue
 				}
 				if selected == nil || p.Type == "text/plain" {
@@ -38,7 +40,12 @@ func body(fs *flag.FlagSet) (action, func() error) {
 			if err != nil {
 				return nil, err
 			}
-			if s != "" && (*quotes || *sig || *search != "" || *head > 0 || *tail > 0 || *quote) {
+			if s != "" && extendedLines(fs) {
+				s, err = lineOpts.render(s, matches, *quotes, *sig, *quote, *head, *tail)
+				if err != nil {
+					return nil, err
+				}
+			} else if s != "" && (*quotes || *sig || *search != "" || *head > 0 || *tail > 0 || *quote) {
 				var b strings.Builder
 				lines := 0
 				for line := range strings.SplitSeq(strings.TrimSuffix(s, "\n"), "\n") {
@@ -97,6 +104,9 @@ func body(fs *flag.FlagSet) (action, func() error) {
 			if *format == "" || !choice(*format, "auto plain html") || *head < 0 || *tail < 0 || *chars < 0 || *head > 0 && *tail > 0 {
 				return fmt.Errorf("invalid body format or preview range")
 			}
-			return nil
+			if *partID != "" && !partPath.MatchString(*partID) {
+				return fmt.Errorf("invalid body part path")
+			}
+			return lineOpts.validate(fs, *quotes, *sig)
 		}
 }

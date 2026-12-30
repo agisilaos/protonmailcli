@@ -1,8 +1,48 @@
 Usage of eml check:
+  -counts
+    	issue counts by code only
+  -duplicate-digest
+    	flag repeated decoded attachment content
   -file string
     	read a regular .eml file (16 MiB maximum)
+  -forbid-header string
+    	flag a top-level field
+  -forbid-type string
+    	flag an exact leaf media type
   -max-attachment int
     	flag decoded attachments larger than N bytes, zero disables
+  -max-attachment-count string
+    	maximum attachment count (decimal, inclusive)
+  -max-body-bytes string
+    	maximum combined body bytes (decimal, inclusive)
+  -max-domains string
+    	maximum distinct recipient domains (decimal, inclusive)
+  -max-header-chars string
+    	maximum decoded characters per field value (decimal, inclusive)
+  -max-headers string
+    	maximum top-level fields (decimal, inclusive)
+  -max-inline-bytes string
+    	maximum combined inline bytes (decimal, inclusive)
+  -max-parts string
+    	maximum MIME leaves (decimal, inclusive)
+  -max-recipients string
+    	maximum distinct To, Cc and Bcc mailboxes (decimal, inclusive)
+  -max-subject string
+    	maximum decoded subject characters (decimal, inclusive)
+  -max-total-bytes string
+    	maximum combined decoded leaf bytes (decimal, inclusive)
+  -only string
+    	show only one issue code
+  -require-attachment
+    	require at least one attachment
+  -require-header string
+    	require a top-level field
+  -require-names
+    	flag unnamed attachments
+  -require-to
+    	require a parsed To recipient
+  -require-type string
+    	require an exact leaf media type
   -stdin
     	read one message from stdin (16 MiB maximum)
 

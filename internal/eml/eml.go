@@ -21,6 +21,7 @@ type report = map[string]any
 type message struct {
 	h          mail.Header
 	unfolded   []string
+	folded     []bool
 	body       io.Reader
 	order      []string
 	parts      []part
@@ -164,6 +165,10 @@ func (o *Options) Run(in io.Reader) (report, error) {
 	for line := range strings.SplitSeq(string(raw[:start]), "\n") {
 		line = strings.TrimSuffix(line, "\r")
 		if strings.HasPrefix(line, " ") || strings.HasPrefix(line, "\t") {
+			if len(m.order) == 0 {
+				return nil, fmt.Errorf("unexpected header continuation")
+			}
+			m.folded[len(m.order)-1] = true
 			unfolded.WriteString(line)
 			continue
 		}
@@ -174,6 +179,7 @@ func (o *Options) Run(in io.Reader) (report, error) {
 			return nil, fmt.Errorf("invalid header name")
 		}
 		m.order = append(m.order, canonicalField(name))
+		m.folded = append(m.folded, false)
 		if len(m.order) > 4096 {
 			return nil, fmt.Errorf("too many headers")
 		}
