@@ -135,7 +135,7 @@ func (cmd *leafCommand) bindFlags(path string) *flag.FlagSet {
 	}
 	fs := cmd.baseFlags(path)
 	if names := auditNames(path); len(names) > 0 && (path != "tag list" || cmd.local) {
-		fs.String("audit", "", "read-only local report: "+strings.Join(names, ", "))
+		fs.Var(&auditFlag{}, "audit", "read-only local report `name`: "+strings.Join(names, ", "))
 	}
 	switch path {
 	case "draft list", "search drafts", "search messages", "draft get", "message get":

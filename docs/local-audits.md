@@ -14,7 +14,7 @@ protonmailcli --state ./simulation.json --json tag list --audit uncataloged
 ```
 
 Replace `f_123` with a saved filter ID. Use one report per command.
-Unknown and empty audit names exit with code 2.
+Repeated `--audit` flags, unknown names and empty audit names exit with code 2.
 In JSON, `data` includes `source` (local), `audit`, `count` (returned rows),
 `ids` and corresponding `rows`. Empty selections return empty arrays.
 Breakdowns return groups instead. Reports can include sensitive identifiers,

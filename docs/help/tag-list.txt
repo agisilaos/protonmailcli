@@ -1,6 +1,6 @@
 Usage of tag list:
-  -audit string
-    	read-only local report: always-paired, case-variants, catalog-case, companions, draft-only, draft-repeat, duplicate-draft, duplicate-mail, everywhere, footprint, linked-absent, linked-added, linked-both, mail-only, mail-repeat, missing-draft, mixed-drafts, no-catalog-peer, no-reference, open-drafts, padded, rule-mail, rule-only, sent-drafts, shared-target, single-mail, solo, space-variants, unassigned, uncataloged, unknown-draft, unknown-mail, unknown-target, unmanaged, unused
+  -audit name
+    	read-only local report name: always-paired, case-variants, catalog-case, companions, draft-only, draft-repeat, duplicate-draft, duplicate-mail, everywhere, footprint, linked-absent, linked-added, linked-both, mail-only, mail-repeat, missing-draft, mixed-drafts, no-catalog-peer, no-reference, open-drafts, padded, rule-mail, rule-only, sent-drafts, shared-target, single-mail, solo, space-variants, unassigned, uncataloged, unknown-draft, unknown-mail, unknown-target, unmanaged, unused
   -prefix string
     	case-insensitive name prefix
   -query string

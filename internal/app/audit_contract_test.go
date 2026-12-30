@@ -13,6 +13,10 @@ import (
 func TestAuditValidationBeforeConfig(t *testing.T) {
 	for _, tc := range []struct{ local, cmd string }{
 		{"0", "filter list --audit unknown"},
+		{"1", "filter list --audit= --audit impact"},
+		{"1", "tag list -audit unknown --audit=footprint"},
+		{"0", "filter test --filter-id f --audit matches --audit pending"},
+		{"1", "tag list --audit unused --audit unused"},
 		{"1", "tag list --audit="},
 		{"1", "filter test --audit footprint"},
 		{"0", "tag list --audit footprint"},

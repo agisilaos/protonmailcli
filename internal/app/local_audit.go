@@ -1,6 +1,7 @@
 package app
 
 import (
+	"errors"
 	"maps"
 	"slices"
 	"time"
@@ -178,4 +179,20 @@ func auditHits(st *model.State, f model.Filter, name string) any {
 		groups = append(groups, hitGroup{Key: key, Count: len(buckets[key]), IDs: buckets[key]})
 	}
 	return map[string]any{"source": "local", "audit": name, "matched": matched, "count": len(groups), "groups": groups}
+}
+
+// Keep an explicit empty first value distinct from an omitted selector.
+type auditFlag struct {
+	value string
+	set   bool
+}
+
+func (a *auditFlag) String() string { return a.value }
+
+func (a *auditFlag) Set(value string) error {
+	if a.set {
+		return errors.New("--audit may only be specified once")
+	}
+	a.value, a.set = value, true
+	return nil
 }
