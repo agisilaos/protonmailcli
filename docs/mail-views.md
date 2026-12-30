@@ -172,7 +172,7 @@ always examine To only. Text matches ignore case and retain punctuation.
 | `body-prefix=`, `body-suffix=`, `word=` | Exact opening or ending including whitespace, or one whole whitespace-delimited token. |
 | `min-words=`, `max-words=`, `max-lines=` | Inclusive decoded body bounds. |
 | `has-question`, `has-signature` | An ASCII question mark anywhere or a line containing exactly two hyphens and one space. |
-| `has-list`, `has-code` | A trimmed line starts with a hyphen, plus or asterisk followed by a space, or with three backticks or three tildes respectively. These text checks include quoted material. |
+| `has-list`, `has-code` | A trimmed line starts with a hyphen, plus or asterisk followed by a space, or with three backticks or three tildes respectively. Both checks skip leading whitespace and any number of leading `>` quote markers, including spaces between them. |
 | `to-local=`, `from-local=` | Text before the last @ in a parsed address, including any plus suffix. |
 | `to-domain-tree=`, `from-domain-tree=` | Exact domain or a subdomain at a dot boundary. Use `example.org` without a leading dot. |
 | `all-to-domain=`, `min-domains=` | At least one To and every To has the exact domain, or at least N distinct To domains. |

@@ -81,6 +81,9 @@ func (r *Record) stats() *bodyStats {
 			b.first = line
 		}
 		b.last = line
+		// Look through nested quotation prefixes for structural markers
+		// without changing line counts or returning stripped body text.
+		line = strings.TrimLeftFunc(line, func(c rune) bool { return c == '>' || unicode.IsSpace(c) })
 		if strings.HasPrefix(line, "- ") || strings.HasPrefix(line, "* ") || strings.HasPrefix(line, "+ ") {
 			b.list = true
 		}

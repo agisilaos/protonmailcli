@@ -1,6 +1,7 @@
 package mailview
 
 import (
+	"strings"
 	"testing"
 	"time"
 )
@@ -37,5 +38,21 @@ func TestAnalysisBoundaries(t *testing.T) {
 		if band(n, 5, 20) != want {
 			t.Errorf("band %d", n)
 		}
+	}
+}
+
+func TestQuotedBodyMarkers(t *testing.T) {
+	for _, body := range []string{"> - item\n> ~~~go", "  > > * item\r\n>>\t```go", ">>+ item\n>>>~~~go"} {
+		r := Record{Body: body}
+		if !switches["has-list"](&r) || !switches["has-code"](&r) {
+			t.Errorf("missing quoted markers in %q", body)
+		}
+		if r.stats().first != strings.TrimSpace(lines(body)[0]) {
+			t.Errorf("changed first line in %q", body)
+		}
+	}
+	r := Record{Body: "note > - item\ntext ~~~go\n> > >"}
+	if r.stats().list || r.stats().code {
+		t.Error("unexpected inline marker")
 	}
 }
