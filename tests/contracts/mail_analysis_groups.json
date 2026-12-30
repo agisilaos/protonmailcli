@@ -1,0 +1,36 @@
+{
+  "name": "mail_analysis_groups",
+  "argv": [
+    "--json",
+    "search",
+    "messages",
+    "--report",
+    "from-domain",
+    "--max-count",
+    "1",
+    "--group-fields",
+    "bytes,recipients,max-bytes"
+  ],
+  "expected": {
+    "exitCode": 0,
+    "stateUnchanged": true,
+    "stdoutJson": {
+      "ok": true,
+      "data": {
+        "source": "local",
+        "total": 1,
+        "report": "from-domain",
+        "groups": [
+          {
+            "key": "example.com",
+            "count": 1,
+            "bytes": 7,
+            "recipients": 1,
+            "max-bytes": 7
+          }
+        ]
+      }
+    },
+    "stderrEmpty": true
+  }
+}
