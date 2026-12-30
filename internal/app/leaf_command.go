@@ -3,6 +3,7 @@ package app
 import (
 	"flag"
 	"fmt"
+	"slices"
 	"strings"
 
 	"protonmailcli/internal/eml"
@@ -112,6 +113,9 @@ func (cmd *leafCommand) validateArguments() error {
 		}
 		cmd.plan = plan
 	}
+	if flagWasSet(cmd.flags, "audit") && !slices.Contains(auditNames(cmd.path), cmd.flags.Lookup("audit").Value.String()) {
+		return cliError{exit: 2, code: "validation_error", msg: "--audit must be one of " + strings.Join(auditNames(cmd.path), ", ")}
+	}
 	if cmd.inventory != nil {
 		if err := cmd.inventory.validate(cmd.path, cmd.flags); err != nil {
 			return cliError{exit: 2, code: "validation_error", msg: err.Error()}
@@ -130,6 +134,9 @@ func (cmd *leafCommand) bindFlags(path string) *flag.FlagSet {
 		return fs
 	}
 	fs := cmd.baseFlags(path)
+	if names := auditNames(path); len(names) > 0 && (path != "tag list" || cmd.local) {
+		fs.String("audit", "", "read-only local report: "+strings.Join(names, ", "))
+	}
 	switch path {
 	case "draft list", "search drafts", "search messages", "draft get", "message get":
 		if path == "draft list" && cmd.local {
@@ -203,9 +210,7 @@ func (cmd *leafCommand) baseFlags(path string) *flag.FlagSet {
 		return fs
 	case "mailbox resolve":
 		return mailboxResolveFlags()
-	case "filter test", "filter apply":
-		return filterIDFlags("filter test/apply")
-	case "filter delete":
+	case "filter test", "filter apply", "filter delete":
 		return filterIDFlags(path)
 	case "filter create":
 		return filterCreateFlags()

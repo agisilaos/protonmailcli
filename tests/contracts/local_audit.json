@@ -1,0 +1,13 @@
+{
+  "name": "local_audit",
+  "argv": ["--json", "filter", "list", "--audit", "impact"],
+  "expected": {
+    "exitCode": 0,
+    "stateUnchanged": true,
+    "stdoutJson": {
+      "ok": true,
+      "data": {"source": "local", "audit": "impact", "count": 0, "rows": [], "ids": []}
+    },
+    "stderrEmpty": true
+  }
+}

@@ -431,6 +431,10 @@ Ambiguous mailbox lookups include shell-quoted exact names for a subsequent look
 | `filter create` | `--name <name> --contains <text> --add-tag <name>` |
 | `filter test`, `filter apply`, `filter delete` | `--filter-id <id>` |
 
+Use [local audits](local-audits.md) with `--audit NAME` on `filter list`,
+`filter test` and local `tag list` for rule impact, message evidence and
+tag usage. The option is unavailable on `filter apply` and Bridge `tag list`.
+
 Tag and filter list searches ignore case except for the exact target tag.
 Filtered rules sort by name, or by oldest creation time with `--sort created`.
 Bridge `tag list` collects user keywords from INBOX. See

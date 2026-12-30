@@ -1,6 +1,8 @@
 Usage of filter list:
   -add-tag string
     	exact target tag
+  -audit string
+    	read-only local report: all-pending, body-only, both-fields, boundary, case-gap, covered, dormant, draft-linked, fan-out, impact, majority, missing-draft, multiple-patterns, newer-mail, older-mail, other-tags, outside, padded-name, padded-pattern, padded-target, partial, pending, phrase, same-action, same-name, same-pattern, shared-target, single-hit, single-rune, subject-only, target-exact, universal, unregistered, untagged, untouched
   -contains string
     	case-insensitive substring in the rule's match text
   -query string

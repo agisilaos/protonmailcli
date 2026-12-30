@@ -1,4 +1,6 @@
-Usage of filter test/apply:
+Usage of filter test:
+  -audit string
+    	read-only local report: body-only, both-fields, boundary, by-action, by-day, by-draft, by-field, by-hour, by-month, by-recipient, by-sender, by-tag, by-weekday, case-gap, covered, duplicate-target, matches, multi-recipient, newer-mail, no-recipient, no-reference, older-mail, open-draft, other-tags, outside, pending, sent-draft, subject-only, untagged, untouched
   -filter-id string
     	filter id
 

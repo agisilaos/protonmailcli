@@ -38,6 +38,9 @@ func (r commandRoute) filter(g globalOptions, st *model.State) (any, bool, error
 			filters = append(filters, f)
 		}
 		filters = r.inventory.rules(filters)
+		if name := r.stringFlag("audit"); name != "" {
+			return auditRules(st, filters, name), false, nil
+		}
 		return filterListResponse{Filters: filters, Count: len(filters)}, false, nil
 	case "create":
 		name := r.stringFlag("name")
@@ -67,6 +70,9 @@ func (r commandRoute) filter(g globalOptions, st *model.State) (any, bool, error
 				delete(st.Filters, id)
 			}
 			return filterDeleteResponse{Deleted: true, FilterID: id}, true, nil
+		}
+		if name := r.stringFlag("audit"); r.action == "test" && name != "" {
+			return auditHits(st, f, name), false, nil
 		}
 		result := runFilter(f, r.action, st.Messages)
 		return result, result.Changed > 0, nil

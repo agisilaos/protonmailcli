@@ -1,4 +1,4 @@
-Usage of filter test/apply:
+Usage of filter apply:
   -filter-id string
     	filter id
 

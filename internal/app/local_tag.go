@@ -11,6 +11,9 @@ import (
 func (r commandRoute) localTag(g globalOptions, st *model.State) (any, bool, error) {
 	switch r.action {
 	case "list":
+		if name := r.stringFlag("audit"); name != "" {
+			return auditTags(st, r.inventory, name), false, nil
+		}
 		list := make([]string, 0, len(st.Tags))
 		for name := range st.Tags {
 			list = append(list, name)
