@@ -20,7 +20,8 @@ type Options struct {
 	scope                      Scope
 	all, anyOf, excluded       []string
 	sort, view, fields, report string
-	top, minimum               int
+	top, minimum, maximum      int
+	groupOrder, groupFields    string
 }
 
 func (s Scope) conditionHelp() string {
@@ -57,26 +58,31 @@ func Bind(fs *flag.FlagSet, s Scope) *Options {
 	add("exclude", "reject records matching any of these --match conditions (repeat)", &o.excluded)
 	fs.StringVar(&o.sort, "sort", "", "sort before paging, prefix with - for descending: "+strings.Join(s.orders(), ", "))
 	fs.StringVar(&o.report, "report", "", "summarize all matches instead of paging: "+strings.Join(s.reports(), ", "))
-	fs.IntVar(&o.top, "top", 0, "return the most frequent N groups")
+	fs.IntVar(&o.top, "top", 0, "return the first N groups after ordering")
+	fs.IntVar(&o.maximum, "max-count", 0, "only groups with at most this many records")
+	fs.StringVar(&o.groupOrder, "group-order", "count", "order groups by count (descending) or key (ascending)")
+	fs.StringVar(&o.groupFields, "group-fields", "", "additional comma-separated group totals and dates: "+strings.Join(strings.Fields(groupColumns), ", "))
 	fs.IntVar(&o.minimum, "min-count", 1, "only groups with at least this many records")
 	return o
 }
 
 // Plan is immutable after validation. A nil plan keeps the original response.
 type Plan struct {
-	scope                       Scope
-	all, anyOf, excluded        []predicate
-	order, view, report         string
-	reverse                     bool
-	fields                      []string
-	top, minimum, offset, limit int
+	scope                                Scope
+	all, anyOf, excluded                 []predicate
+	order, view, report                  string
+	reverse                              bool
+	fields                               []string
+	top, minimum, offset, limit, maximum int
+	byKey                                bool
+	groupFields                          []string
 }
 
 func (o *Options) Compile(fs *flag.FlagSet) (*Plan, error) {
 	set := map[string]bool{}
 	fs.Visit(func(f *flag.Flag) { set[f.Name] = true })
 	s := o.scope
-	active := len(o.all)+len(o.anyOf)+len(o.excluded) > 0 || set["view"] || set["fields"] || set["sort"] || set["top"] || set["min-count"] || set["report"]
+	active := len(o.all)+len(o.anyOf)+len(o.excluded) > 0 || set["view"] || set["fields"] || set["sort"] || set["top"] || set["min-count"] || set["report"] || set["group-order"] || set["group-fields"] || set["max-count"]
 	if !active && !(s.Local && (set["limit"] || set["cursor"] || s.DraftList && set["query"])) {
 		return nil, nil
 	}
@@ -102,6 +108,9 @@ func (o *Options) Compile(fs *flag.FlagSet) (*Plan, error) {
 		if set["top"] && p.top <= 0 || p.minimum <= 0 {
 			return nil, fmt.Errorf("--top and --min-count must be positive")
 		}
+	}
+	if err := p.configureGroups(o, set); err != nil {
+		return nil, err
 	}
 	if set["view"] && set["fields"] {
 		return nil, fmt.Errorf("choose --view or --fields")

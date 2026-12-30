@@ -7,6 +7,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode"
 	"unicode/utf8"
 )
 
@@ -43,6 +44,7 @@ func (s Scope) keys() []string {
 	} else {
 		names = append(names, "draft-id")
 	}
+	names = append(names, s.analysisKeys()...)
 	slices.Sort(names)
 	return names
 }
@@ -52,6 +54,15 @@ func has(values []string, value string) bool {
 }
 
 var switches = map[string]predicate{
+	"reply-subject":   func(r *Record) bool { return r.subjectKind() == "reply" },
+	"forward-subject": func(r *Record) bool { return r.subjectKind() == "forward" },
+	"subject-number":  func(r *Record) bool { return strings.IndexFunc(r.Subject, unicode.IsDigit) >= 0 },
+	"has-signature":   func(r *Record) bool { return r.stats().signature },
+	"has-question":    func(r *Record) bool { return strings.Contains(r.Body, "?") },
+	"has-list":        func(r *Record) bool { return r.stats().list },
+	"has-code":        func(r *Record) bool { return r.stats().code },
+	"named-sender":    func(r *Record) bool { return strings.TrimSpace(r.name) != "" },
+	"weekend":         func(r *Record) bool { return r.calendar("day-kind") == "weekend" },
 	"plus-to": func(r *Record) bool {
 		return slices.ContainsFunc(r.recipients, func(a string) bool {
 			i := strings.LastIndexByte(a, '@')
@@ -158,7 +169,7 @@ func (s Scope) compile(input string) (predicate, error) {
 	case "date-since", "date-before", "updated-since", "updated-before", "sent-since":
 		return timeCondition(key, value)
 	default:
-		return numberCondition(key, value)
+		return analysisCondition(key, value)
 	}
 }
 
@@ -192,6 +203,18 @@ func numberCondition(key, value string) (predicate, error) {
 		return nil, fmt.Errorf("%s needs a nonnegative integer (UIDs start at 1)", key)
 	}
 	switch key {
+	case "subject-over":
+		return func(r *Record) bool { return uint64(utf8.RuneCountInString(r.Subject)) > n }, nil
+	case "min-words":
+		return func(r *Record) bool { return uint64(r.stats().words) >= n }, nil
+	case "max-words":
+		return func(r *Record) bool { return uint64(r.stats().words) <= n }, nil
+	case "max-lines":
+		return func(r *Record) bool { return uint64(r.stats().lines) <= n }, nil
+	case "min-domains":
+		return func(r *Record) bool { return uint64(len(unique(r.domains))) >= n }, nil
+	case "max-tags":
+		return func(r *Record) bool { return uint64(r.tagCount) <= n }, nil
 	case "min-to":
 		return func(r *Record) bool { return uint64(len(r.To)) >= n }, nil
 	case "max-to":

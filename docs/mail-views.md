@@ -94,13 +94,13 @@ On search and draft listings, new conditions, sorting, views or fields
 opt into the following format. Local paging and local `draft list --query`
 also opt in. In JSON, `data` contains `source` (`imap` or `local`), Bridge
 `mailbox`, `total` after filtering, page `count`, optional `nextCursor`,
-`view` and `rows`. A successful get with a view returns one row.
+`view` and `rows`. A successful get with a view returns one row, except that `--view ids` returns the single ID in `data.ids`.
 
 | View | Contents |
 | --- | --- |
 | `envelope` (default) | ID, date, subject, To and From where available |
 | `ids` | A string array at `data.ids` instead of rows |
-| `full` | All fields available to `--fields`, including decoded body |
+| `full` | All original record fields, including decoded body. Computed columns require `--fields` |
 | `body`, `lines` | ID and decoded text or a line array |
 | `snippet` | ID, subject and up to 120 Unicode code points with whitespace collapsed, followed by an ellipsis if truncated |
 | `metrics` | ID, body bytes, Unicode code points, lines and To count |
@@ -138,4 +138,101 @@ remaining groups. Both take positive integers.
   token of References, then In-Reply-To, then Message-ID. Thread grouping
   is a header-based approximation.
 
-Address, domain, tag and system flag keys use Unicode simple case folding\nwith lowercase ASCII. For example, Greek final sigma and sigma group together.
+Address, domain, tag and system flag keys use Unicode simple case folding
+with lowercase ASCII. For example, Greek final sigma and sigma group together.
+
+## Analyze a mailbox
+
+Find short replies with questions, then compare activity by topic. The first
+command prints two computed columns without printing the entire message.
+The second sums body bytes and shows the latest date for each conversation
+topic with at least two messages. Unrelated conversations can share a subject.
+
+```bash
+./protonmailcli --json --expect-account "${BRIDGE_ACCOUNT:?}" search messages \
+  --match reply-subject --match has-question --match max-words=50 \
+  --fields id,topic,first-line --sort=-date
+./protonmailcli --json --expect-account "${BRIDGE_ACCOUNT:?}" search messages \
+  --report topic --min-count 2 --group-fields bytes,last --top 10
+```
+
+All options below operate on the decoded results. They do not reduce Bridge
+downloads. Local drafts lack sender information, so sender conditions,
+columns, reports and sort keys are unavailable there. Recipient options
+always examine To only. Text matches ignore case and retain punctuation.
+
+### Conditions for --match, --any and --exclude
+
+| Conditions | What matches |
+| --- | --- |
+| `subject-is=`, `subject-prefix=`, `subject-suffix=` | Entire subject, beginning or end, with whitespace preserved. |
+| `topic-is=` | Exact topic after trimming and removing repeated leading `Re:`, `Fw:` and `Fwd:` prefixes in any case. |
+| `reply-subject`, `forward-subject` | First prefix after trimming is Re or either forward form. |
+| `subject-number`, `subject-over=` | A Unicode decimal digit anywhere, or strictly more than N code points. |
+| `body-prefix=`, `body-suffix=`, `word=` | Exact opening or ending including whitespace, or one whole whitespace-delimited token. |
+| `min-words=`, `max-words=`, `max-lines=` | Inclusive decoded body bounds. |
+| `has-question`, `has-signature` | An ASCII question mark anywhere or a line containing exactly two hyphens and one space. |
+| `has-list`, `has-code` | A trimmed line starts with a hyphen, plus or asterisk followed by a space, or with three backticks or three tildes respectively. These text checks include quoted material. |
+| `to-local=`, `from-local=` | Text before the last @ in a parsed address, including any plus suffix. |
+| `to-domain-tree=`, `from-domain-tree=` | Exact domain or a subdomain at a dot boundary. Use `example.org` without a leading dot. |
+| `all-to-domain=`, `min-domains=` | At least one To and every To has the exact domain, or at least N distinct To domains. |
+| `max-tags=`, `tag-prefix=` | At most N distinct nonempty tags, or some user tag starts with the supplied text. |
+| `named-sender` | The parsed sender has a nonblank display name. |
+| `date-on=`, `weekend`, `hour-range=` | UTC date (YYYY-MM-DD), Saturday or Sunday, or a start-inclusive, end-exclusive interval such as `09-17`. Hours run from 0 to 24. Use two `--any` clauses across midnight. Undated records never match. |
+
+### Computed fields and sort keys
+
+Pass these names to `--fields` on listings, searches and individual reads.
+The full view keeps its original shape. Snippets and individual lines may
+contain private text, including quoted history.
+
+| Columns | Values |
+| --- | --- |
+| `topic`, `subject-length` | Topic with original case and length of the unmodified subject in code points. |
+| `snippet`, `first-line`, `last-line` | The snippet view's preview, or the first or last nonblank line trimmed of whitespace. Empty if absent. |
+| `words`, `lines`, `bytes`, `characters` | Body tokens separated by Unicode whitespace, line count, decoded byte count and code points including line endings. |
+| `longest-line`, `blank-lines`, `quoted-lines` | Maximum code points excluding line endings (zero for empty mail), whitespace-only or empty lines, and lines beginning with `>` at column one. |
+| `distinct-to`, `to-domains`, `domain-count`, `tag-count` | Distinct recipient count, distinct folded domains in first-seen order, domain count and distinct nonempty user tag count. Counts ignore case. |
+| `sender-local`, `sender-name`, `sender-domain` | Parsed local part, display name and folded domain. Missing values are empty strings. |
+| `date-day`, `date-hour`, `weekday`, `iso-week`, `quarter`, `unix` | UTC values such as 2026-01-02, 23, Friday, 2026-W01, 2026-Q1 and integer epoch seconds. Missing dates produce empty strings and a null Unix value. |
+
+Additional `--sort` keys are `topic`, `subject-length`, `words`, `lines`,
+`characters`, `longest-line`, `blank-lines`, `quoted-lines`, `distinct-to`,
+`domain-count`, `sender-name`, `sender-domain`, `first-line`, `weekday`
+(Monday first) and `hour` (UTC hour). Undated records sort last for both
+calendar keys even with descending order.
+
+### Grouped reports
+
+Use any of these grouping keys with `--report`.
+
+- `topic` folds the stripped topic. `subject-kind` distinguishes blank,
+  original, reply and forward by the outermost prefix.
+- `quote-status` yields quoted or unquoted. `tag-status` yields tagged or
+  untagged. `recipient-count` counts all To entries including duplicates.
+  `domain-count` and `tag-count` use the distinct counts above.
+- `sender-name`, `sender-local` and `recipient-local` group by folded
+  display name or local part. Local parts can group unrelated domains.
+- `year`, `quarter`, `iso-week`, `month-day` (01–31), `day-kind` (weekday
+  or weekend) and `weekday-hour` (such as Friday 23) ignore undated records
+  and use UTC. ISO weeks include the ISO week year.
+- Size bands give zero its own group. Positive ranges use inclusive endpoints
+  and the last group ends in a plus sign. For example, `word-band` uses
+  0, 1-50, 51-200, 201-500 and 501+. The other upper bounds are
+  40, 80, 120 for `subject-length-band`, 5, 20, 100 for `line-band`
+  and 1024, 10240, 102400 decoded bytes for `size-band`.
+
+For any grouped report, apply `--min-count` and `--max-count` inclusively,
+then `--group-order count` (default) or `--group-order key` (ascending text,
+including numeric keys), then `--top`. Maximum must be at least minimum.
+Use positive decimal integers without leading zeros for `--limit`, `--top`,
+`--min-count` and `--max-count`. These flags follow Go integer syntax, so
+`010` means eight. Numeric conditions inside `--match` use decimal only.
+
+Use `--group-fields` with a comma-separated selection to add columns alongside
+`key` and `count`. Each message contributes once to each distinct group.
+`bytes`, `words`, `recipients` (all To entries) and `quoted-lines` are sums.
+`missing-subject` counts blank subjects. `max-bytes` gives the largest body
+size. `first` and `last` give the earliest and latest dated timestamps or
+empty strings for an entirely undated group. These options require grouping
+and cannot be used with `count` or `summary`.

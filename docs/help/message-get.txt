@@ -1,6 +1,6 @@
 Usage of message get:
   -fields string
-    	return only comma-separated fields: id, date, to, subject, tags, body, from, draft-id
+    	return only comma-separated fields: id, date, to, subject, tags, body, from, draft-id, topic, subject-length, snippet, first-line, last-line, words, lines, bytes, characters, longest-line, blank-lines, quoted-lines, distinct-to, to-domains, domain-count, tag-count, date-day, date-hour, weekday, iso-week, quarter, unix, sender-local, sender-name, sender-domain
   -message-id string
     	message id
   -password-file string

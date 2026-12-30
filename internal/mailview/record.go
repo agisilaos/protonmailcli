@@ -11,6 +11,10 @@ import (
 // decoded Date header, local send time or local draft creation time.
 type Record struct {
 	tagCount                         int
+	statsCache                       *bodyStats
+	locals                           []string
+	sortText                         string
+	sortNumber                       int
 	ID, UID, DraftID                 string
 	From, Subject, Body              string
 	To, Tags, Flags                  []string
@@ -24,6 +28,8 @@ func (r *Record) prepare(local bool) {
 	// Group reports skip empty keys. Match that convention for counts
 	// without removing any raw tag from a projected record.
 	r.tagCount = 0
+	r.statsCache = nil
+	r.locals = nil
 	for _, tag := range unique(r.Tags) {
 		if tag != "" {
 			r.tagCount++
@@ -49,6 +55,7 @@ func (r *Record) prepare(local bool) {
 		r.recipients = append(r.recipients, addr)
 		if d := addressDomain(addr); d != "" {
 			r.domains = append(r.domains, d)
+			r.locals = append(r.locals, localPart(addr))
 		}
 	}
 }

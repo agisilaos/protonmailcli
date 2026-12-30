@@ -10,9 +10,9 @@ import (
 )
 
 func (s Scope) orders() []string {
-	keys := strings.Fields("date subject to recipients bytes tags")
+	keys := strings.Fields("date subject to recipients bytes tags topic subject-length words lines characters longest-line blank-lines quoted-lines distinct-to domain-count weekday hour first-line")
 	if s.sender() {
-		keys = append(keys, "from")
+		keys = append(keys, "from", "sender-name", "sender-domain")
 	}
 	if s.Local && s.Drafts {
 		keys = append(keys, "updated")
@@ -25,6 +25,26 @@ func first(list []string) string {
 		return ""
 	}
 	return list[0]
+}
+
+// Cache computed keys before sorting to avoid rescanning long bodies.
+func (r *Record) prepareOrder(key string) {
+	r.sortText, r.sortNumber = "", 0
+	switch key {
+	case "", "date", "updated", "subject", "from", "to", "recipients", "bytes", "tags":
+		return
+	case "weekday":
+		r.sortNumber = (int(r.Date.UTC().Weekday()) + 6) % 7
+	case "hour":
+		r.sortNumber = r.Date.UTC().Hour()
+	default:
+		switch v := r.derived(key).(type) {
+		case int:
+			r.sortNumber = v
+		case string:
+			r.sortText = Fold(v)
+		}
+	}
 }
 
 func (p *Plan) compare(a, b *Record) int {
@@ -54,6 +74,14 @@ func (p *Plan) compare(a, b *Record) int {
 		order = cmp.Compare(len(a.Body), len(b.Body))
 	case "tags":
 		order = cmp.Compare(a.tagCount, b.tagCount)
+	default:
+		if (p.order == "weekday" || p.order == "hour") && a.Date.IsZero() != b.Date.IsZero() {
+			if a.Date.IsZero() {
+				return 1
+			}
+			return -1
+		}
+		order = cmp.Or(cmp.Compare(a.sortNumber, b.sortNumber), strings.Compare(a.sortText, b.sortText))
 	}
 	if order != 0 {
 		if p.reverse {
@@ -81,6 +109,7 @@ func (p *Plan) Run(records []Record, mailbox string) map[string]any {
 		r := &records[i]
 		r.prepare(p.scope.Local)
 		if p.matches(r) {
+			r.prepareOrder(p.order)
 			selected = append(selected, r)
 		}
 	}
@@ -127,7 +156,8 @@ func (s Scope) views() []string {
 	return keys
 }
 
-func (s Scope) fields() []string {
+func (s Scope) fields() []string { return append(s.baseFields(), s.columns()...) }
+func (s Scope) baseFields() []string {
 	fields := strings.Fields("id date to subject tags body")
 	if s.sender() {
 		fields = append(fields, "from")
@@ -202,7 +232,7 @@ func (p *Plan) project(r *Record) map[string]any {
 	case "fields", "full":
 		fields := p.fields
 		if p.view == "full" {
-			fields = p.scope.fields()
+			fields = p.scope.baseFields()
 		}
 		row = map[string]any{}
 		for _, key := range fields {
@@ -252,5 +282,5 @@ func (r *Record) field(key string) any {
 	case "references":
 		return r.References
 	}
-	return nil
+	return r.derived(key)
 }

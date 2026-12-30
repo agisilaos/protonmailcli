@@ -6,24 +6,30 @@ Usage of draft list:
   -exclude value
     	reject records matching any of these --match conditions (repeat)
   -fields string
-    	return only comma-separated fields: id, date, to, subject, tags, body, updated, sent
+    	return only comma-separated fields: id, date, to, subject, tags, body, updated, sent, topic, subject-length, snippet, first-line, last-line, words, lines, bytes, characters, longest-line, blank-lines, quoted-lines, distinct-to, to-domains, domain-count, tag-count, date-day, date-hour, weekday, iso-week, quarter, unix
+  -group-fields string
+    	additional comma-separated group totals and dates: bytes, words, recipients, first, last, max-bytes, quoted-lines, missing-subject
+  -group-order string
+    	order groups by count (descending) or key (ascending) (default "count")
   -limit int
     	page size (1–500, omit for all local matches)
   -match value
     	require all repeated conditions on decoded mail before paging (To only, UTC dates)
-    	Use a name alone: changed-after-send, duplicate-to, edited, has-link, multi-domain, no-body, no-subject, plus-to, quoted, undated
-    	Use name=value: body, body-regex, date-before, date-since, max-bytes, max-line-over, max-to, min-bytes, min-lines, min-tags, min-to, sent-since, subject, subject-regex, tag, tag-regex, to-domain, to-is, to-regex, updated-before, updated-since, weekday
+    	Use a name alone: changed-after-send, duplicate-to, edited, forward-subject, has-code, has-link, has-list, has-question, has-signature, multi-domain, no-body, no-subject, plus-to, quoted, reply-subject, subject-number, undated, weekend
+    	Use name=value: all-to-domain, body, body-prefix, body-regex, body-suffix, date-before, date-on, date-since, hour-range, max-bytes, max-line-over, max-lines, max-tags, max-to, max-words, min-bytes, min-domains, min-lines, min-tags, min-to, min-words, sent-since, subject, subject-is, subject-over, subject-prefix, subject-regex, subject-suffix, tag, tag-prefix, tag-regex, to-domain, to-domain-tree, to-is, to-local, to-regex, topic-is, updated-before, updated-since, weekday, word
     	Try --match 'subject=invoice' --sort=-date --view snippet
+  -max-count int
+    	only groups with at most this many records
   -min-count int
     	only groups with at least this many records (default 1)
   -query string
     	search subject, body and To addresses
   -report string
-    	summarize all matches instead of paging: count, summary, to, to-domain, tag, subject, day, month, weekday, hour
+    	summarize all matches instead of paging: count, summary, to, to-domain, tag, subject, day, month, weekday, hour, topic, subject-kind, subject-length-band, word-band, size-band, line-band, quote-status, recipient-count, domain-count, tag-count, tag-status, recipient-local, year, quarter, iso-week, month-day, day-kind, weekday-hour
   -sort string
-    	sort before paging, prefix with - for descending: date, subject, to, recipients, bytes, tags, updated
+    	sort before paging, prefix with - for descending: date, subject, to, recipients, bytes, tags, topic, subject-length, words, lines, characters, longest-line, blank-lines, quoted-lines, distinct-to, domain-count, weekday, hour, first-line, updated
   -top int
-    	return the most frequent N groups
+    	return the first N groups after ordering
   -view string
     	return a named view: ids, envelope, full, domains, addresses, lines, snippet, flags, metrics, body
 

@@ -370,7 +370,7 @@ Bridge requires a source Message-ID for threading. See
 
 Both backends support [mail views and reports](mail-views.md) with
 `--match`, `--any`, `--exclude`, `--sort`, `--view`, `--fields`, `--report`,
-`--min-count` and `--top`. These opt into a separate result shape. Local
+`--min-count`, `--max-count`, `--group-order`, `--group-fields` and `--top`. These opt into a separate result shape. Local
 search also supports `--query`, `--limit` and `--cursor`.
 
 The following options apply to Bridge.

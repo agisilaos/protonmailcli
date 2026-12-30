@@ -10,28 +10,34 @@ Usage of draft list:
   -exclude value
     	reject records matching any of these --match conditions (repeat)
   -fields string
-    	return only comma-separated fields: id, date, to, subject, tags, body, from, uid, flags, message-id, in-reply-to, references
+    	return only comma-separated fields: id, date, to, subject, tags, body, from, uid, flags, message-id, in-reply-to, references, topic, subject-length, snippet, first-line, last-line, words, lines, bytes, characters, longest-line, blank-lines, quoted-lines, distinct-to, to-domains, domain-count, tag-count, date-day, date-hour, weekday, iso-week, quarter, unix, sender-local, sender-name, sender-domain
   -from string
     	from filter
+  -group-fields string
+    	additional comma-separated group totals and dates: bytes, words, recipients, first, last, max-bytes, quoted-lines, missing-subject
+  -group-order string
+    	order groups by count (descending) or key (ascending) (default "count")
   -limit int
     	page size up to 500 (Bridge still fetches all matches) (default 50)
   -match value
     	require all repeated conditions on decoded mail before paging (To only, UTC dates)
-    	Use a name alone: answered, deleted, draft, duplicate-to, external, flagged, has-link, missing-message-id, multi-domain, no-body, no-from, no-subject, plus-to, quoted, reply, seen, self-copy, undated
-    	Use name=value: body, body-regex, date-before, date-since, from-domain, from-is, from-name, from-regex, in-reply-to, max-bytes, max-line-over, max-to, message-id, min-bytes, min-lines, min-tags, min-to, participant, references, subject, subject-regex, tag, tag-regex, to-domain, to-is, to-regex, uid-max, weekday
+    	Use a name alone: answered, deleted, draft, duplicate-to, external, flagged, forward-subject, has-code, has-link, has-list, has-question, has-signature, missing-message-id, multi-domain, named-sender, no-body, no-from, no-subject, plus-to, quoted, reply, reply-subject, seen, self-copy, subject-number, undated, weekend
+    	Use name=value: all-to-domain, body, body-prefix, body-regex, body-suffix, date-before, date-on, date-since, from-domain, from-domain-tree, from-is, from-local, from-name, from-regex, hour-range, in-reply-to, max-bytes, max-line-over, max-lines, max-tags, max-to, max-words, message-id, min-bytes, min-domains, min-lines, min-tags, min-to, min-words, participant, references, subject, subject-is, subject-over, subject-prefix, subject-regex, subject-suffix, tag, tag-prefix, tag-regex, to-domain, to-domain-tree, to-is, to-local, to-regex, topic-is, uid-max, weekday, word
     	Try --match 'subject=invoice' --sort=-date --view snippet
+  -max-count int
+    	only groups with at most this many records
   -min-count int
     	only groups with at least this many records (default 1)
   -query string
     	text query
   -report string
-    	summarize all matches instead of paging: count, summary, to, to-domain, tag, subject, day, month, weekday, hour, contacts, from, from-domain, route, flag, thread
+    	summarize all matches instead of paging: count, summary, to, to-domain, tag, subject, day, month, weekday, hour, topic, subject-kind, subject-length-band, word-band, size-band, line-band, quote-status, recipient-count, domain-count, tag-count, tag-status, recipient-local, year, quarter, iso-week, month-day, day-kind, weekday-hour, contacts, from, from-domain, route, sender-name, sender-local, flag, thread
   -sort string
-    	sort before paging, prefix with - for descending: date, subject, to, recipients, bytes, tags, from
+    	sort before paging, prefix with - for descending: date, subject, to, recipients, bytes, tags, topic, subject-length, words, lines, characters, longest-line, blank-lines, quoted-lines, distinct-to, domain-count, weekday, hour, first-line, from, sender-name, sender-domain
   -to string
     	to filter
   -top int
-    	return the most frequent N groups
+    	return the first N groups after ordering
   -view string
     	return a named view: ids, envelope, full, domains, addresses, lines, snippet, flags, metrics, body, thread
 
