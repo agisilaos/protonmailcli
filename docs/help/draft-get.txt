@@ -3,8 +3,32 @@ Usage of draft get:
     	draft id
   -fields string
     	return only comma-separated fields: id, date, to, subject, tags, body, updated, sent, topic, subject-length, snippet, first-line, last-line, words, lines, bytes, characters, longest-line, blank-lines, quoted-lines, distinct-to, to-domains, domain-count, tag-count, date-day, date-hour, weekday, iso-week, quarter, unix, bullet-lines, first-token, first-unquoted, last-token, last-unquoted, longest-word, minute-of-day, paragraphs, plus-labels, prefix-chain, question-lines, quote-depth, signature-line, subject-words, to-locals, topic-label, topic-length, topic-rest, unique-tags, week-start
+  -line-after value
+    	include up to 100 lines after each hit
+  -line-any value
+    	require at least one of these line tests (repeat)
+  -line-before value
+    	include up to 100 lines before each hit
+  -line-count
+    	only return the ID and line counts
+  -line-exclude value
+    	remove lines, including context, matching any of these tests (repeat)
+  -line-fields value
+    	comma-separated excerpt fields (default number,text): bytes, characters, clean, compact, depth, digits, ending, first-number, first-word, indent, item, label, last-word, longest-word, marker, number, occurrences, offset, paragraph, questions, text, trailing, trimmed, value, words
+  -line-limit value
+    	excerpt lines per record, 1 to 500 (default 50)
+  -line-match value
+    	require each line test in --view excerpts (repeat)
+    	Markers: address, adjacent-repeat, after-signature, blank, brackets, bullet, caps, checked, comma-list, crlf, exclamation, fence, first, heading, indented, label, last, link, nested, non-ascii, number, numbered, paragraph-end, paragraph-start, parentheses, placeholder, postscript, question, quote-empty, quote-end, quote-start, quoted, repeat-copy, repeated, signature, tab, todo, trailing, unchecked, unterminated
+    	Use name=value: contains, exact, prefix, suffix, word, regex, clean-prefix, clean-exact, item-prefix, at, range, tail, paragraph, depth, indent, min-words, max-words, min-chars, max-chars, min-bytes
+  -line-offset value
+    	skip this many selected lines per record
+  -line-sort value
+    	order excerpts by number, text, characters, words or depth, prefix - for descending
+  -line-unique
+    	retain the first selected occurrence of each exact line
   -view string
-    	return a named view: ids, envelope, full, domains, addresses, lines, snippet, flags, metrics, body
+    	return a named view: ids, envelope, full, domains, addresses, lines, snippet, flags, metrics, body, excerpts
 
 Copy the full --draft-id from draft list, including any mailbox prefix.
 Use separate config and state files for simulations. Replace any sample IDs.

@@ -1,0 +1,19 @@
+{
+  "name": "mail_excerpts",
+  "argv": ["--json", "search", "messages", "--view", "excerpts", "--line-match", "word=fixture"],
+  "expected": {
+    "exitCode": 0,
+    "stateUnchanged": true,
+    "stdoutJson": {
+      "ok": true,
+      "data": {
+        "source": "local",
+        "total": 1,
+        "count": 1,
+        "view": "excerpts",
+        "rows": [{"id":"m_123","matches":1,"selected":1,"excerpts":[{"number":1,"text":"fixture"}]}]
+      }
+    },
+    "stderrEmpty": true
+  }
+}

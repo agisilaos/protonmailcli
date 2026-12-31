@@ -13,6 +13,7 @@ type Record struct {
 	cluster                          *cluster
 	ToUnparsed                       bool `json:"-"`
 	tagCount                         int
+	matchLines                       *lineIndex
 	statsCache                       *bodyStats
 	layoutCache                      *layoutStats
 	firstDomain                      string

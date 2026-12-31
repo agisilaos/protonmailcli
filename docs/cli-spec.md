@@ -379,6 +379,10 @@ ranking by a selected numeric `--group-fields` column.
 [Related mail](mail-clusters.md) adds `--cluster-by`, `--cluster-match`,
 `--keep` and cluster fields to searches and draft listings on both backends.
 
+[Body excerpts](mail-excerpts.md) support `--match has-line=TEST` on searches
+and draft lists. Use `--view excerpts` with line options to display selected
+lines on these commands and on individual message and draft reads.
+
 The following options apply to Bridge.
 See [validation order and pagination](imap-behavior.md#search-validation-order).
 

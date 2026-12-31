@@ -33,7 +33,7 @@ func (p *Plan) matches(r *Record) bool {
 }
 
 func (s Scope) keys() []string {
-	names := strings.Fields("to-is to-domain subject plus-to body subject-regex body-regex to-regex tag tag-regex has-link no-subject no-body max-line-over duplicate-to multi-domain min-tags undated min-to max-to min-bytes max-bytes weekday date-since date-before min-lines quoted")
+	names := strings.Fields("has-line to-is to-domain subject plus-to body subject-regex body-regex to-regex tag tag-regex has-link no-subject no-body max-line-over duplicate-to multi-domain min-tags undated min-to max-to min-bytes max-bytes weekday date-since date-before min-lines quoted")
 	if s.sender() {
 		names = append(names, strings.Fields("from-is participant from-domain from-name from-regex self-copy no-from external")...)
 	}
@@ -119,6 +119,9 @@ func (s Scope) compile(input string) (predicate, error) {
 	}
 	if value == "" {
 		return nil, fmt.Errorf("use %s=value with a nonempty value", key)
+	}
+	if key == "has-line" {
+		return hasLine(value)
 	}
 	if strings.HasSuffix(key, "-regex") {
 		re, err := regexp.Compile(value)

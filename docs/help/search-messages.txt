@@ -19,10 +19,34 @@ Usage of search:
     	retain one eligible row per cluster (default all rows): fewest-recipients, fewest-words, first-original, largest, latest-forward, latest-link, latest-question, latest-reply, latest-text, latest-untagged, least-quoted, most-domains, most-lines, most-questions, most-recipients, most-tags, most-words, newest, oldest, smallest
   -limit int
     	page size (1–500, omit for all local matches)
+  -line-after value
+    	include up to 100 lines after each hit
+  -line-any value
+    	require at least one of these line tests (repeat)
+  -line-before value
+    	include up to 100 lines before each hit
+  -line-count
+    	only return the ID and line counts
+  -line-exclude value
+    	remove lines, including context, matching any of these tests (repeat)
+  -line-fields value
+    	comma-separated excerpt fields (default number,text): bytes, characters, clean, compact, depth, digits, ending, first-number, first-word, indent, item, label, last-word, longest-word, marker, number, occurrences, offset, paragraph, questions, text, trailing, trimmed, value, words
+  -line-limit value
+    	excerpt lines per record, 1 to 500 (default 50)
+  -line-match value
+    	require each line test in --view excerpts (repeat)
+    	Markers: address, adjacent-repeat, after-signature, blank, brackets, bullet, caps, checked, comma-list, crlf, exclamation, fence, first, heading, indented, label, last, link, nested, non-ascii, number, numbered, paragraph-end, paragraph-start, parentheses, placeholder, postscript, question, quote-empty, quote-end, quote-start, quoted, repeat-copy, repeated, signature, tab, todo, trailing, unchecked, unterminated
+    	Use name=value: contains, exact, prefix, suffix, word, regex, clean-prefix, clean-exact, item-prefix, at, range, tail, paragraph, depth, indent, min-words, max-words, min-chars, max-chars, min-bytes
+  -line-offset value
+    	skip this many selected lines per record
+  -line-sort value
+    	order excerpts by number, text, characters, words or depth, prefix - for descending
+  -line-unique
+    	retain the first selected occurrence of each exact line
   -match value
     	require all repeated conditions on decoded mail before paging (To only, UTC dates)
     	Use a name alone: duplicate-to, external, forward-subject, has-code, has-link, has-list, has-question, has-signature, hierarchical-tag, mixed-endings, month-end, multi-domain, named-sender, nested-quote, no-body, no-from, no-subject, no-to, no-topic, numbered-list, placeholder, plus-to, quote-only, quoted, repeated-tag, reply-subject, same-domain-list, self-copy, stacked-subject, subject-number, subject-padding, tab-indent, todo-line, topic-caps, topic-exclamation, topic-label, topic-question, trailing-space, undated, weekend
-    	Use name=value: all-to-domain, body, body-prefix, body-regex, body-suffix, date-before, date-on, date-since, draft-id, from-domain, from-domain-tree, from-is, from-local, from-name, from-regex, hour-range, max-bytes, max-line-over, max-lines, max-tags, max-to, max-words, min-bytes, min-domains, min-lines, min-tags, min-to, min-words, participant, subject, subject-is, subject-over, subject-prefix, subject-regex, subject-suffix, tag, tag-prefix, tag-regex, to-domain, to-domain-tree, to-is, to-local, to-regex, topic-is, weekday, word
+    	Use name=value: all-to-domain, body, body-prefix, body-regex, body-suffix, date-before, date-on, date-since, draft-id, from-domain, from-domain-tree, from-is, from-local, from-name, from-regex, has-line, hour-range, max-bytes, max-line-over, max-lines, max-tags, max-to, max-words, min-bytes, min-domains, min-lines, min-tags, min-to, min-words, participant, subject, subject-is, subject-over, subject-prefix, subject-regex, subject-suffix, tag, tag-prefix, tag-regex, to-domain, to-domain-tree, to-is, to-local, to-regex, topic-is, weekday, word
     	Try --match 'subject=invoice' --sort=-date --view snippet
   -max-count int
     	only groups with at most this many records
@@ -37,7 +61,7 @@ Usage of search:
   -top int
     	return the first N groups after ordering
   -view string
-    	return a named view: ids, envelope, full, domains, addresses, lines, snippet, flags, metrics, body
+    	return a named view: ids, envelope, full, domains, addresses, lines, snippet, flags, metrics, body, excerpts
 
 Bridge searches INBOX unless you select another mailbox.
 Local --query matches subject, body and recipient addresses.

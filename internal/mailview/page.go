@@ -114,7 +114,9 @@ func (p *Plan) Run(records []Record, mailbox string) map[string]any {
 	for i := range records {
 		r := &records[i]
 		r.prepare(p.scope.Local)
-		if p.matches(r) {
+		matched := p.matches(r)
+		r.matchLines = nil // Release the filter index before scanning the next body.
+		if matched {
 			r.prepareOrder(p.order)
 			selected = append(selected, r)
 		}
@@ -159,7 +161,7 @@ func (p *Plan) Run(records []Record, mailbox string) map[string]any {
 }
 
 func (s Scope) views() []string {
-	keys := strings.Fields("ids envelope full domains addresses lines snippet flags metrics body")
+	keys := strings.Fields("ids envelope full domains addresses lines snippet flags metrics body excerpts")
 	if !s.Local {
 		keys = append(keys, "thread")
 	}
@@ -215,6 +217,8 @@ func snippet(body string) string {
 func (p *Plan) project(r *Record) map[string]any {
 	row := map[string]any{"id": r.ID}
 	switch p.view {
+	case "excerpts":
+		return p.excerpts.project(r)
 	case "domains":
 		row["toDomains"] = unique(r.domains)
 		if p.scope.sender() {
