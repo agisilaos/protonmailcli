@@ -34,11 +34,14 @@ func readMessage(raw messageReader, includeBody bool) (DraftMessage, error) {
 		return DraftMessage{}, err
 	}
 	to := []string{}
+	var toUnparsed bool
 	if v := m.Header.Get("To"); v != "" {
 		if list, err := mail.ParseAddressList(v); err == nil {
 			for _, a := range list {
 				to = append(to, a.Address)
 			}
+		} else {
+			toUnparsed = true
 		}
 	}
 	var body string
@@ -63,6 +66,7 @@ func readMessage(raw messageReader, includeBody bool) (DraftMessage, error) {
 	return DraftMessage{
 		From:       m.Header.Get("From"),
 		To:         to,
+		ToUnparsed: toUnparsed,
 		Subject:    subject,
 		Body:       body,
 		Date:       date,

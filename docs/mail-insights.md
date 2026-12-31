@@ -93,6 +93,11 @@ stripped topic when no label exists. A prefix path uses slash-separated
 `reply` and `forward` or `none`. Use the first To entry for
 `first-to-domain`, skipping the record if that address has no parsed domain.
 
+On Bridge the decoder uses the first To header. A nonempty header that
+fails address-list parsing gives `unparsed` and is excluded from `no-to`
+and `missing-to`. Its decoded To array stays empty. An absent header or
+a valid empty group has no recipients.
+
 Audience is `none` for no recipients, `unparsed` if any lacks a domain,
 then `one-domain` or `multiple-domains`. Duplicate status is `repeated`
 or `unique` even for an empty list. Signature status is `separator` or

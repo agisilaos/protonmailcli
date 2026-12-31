@@ -16,6 +16,7 @@ type DraftMessage struct {
 	Mailbox    string
 	From       string
 	To         []string
+	ToUnparsed bool `json:"-"`
 	Subject    string
 	Body       string
 	Date       time.Time

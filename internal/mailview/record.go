@@ -10,6 +10,7 @@ import (
 // Record contains only the fields available on read commands. Date is the
 // decoded Date header, local send time or local draft creation time.
 type Record struct {
+	ToUnparsed                       bool `json:"-"`
 	tagCount                         int
 	statsCache                       *bodyStats
 	layoutCache                      *layoutStats

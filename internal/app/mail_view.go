@@ -46,7 +46,7 @@ func (r commandRoute) imapView(items []bridge.DraftMessage, mailbox, since strin
 			continue
 		}
 		v := mailview.Record{
-			ID: imapMessageIDForMailbox(mailbox, m.UID), UID: m.UID, To: m.To, From: m.From,
+			ID: imapMessageIDForMailbox(mailbox, m.UID), UID: m.UID, To: m.To, ToUnparsed: m.ToUnparsed, From: m.From,
 			Subject: m.Subject, Body: m.Body, Date: m.Date, Flags: m.Flags,
 			MessageID: m.MessageID, InReplyTo: m.InReplyTo, References: m.References,
 		}

@@ -137,6 +137,8 @@ func (r *Record) plusLabels() []string {
 
 func (r *Record) audience() string {
 	switch {
+	case r.ToUnparsed:
+		return "unparsed"
 	case len(r.To) == 0:
 		return "none"
 	case len(r.domains) != len(r.To):
@@ -177,7 +179,7 @@ var layoutTests = map[string]predicate{
 	"tab-indent":       func(r *Record) bool { return r.layout().tab },
 	"trailing-space":   func(r *Record) bool { return r.layout().trailing },
 	"mixed-endings":    func(r *Record) bool { return r.layout().endings() == "mixed" },
-	"no-to":            func(r *Record) bool { return len(r.To) == 0 },
+	"no-to":            func(r *Record) bool { return len(r.To) == 0 && !r.ToUnparsed },
 	"same-domain-list": func(r *Record) bool { return r.audience() == "one-domain" && len(unique(r.recipients)) >= 2 },
 	"repeated-tag": func(r *Record) bool {
 		n := 0

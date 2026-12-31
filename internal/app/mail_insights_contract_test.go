@@ -61,3 +61,20 @@ func TestInsightBridge(t *testing.T) {
 		t.Fatal(cmds)
 	}
 }
+
+func TestInsightUnparsedRecipients(t *testing.T) {
+	srv := viewServer()
+	srv.raw = "From: Alex <alerts@example.invalid>\r\nTo: bad address\r\nSubject: Broken\r\n\r\nHi"
+	// UID 95 in the fixture has no To header at all.
+	args := imapCommandArgs(t, newWorkflowServer(t, srv))
+	for _, tc := range []struct{ cmd, path, want string }{
+		{"search messages --report audience --group-fields missing-to", "groups", `[{"key":"none","count":1,"missing-to":1},{"key":"unparsed","count":1,"missing-to":0}]`},
+		{"search messages --match no-to --view ids", "ids", `["imap:INBOX:95"]`},
+	} {
+		code, out := runWorkflow(t, append(args, strings.Fields(tc.cmd)...), "")
+		if code != 0 {
+			t.Fatal(code, out)
+		}
+		checkJSONPath(t, regressionData(t, out), tc.path, tc.want)
+	}
+}
