@@ -9,10 +9,9 @@ fetches the usual data. No links are opened.
 For example, try these commands with an existing local simulation.
 
 ```bash
-export PMAIL_USE_LOCAL_STATE=1
-./protonmailcli --json draft list --view excerpts --line-any placeholder --line-any unchecked
-./protonmailcli --json search messages --match has-line=question --view excerpts --line-match question --line-exclude quoted --line-before 1
-./protonmailcli --json search messages --view excerpts --line-match link --line-count
+PMAIL_USE_LOCAL_STATE=1 ./protonmailcli --json --no-input --config ./simulation.toml --state ./simulation.json draft list --view excerpts --line-any placeholder --line-any unchecked
+PMAIL_USE_LOCAL_STATE=1 ./protonmailcli --json --no-input --config ./simulation.toml --state ./simulation.json search messages --match has-line=question --view excerpts --line-match question --line-exclude quoted --line-before 1
+PMAIL_USE_LOCAL_STATE=1 ./protonmailcli --json --no-input --config ./simulation.toml --state ./simulation.json search messages --view excerpts --line-match link --line-count
 ```
 
 ## Selecting records and lines

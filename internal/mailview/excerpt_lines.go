@@ -111,7 +111,7 @@ type listItem struct{ kind, marker, text string }
 func (l bodyLine) item() listItem {
 	s := l.trim()
 	if len(s) > 2 && strings.ContainsAny(s[:1], "-+*") && s[1] == ' ' {
-		marker, rest := s[:1], strings.TrimSpace(s[2:])
+		marker, rest := s[:1], s[2:]
 		if len(rest) >= 3 && (len(rest) == 3 || rest[3] == ' ') {
 			kind := ""
 			switch rest[:3] {
@@ -124,7 +124,7 @@ func (l bodyLine) item() listItem {
 				return listItem{kind, marker + " " + rest[:3], strings.TrimSpace(rest[3:])}
 			}
 		}
-		return listItem{"bullet", marker, rest}
+		return listItem{"bullet", marker, strings.TrimSpace(rest)}
 	}
 	digits := len(s) - len(strings.TrimLeft(s, "0123456789"))
 	if digits > 0 && strings.HasPrefix(s[digits:], ". ") {

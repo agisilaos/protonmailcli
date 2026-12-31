@@ -34,3 +34,12 @@ func TestExcerptEdges(t *testing.T) {
 		t.Fatal("past end")
 	}
 }
+
+func TestExcerptCheckboxSpacing(t *testing.T) {
+	for _, s := range []string{"-  [x] Done", "+ \t[ ] Later", "*  [X]"} {
+		l := indexBody(s).at(0)
+		if l.item().kind != "bullet" || !strings.HasPrefix(l.item().text, "[") {
+			t.Errorf("%q parsed as %+v", s, l.item())
+		}
+	}
+}
