@@ -135,7 +135,7 @@ func (b bodyReport) scanURLs(body string, values []contribution, keys reportKeys
 		case "url-port":
 			keys.add(strconv.Itoa(l.effective))
 		case "url-extension":
-			if utf8.ValidString(l.filename) {
+			if l.extension != "" && utf8.ValidString(l.filename[len(l.stem)+1:]) {
 				keys.add(Fold(l.extension))
 			}
 		case "url-filename":
