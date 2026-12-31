@@ -133,8 +133,11 @@ an empty body in `ascii`. All calendar keys skip undated mail and use UTC.
 Select additional comma-separated `--group-fields` with any grouped
 report. Set `--group-order` to any selected numeric field to rank the
 largest values first with ascending lexical key ties. The existing
-`count` and `key` orders still work. Date fields `first` and `last` cannot
-rank groups. Count limits apply before ordering and `--top` applies last.
+`count` and `key` orders still work. Selected `first` and `last` dates require
+an explicit `asc:` or `desc:` prefix, such as `--group-order desc:last`.
+Missing dates sort last. See [group filters and ordering](mail-rollups.md)
+for additional metrics and comparisons. Count limits and group filters
+apply before ordering and `--top` applies last.
 Each group uses the whole message for its metrics, even when only one
 recipient or tag placed it there. Distinct dates skip undated records.
 Distinct topics and recipient comparisons ignore case. The unquoted line
