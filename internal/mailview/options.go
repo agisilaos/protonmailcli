@@ -17,6 +17,7 @@ type Scope struct {
 func (s Scope) sender() bool { return !s.Local || !s.Drafts }
 
 type Options struct {
+	links                      linkOptions
 	excerpts                   excerptOptions
 	clusters                   clusterOptions
 	scope                      Scope
@@ -42,7 +43,7 @@ func (s Scope) conditionHelp() string {
 }
 
 func Bind(fs *flag.FlagSet, s Scope) *Options {
-	o := &Options{scope: s, excerpts: bindExcerpts(fs)}
+	o := &Options{scope: s, excerpts: bindExcerpts(fs), links: bindLinks(fs)}
 	fs.StringVar(&o.view, "view", "", "return a named view: "+strings.Join(s.views(), ", "))
 	fs.StringVar(&o.fields, "fields", "", "return only comma-separated fields: "+strings.Join(s.fields(), ", "))
 	if s.Single {
@@ -71,6 +72,7 @@ func Bind(fs *flag.FlagSet, s Scope) *Options {
 
 // Plan is immutable after validation. A nil plan keeps the original response.
 type Plan struct {
+	links                                *linkPlan
 	excerpts                             *excerptPlan
 	clusters                             *clusterPlan
 	scope                                Scope
@@ -88,7 +90,7 @@ func (o *Options) Compile(fs *flag.FlagSet) (*Plan, error) {
 	set := map[string]bool{}
 	fs.Visit(func(f *flag.Flag) { set[f.Name] = true })
 	s := o.scope
-	active := len(o.excerpts) > 0 || set["cluster-by"] || set["cluster-match"] || set["keep"] || len(o.all)+len(o.anyOf)+len(o.excluded) > 0 || set["view"] || set["fields"] || set["sort"] || set["top"] || set["min-count"] || set["report"] || set["group-order"] || set["group-fields"] || set["max-count"]
+	active := len(o.links) > 0 || len(o.excerpts) > 0 || set["cluster-by"] || set["cluster-match"] || set["keep"] || len(o.all)+len(o.anyOf)+len(o.excluded) > 0 || set["view"] || set["fields"] || set["sort"] || set["top"] || set["min-count"] || set["report"] || set["group-order"] || set["group-fields"] || set["max-count"]
 	if !active && !(s.Local && (set["limit"] || set["cursor"] || s.DraftList && set["query"])) {
 		return nil, nil
 	}
@@ -133,6 +135,10 @@ func (o *Options) Compile(fs *flag.FlagSet) (*Plan, error) {
 		return nil, err
 	}
 	p.excerpts = excerpts
+	p.links, err = o.links.compile(p.view)
+	if err != nil {
+		return nil, err
+	}
 	if set["fields"] {
 		p.view = "fields"
 		valid := s.fields()

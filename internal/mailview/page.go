@@ -161,7 +161,7 @@ func (p *Plan) Run(records []Record, mailbox string) map[string]any {
 }
 
 func (s Scope) views() []string {
-	keys := strings.Fields("ids envelope full domains addresses lines snippet flags metrics body excerpts")
+	keys := strings.Fields("ids envelope full domains addresses lines snippet flags metrics body excerpts links")
 	if !s.Local {
 		keys = append(keys, "thread")
 	}
@@ -217,6 +217,8 @@ func snippet(body string) string {
 func (p *Plan) project(r *Record) map[string]any {
 	row := map[string]any{"id": r.ID}
 	switch p.view {
+	case "links":
+		return p.links.project(r)
 	case "excerpts":
 		return p.excerpts.project(r)
 	case "domains":

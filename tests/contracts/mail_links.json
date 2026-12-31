@@ -1,0 +1,19 @@
+{
+  "name": "mail_links",
+  "argv": ["--json", "search", "messages", "--view", "links"],
+  "expected": {
+    "exitCode": 0,
+    "stateUnchanged": true,
+    "stdoutJson": {
+      "ok": true,
+      "data": {
+        "source": "local",
+        "total": 1,
+        "count": 1,
+        "view": "links",
+        "rows": [{"id":"m_123","matches":0,"selected":0,"links":[]}]
+      }
+    },
+    "stderrEmpty": true
+  }
+}

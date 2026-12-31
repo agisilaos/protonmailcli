@@ -27,8 +27,28 @@ Usage of draft get:
     	order excerpts by number, text, characters, words or depth, prefix - for descending
   -line-unique
     	retain the first selected occurrence of each exact line
+  -link-any value
+    	require at least one of these URL tests (repeat)
+  -link-count
+    	only return IDs and link counts
+  -link-exclude value
+    	remove links matching any of these URL tests (repeat)
+  -link-fields value
+    	comma-separated link fields (default line,host, full URLs can expose private data): authority, base, column, decoded-path, depth, directory, effective-port, extension, filename, first-segment, fragment, host, keys, last-segment, length, line, offset, origin, pairs, path, port, position, query, query-count, quoted, scheme, segments, stem, url, values
+  -link-limit value
+    	maximum links per record, 1 to 500 (default 50)
+  -link-match value
+    	require each URL test in --view links (repeat, no links opened)
+    	Markers: campaign, custom-port, directory, empty-value, escaped-path, escaped-query, explicit-port, extension, fragment, http, https, ip, ipv4, ipv6, multi-key, no-port, query, quoted, repeated-key, root
+    	Use name=value: host, domain, host-prefix, port, path, path-prefix, path-contains, extension-is, filename, query-key, query-value, fragment-is, line, min-depth, min-length, max-length, regex, segment, key-prefix, origin, path-suffix, host-contains, max-depth, min-params, max-params, after-line, before-line, stem, first-segment, param
+  -link-offset value
+    	skip selected links per record
+  -link-sort value
+    	sort links by position, host, path, length, depth, port or params, prefix - for descending
+  -link-unique value
+    	retain the first match per url, host, origin or base
   -view string
-    	return a named view: ids, envelope, full, domains, addresses, lines, snippet, flags, metrics, body, excerpts
+    	return a named view: ids, envelope, full, domains, addresses, lines, snippet, flags, metrics, body, excerpts, links
 
 Copy the full --draft-id from draft list, including any mailbox prefix.
 Use separate config and state files for simulations. Replace any sample IDs.

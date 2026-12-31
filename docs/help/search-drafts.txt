@@ -43,10 +43,30 @@ Usage of search:
     	order excerpts by number, text, characters, words or depth, prefix - for descending
   -line-unique
     	retain the first selected occurrence of each exact line
+  -link-any value
+    	require at least one of these URL tests (repeat)
+  -link-count
+    	only return IDs and link counts
+  -link-exclude value
+    	remove links matching any of these URL tests (repeat)
+  -link-fields value
+    	comma-separated link fields (default line,host, full URLs can expose private data): authority, base, column, decoded-path, depth, directory, effective-port, extension, filename, first-segment, fragment, host, keys, last-segment, length, line, offset, origin, pairs, path, port, position, query, query-count, quoted, scheme, segments, stem, url, values
+  -link-limit value
+    	maximum links per record, 1 to 500 (default 50)
+  -link-match value
+    	require each URL test in --view links (repeat, no links opened)
+    	Markers: campaign, custom-port, directory, empty-value, escaped-path, escaped-query, explicit-port, extension, fragment, http, https, ip, ipv4, ipv6, multi-key, no-port, query, quoted, repeated-key, root
+    	Use name=value: host, domain, host-prefix, port, path, path-prefix, path-contains, extension-is, filename, query-key, query-value, fragment-is, line, min-depth, min-length, max-length, regex, segment, key-prefix, origin, path-suffix, host-contains, max-depth, min-params, max-params, after-line, before-line, stem, first-segment, param
+  -link-offset value
+    	skip selected links per record
+  -link-sort value
+    	sort links by position, host, path, length, depth, port or params, prefix - for descending
+  -link-unique value
+    	retain the first match per url, host, origin or base
   -match value
     	require all repeated conditions on decoded mail before paging (To only, UTC dates)
     	Use a name alone: changed-after-send, duplicate-to, edited, forward-subject, has-code, has-link, has-list, has-question, has-signature, hierarchical-tag, mixed-endings, month-end, multi-domain, nested-quote, no-body, no-subject, no-to, no-topic, numbered-list, placeholder, plus-to, quote-only, quoted, repeated-tag, reply-subject, same-domain-list, stacked-subject, subject-number, subject-padding, tab-indent, todo-line, topic-caps, topic-exclamation, topic-label, topic-question, trailing-space, undated, weekend
-    	Use name=value: all-to-domain, body, body-prefix, body-regex, body-suffix, date-before, date-on, date-since, has-line, hour-range, max-bytes, max-line-over, max-lines, max-tags, max-to, max-words, min-bytes, min-domains, min-lines, min-tags, min-to, min-words, sent-since, subject, subject-is, subject-over, subject-prefix, subject-regex, subject-suffix, tag, tag-prefix, tag-regex, to-domain, to-domain-tree, to-is, to-local, to-regex, topic-is, updated-before, updated-since, weekday, word
+    	Use name=value: all-to-domain, body, body-prefix, body-regex, body-suffix, date-before, date-on, date-since, has-line, has-url, hour-range, max-bytes, max-line-over, max-lines, max-tags, max-to, max-words, min-bytes, min-domains, min-lines, min-tags, min-to, min-words, sent-since, subject, subject-is, subject-over, subject-prefix, subject-regex, subject-suffix, tag, tag-prefix, tag-regex, to-domain, to-domain-tree, to-is, to-local, to-regex, topic-is, updated-before, updated-since, weekday, word
     	Try --match 'subject=invoice' --sort=-date --view snippet
   -max-count int
     	only groups with at most this many records
@@ -61,7 +81,7 @@ Usage of search:
   -top int
     	return the first N groups after ordering
   -view string
-    	return a named view: ids, envelope, full, domains, addresses, lines, snippet, flags, metrics, body, excerpts
+    	return a named view: ids, envelope, full, domains, addresses, lines, snippet, flags, metrics, body, excerpts, links
 
 Search saved drafts. Bridge discovers the Drafts mailbox automatically.
 The --mailbox option belongs to search messages only.

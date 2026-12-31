@@ -107,6 +107,7 @@ also opt in. In JSON, `data` contains `source` (`imap` or `local`), Bridge
 | `envelope` (default) | ID, date, subject, To and From where available |
 | `ids` | A string array at `data.ids` instead of rows |
 | `full` | All original record fields, including decoded body. Computed columns require `--fields` |
+| [`links`](mail-links.md) | ID, selected web links and counts |
 | [`excerpts`](mail-excerpts.md) | ID, selected body lines, individual line numbers and counts |
 | `body`, `lines` | ID and decoded text or a line array |
 | `snippet` | ID, subject and up to 120 Unicode code points with whitespace collapsed, followed by an ellipsis if truncated |
