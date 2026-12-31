@@ -36,6 +36,10 @@ func TestRollupKeys(t *testing.T) {
 	}{
 		{"url-key", "https://a/?a:b=1&bad%FF=2", []string{"a:b"}},
 		{"url-host", "https://ΟΣ.example/ https://ος.example/", []string{"οσ.example"}},
+		{"url-host", "https://bad\xff.invalid/a", nil},
+		{"url-origin", "https://bad\xff.invalid:443/a", nil},
+		{"url-host-count", "https://bad\xff.invalid/a https://good.invalid/b", []string{"1"}},
+		{"url-host", "https://valid.invalid/bad\xff", []string{"valid.invalid"}},
 		{"url-filename", "https://example.invalid/abc\xff", nil},
 		{"url-section", "https://example.invalid/abc\xff/ok", nil},
 		{"line-repeat", "same\nx\nsame", []string{"separated"}},

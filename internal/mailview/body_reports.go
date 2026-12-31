@@ -104,7 +104,10 @@ func (b bodyReport) scanURLs(body string, values []contribution, keys reportKeys
 		params += len(l.pairs)
 		depth = max(depth, len(l.segments))
 		peak = max(peak, len(l.pairs))
-		if needHosts {
+		// Inspect the original authority before lowercasing can replace invalid
+		// bytes. A malformed path does not disqualify an otherwise usable host.
+		validHost := utf8.ValidString(l.base[:len(l.base)-len(l.path)])
+		if needHosts && validHost {
 			hosts[Fold(l.host)] = true
 		}
 		if b.needs("url-repeats") {
@@ -120,9 +123,13 @@ func (b bodyReport) scanURLs(body string, values []contribution, keys reportKeys
 		}
 		switch b.report {
 		case "url-host":
-			keys.add(Fold(l.host))
+			if validHost {
+				keys.add(Fold(l.host))
+			}
 		case "url-origin":
-			keys.add(Fold(l.origin))
+			if validHost {
+				keys.add(Fold(l.origin))
+			}
 		case "url-scheme":
 			keys.add(l.scheme)
 		case "url-port":

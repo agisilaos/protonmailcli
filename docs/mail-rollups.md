@@ -67,7 +67,9 @@ Numeric tests accept `count` and numeric columns selected in
 
 URL hosts, origins and extensions use Unicode case folding. Explicit ports
 remain in origins. Paths retain escapes and case. Query names are decoded
-and case sensitive. Body report keys with invalid UTF-8 are skipped. Line labels
+and case sensitive. Body report keys with invalid UTF-8 are skipped.
+Host and origin keys and distinct host counts require valid UTF-8 in the
+original authority. A malformed path does not remove a valid host. Line labels
 preserve case. Quote depth starts at one. Lists include task boxes as
 bullets. Volume bands are `0`, `1`, `2-5`, `6-10` and `11+`.
 Task status is `none`, `open`, `closed` or `mixed`. Repeat status is
