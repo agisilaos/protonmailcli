@@ -27,7 +27,7 @@ type Options struct {
 func (s Scope) conditionHelp() string {
 	var names, values []string
 	for _, key := range s.keys() {
-		if _, ok := switches[key]; ok {
+		if switches[key] != nil || layoutTests[key] != nil {
 			names = append(names, key)
 		} else {
 			values = append(values, key)
@@ -60,8 +60,8 @@ func Bind(fs *flag.FlagSet, s Scope) *Options {
 	fs.StringVar(&o.report, "report", "", "summarize all matches instead of paging: "+strings.Join(s.reports(), ", "))
 	fs.IntVar(&o.top, "top", 0, "return the first N groups after ordering")
 	fs.IntVar(&o.maximum, "max-count", 0, "only groups with at most this many records")
-	fs.StringVar(&o.groupOrder, "group-order", "count", "order groups by count (descending) or key (ascending)")
-	fs.StringVar(&o.groupFields, "group-fields", "", "additional comma-separated group totals and dates: "+strings.Join(strings.Fields(groupColumns), ", "))
+	fs.StringVar(&o.groupOrder, "group-order", "count", "order groups by count or a selected numeric group field (descending), or key (ascending)")
+	fs.StringVar(&o.groupFields, "group-fields", "", "additional comma-separated group totals and dates: "+strings.Join(groupColumns(), ", "))
 	fs.IntVar(&o.minimum, "min-count", 1, "only groups with at least this many records")
 	return o
 }
@@ -75,6 +75,7 @@ type Plan struct {
 	fields                               []string
 	top, minimum, offset, limit, maximum int
 	byKey                                bool
+	groupRank                            int
 	groupFields                          []string
 }
 

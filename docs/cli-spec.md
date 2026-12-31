@@ -373,6 +373,9 @@ Both backends support [mail views and reports](mail-views.md) with
 `--min-count`, `--max-count`, `--group-order`, `--group-fields` and `--top`. These opt into a separate result shape. Local
 search also supports `--query`, `--limit` and `--cursor`.
 
+[Mail inspection](mail-insights.md) includes text layout, calendar groups and
+ranking by a selected numeric `--group-fields` column.
+
 The following options apply to Bridge.
 See [validation order and pagination](imap-behavior.md#search-validation-order).
 

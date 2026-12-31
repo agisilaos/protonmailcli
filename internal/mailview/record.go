@@ -12,6 +12,8 @@ import (
 type Record struct {
 	tagCount                         int
 	statsCache                       *bodyStats
+	layoutCache                      *layoutStats
+	firstDomain                      string
 	locals                           []string
 	sortText                         string
 	sortNumber                       int
@@ -29,6 +31,8 @@ func (r *Record) prepare(local bool) {
 	// without removing any raw tag from a projected record.
 	r.tagCount = 0
 	r.statsCache = nil
+	r.layoutCache = nil
+	r.firstDomain = ""
 	r.locals = nil
 	for _, tag := range unique(r.Tags) {
 		if tag != "" {
@@ -43,7 +47,7 @@ func (r *Record) prepare(local bool) {
 	}
 	// Bridge already parsed To. Re-parsing its unquoted local parts
 	// would lose addresses such as "Crew A"@example.invalid.
-	for _, addr := range r.To {
+	for i, addr := range r.To {
 		if local {
 			parsed, err := mail.ParseAddress(addr)
 			if err != nil {
@@ -54,6 +58,9 @@ func (r *Record) prepare(local bool) {
 		}
 		r.recipients = append(r.recipients, addr)
 		if d := addressDomain(addr); d != "" {
+			if i == 0 {
+				r.firstDomain = d
+			}
 			r.domains = append(r.domains, d)
 			r.locals = append(r.locals, localPart(addr))
 		}

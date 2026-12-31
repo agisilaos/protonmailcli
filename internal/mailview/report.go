@@ -15,7 +15,7 @@ func (s Scope) reports() []string {
 	if !s.Local {
 		names = append(names, "flag", "thread")
 	}
-	return names
+	return append(names, strings.Fields(insightReports)...)
 }
 
 type group struct {
@@ -52,17 +52,21 @@ func (p *Plan) summarize(data map[string]any, records []*Record) {
 		return
 	}
 	counts := map[string]int{}
-	extras := map[string]*aggregate{}
+	extras := map[string]groupTotals{}
+	values := make([]contribution, len(p.groupFields))
 	for _, m := range records {
 		seen := map[string]bool{}
+		m.measure(p.groupFields, values)
 		for _, key := range m.groupKeys(p.report) {
 			if key != "" && !seen[key] {
 				counts[key]++
 				if len(p.groupFields) > 0 {
 					if extras[key] == nil {
-						extras[key] = &aggregate{}
+						extras[key] = make(groupTotals, len(p.groupFields))
 					}
-					extras[key].add(m, p.groupFields)
+					for i, name := range p.groupFields {
+						extras[key][i].add(name, values[i], m.Date, counts[key] == 1)
+					}
 				}
 				seen[key] = true
 			}
@@ -75,7 +79,11 @@ func (p *Plan) summarize(data map[string]any, records []*Record) {
 		}
 	}
 	slices.SortFunc(groups, func(a, b group) int {
-		if !p.byKey && a.Count != b.Count {
+		if len(p.groupFields) > 0 && p.groupRank >= 0 {
+			if diff := cmp.Compare(extras[b.Key][p.groupRank].number, extras[a.Key][p.groupRank].number); diff != 0 {
+				return diff
+			}
+		} else if !p.byKey && a.Count != b.Count {
 			return cmp.Compare(b.Count, a.Count)
 		}
 		return strings.Compare(a.Key, b.Key)
@@ -97,6 +105,12 @@ func (p *Plan) summarize(data map[string]any, records []*Record) {
 func (r *Record) groupKeys(report string) []string {
 	var keys []string
 	switch report {
+	case "tag-root", "tag-leaf":
+		return r.tagParts(report == "tag-leaf")
+	case "plus-label":
+		for _, label := range r.plusLabels() {
+			keys = append(keys, Fold(label))
+		}
 	case "recipient-local":
 		for _, local := range r.locals {
 			keys = append(keys, Fold(local))

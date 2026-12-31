@@ -24,6 +24,9 @@ The CLI applies the inclusive `--since-id` bound and decoded conditions
 before counting, reporting or paging. Matching and reading never mark mail
 as read. Local mode uses the selected state file and needs no Bridge.
 
+See [Inspect and rank mail](mail-insights.md) for additional conditions,
+fields, groups and metrics, including ranking groups by a numeric field.
+
 ## Combine conditions
 
 Repeat `--match` for requirements that must all hold. Repeat `--any` to
@@ -224,7 +227,8 @@ Use any of these grouping keys with `--report`.
 
 For any grouped report, apply `--min-count` and `--max-count` inclusively,
 then `--group-order count` (default) or `--group-order key` (ascending text,
-including numeric keys), then `--top`. Maximum must be at least minimum.
+including numeric keys) or a selected numeric group field (descending),
+then `--top`. Maximum must be at least minimum.
 Use positive decimal integers without leading zeros for `--limit`, `--top`,
 `--min-count` and `--max-count`. These flags follow Go integer syntax, so
 `010` means eight. Numeric conditions inside `--match` use decimal only.

@@ -45,6 +45,9 @@ func (s Scope) keys() []string {
 		names = append(names, "draft-id")
 	}
 	names = append(names, s.analysisKeys()...)
+	for key := range layoutTests {
+		names = append(names, key)
+	}
 	slices.Sort(names)
 	return names
 }
@@ -104,7 +107,11 @@ func (s Scope) compile(input string) (predicate, error) {
 	if !slices.Contains(s.keys(), key) {
 		return nil, fmt.Errorf("unknown or unavailable condition %q", key)
 	}
-	if test, ok := switches[key]; ok {
+	test := switches[key]
+	if test == nil {
+		test = layoutTests[key]
+	}
+	if test != nil {
 		if provided {
 			return nil, fmt.Errorf("%s takes no value", key)
 		}

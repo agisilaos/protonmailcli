@@ -5,13 +5,11 @@ import (
 	"slices"
 	"strconv"
 	"strings"
-	"time"
 	"unicode/utf8"
 )
 
-const groupColumns = "bytes words recipients first last max-bytes quoted-lines missing-subject"
-
 func (p *Plan) configureGroups(o *Options, set map[string]bool) error {
+	p.groupRank = -1
 	if !set["max-count"] && !set["group-order"] && !set["group-fields"] {
 		return nil
 	}
@@ -22,18 +20,21 @@ func (p *Plan) configureGroups(o *Options, set map[string]bool) error {
 		return fmt.Errorf("--max-count must be at least --min-count")
 	}
 	p.maximum = o.maximum
-	if o.groupOrder != "key" && o.groupOrder != "count" {
-		return fmt.Errorf("--group-order needs count or key")
-	}
 	p.byKey = o.groupOrder == "key"
 	if set["group-fields"] {
-		valid := strings.Fields(groupColumns)
+		valid := groupColumns()
 		for key := range strings.SplitSeq(o.groupFields, ",") {
 			key = strings.TrimSpace(key)
 			if !slices.Contains(valid, key) || slices.Contains(p.groupFields, key) {
 				return fmt.Errorf("unknown or repeated group field %q", key)
 			}
 			p.groupFields = append(p.groupFields, key)
+		}
+	}
+	if !p.byKey && o.groupOrder != "count" {
+		p.groupRank = slices.Index(p.groupFields, o.groupOrder)
+		if p.groupRank < 0 || o.groupOrder == "first" || o.groupOrder == "last" {
+			return fmt.Errorf("--group-order needs count, key or a selected numeric group field")
 		}
 	}
 	return nil
@@ -88,64 +89,8 @@ func (r *Record) analysisGroup(key string) string {
 	case "sender-local":
 		return Fold(localPart(r.sender))
 	}
-	return r.calendar(key)
-}
-
-type aggregate struct {
-	bytes, words, recipients, largest, quoted, blank int64
-	first, last                                      time.Time
-}
-
-func (a *aggregate) add(r *Record, fields []string) {
-	for _, key := range fields {
-		switch key {
-		case "bytes":
-			a.bytes += int64(len(r.Body))
-		case "words":
-			a.words += int64(r.stats().words)
-		case "recipients":
-			a.recipients += int64(len(r.To))
-		case "first":
-			if !r.Date.IsZero() && (a.first.IsZero() || r.Date.Before(a.first)) {
-				a.first = r.Date
-			}
-		case "last":
-			if !r.Date.IsZero() && (a.last.IsZero() || r.Date.After(a.last)) {
-				a.last = r.Date
-			}
-		case "max-bytes":
-			a.largest = max(a.largest, int64(len(r.Body)))
-		case "quoted-lines":
-			a.quoted += int64(r.stats().quoted)
-		case "missing-subject":
-			if strings.TrimSpace(r.Subject) == "" {
-				a.blank++
-			}
-		}
+	if val := r.calendar(key); val != "" {
+		return val
 	}
-}
-
-func (a *aggregate) row(g group, fields []string) map[string]any {
-	result := map[string]any{"key": g.Key, "count": g.Count}
-	for _, key := range fields {
-		switch key {
-		case "bytes":
-			result[key] = a.bytes
-		case "words":
-			result[key] = a.words
-		case "recipients":
-			result[key] = a.recipients
-		case "first":
-			result[key] = stamp(a.first)
-		case "last":
-			result[key] = stamp(a.last)
-		case "max-bytes":
-			result[key] = a.largest
-		case "quoted-lines":
-			result[key] = a.quoted
-		case "missing-subject":
-			result[key] = a.blank
-		}
-	}
-	return result
+	return r.insightGroup(key)
 }

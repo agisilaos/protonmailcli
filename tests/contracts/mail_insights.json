@@ -1,0 +1,18 @@
+{
+  "name": "mail_insights",
+  "argv": ["--json", "search", "messages", "--report", "audience", "--group-fields", "active-days,topics,max-words,min-bytes", "--group-order", "max-words"],
+  "expected": {
+    "exitCode": 0,
+    "stateUnchanged": true,
+    "stdoutJson": {
+      "ok": true,
+      "data": {
+        "source": "local",
+        "total": 1,
+        "report": "audience",
+        "groups": [{"key":"one-domain","count":1,"active-days":1,"topics":1,"max-words":1,"min-bytes":7}]
+      }
+    },
+    "stderrEmpty": true
+  }
+}

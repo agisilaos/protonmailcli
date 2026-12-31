@@ -2,6 +2,7 @@ package mailview
 
 import (
 	"fmt"
+	"maps"
 	"slices"
 	"strconv"
 	"strings"
@@ -106,10 +107,13 @@ func (s Scope) columns() []string {
 	if s.sender() {
 		names = append(names, "sender-local", "sender-name", "sender-domain")
 	}
-	return names
+	return append(names, slices.Sorted(maps.Keys(insightColumns))...)
 }
 
 func (r *Record) derived(key string) any {
+	if f := insightColumns[key]; f != nil {
+		return f(r)
+	}
 	switch key {
 	case "topic":
 		return r.topic()

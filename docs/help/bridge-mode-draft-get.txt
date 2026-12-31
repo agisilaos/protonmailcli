@@ -2,7 +2,7 @@ Usage of draft get:
   -draft-id string
     	draft id
   -fields string
-    	return only comma-separated fields: id, date, to, subject, tags, body, from, uid, flags, message-id, in-reply-to, references, topic, subject-length, snippet, first-line, last-line, words, lines, bytes, characters, longest-line, blank-lines, quoted-lines, distinct-to, to-domains, domain-count, tag-count, date-day, date-hour, weekday, iso-week, quarter, unix, sender-local, sender-name, sender-domain
+    	return only comma-separated fields: id, date, to, subject, tags, body, from, uid, flags, message-id, in-reply-to, references, topic, subject-length, snippet, first-line, last-line, words, lines, bytes, characters, longest-line, blank-lines, quoted-lines, distinct-to, to-domains, domain-count, tag-count, date-day, date-hour, weekday, iso-week, quarter, unix, sender-local, sender-name, sender-domain, bullet-lines, first-token, first-unquoted, last-token, last-unquoted, longest-word, minute-of-day, paragraphs, plus-labels, prefix-chain, question-lines, quote-depth, signature-line, subject-words, to-locals, topic-label, topic-length, topic-rest, unique-tags, week-start
   -view string
     	return a named view: ids, envelope, full, domains, addresses, lines, snippet, flags, metrics, body, thread
 
