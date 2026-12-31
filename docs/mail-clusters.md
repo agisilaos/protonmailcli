@@ -53,6 +53,9 @@ empty strings. A complete To list has at least one entry and a parsed
 domain for each. Audience and recipient domain keys require complete lists.
 A sender key requires a parsed From address.
 
+The examples in the following table assume `--keep newest`. Omit that
+option to see every member, including undated rows with a usable key.
+
 | Name | Use |
 | --- | --- |
 | `subject` | Keep the latest copy of each exact subject |
@@ -97,7 +100,7 @@ HTTP or HTTPS markers. Question checks use a literal question mark.
 
 | Name | Use |
 | --- | --- |
-| `newest` | Retain the latest dated member of each repeated topic |
+| `newest` | Retain the latest dated member of each cluster |
 | `oldest` | Recover the earliest dated member |
 | `largest` | Locate the largest body in bytes |
 | `smallest` | Locate the shortest body in bytes |
