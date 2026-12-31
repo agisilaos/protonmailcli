@@ -52,7 +52,7 @@ var measures = map[string]measure{
 	"replies":            countWhere(switches["reply-subject"]),
 	"forwards":           countWhere(switches["forward-subject"]),
 	"multi-domain":       countWhere(switches["multi-domain"]),
-	"plus-addressed":     countWhere(switches["plus-to"]),
+	"plus-addressed":     countWhere(func(r *Record) bool { return len(r.plusLabels()) > 0 }),
 	"with-links":         countWhere(switches["has-link"]),
 	"with-questions":     countWhere(switches["has-question"]),
 	"with-lists":         countWhere(switches["has-list"]),

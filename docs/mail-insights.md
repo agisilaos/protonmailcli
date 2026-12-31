@@ -140,6 +140,11 @@ recipient or tag placed it there. Distinct dates skip undated records.
 Distinct topics and recipient comparisons ignore case. The unquoted line
 count includes signatures and any indented quotations.
 
+For consistency with `plus-labels`, `plus-addressed` requires a parsed
+address and a nonempty suffix. The existing `plus-to` filter also accepts
+an empty suffix and can match raw text before the last @ when a local
+address fails to parse. This can yield more hits than the metric counts.
+
 | Name | Meaning |
 | --- | --- |
 | `lines` | Sum body lines across each group |
@@ -169,7 +174,7 @@ count includes signatures and any indented quotations.
 | `replies` | Count subjects starting with a reply prefix |
 | `forwards` | Count subjects starting with a forward prefix |
 | `multi-domain` | Count messages spanning multiple recipient domains |
-| `plus-addressed` | Count messages with plus addressing in To |
+| `plus-addressed` | Count messages with a nonempty plus suffix in a parsed To local part |
 | `with-links` | Count messages containing HTTP or HTTPS markers |
 | `with-questions` | Count messages containing body question marks |
 | `with-lists` | Count messages containing bullet markers including quoted lists |

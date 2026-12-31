@@ -74,3 +74,19 @@ func TestHierarchyIgnoresEmptySegments(t *testing.T) {
 		}
 	}
 }
+
+func TestPlusAddressMetricUsesParsedSuffix(t *testing.T) {
+	for address, want := range map[string]int{
+		"A+B <user@example.org":       0,
+		"A+B <user@example.org>":      0,
+		"user+@example.org":           0,
+		"user+blue@example.org":       1,
+		"user+blue@example.org (A+B)": 1,
+	} {
+		r := Record{To: []string{address}}
+		r.prepare(true)
+		if got := measures["plus-addressed"](&r); got != want {
+			t.Errorf("%q got %d want %d", address, got, want)
+		}
+	}
+}
