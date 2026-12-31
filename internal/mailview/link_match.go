@@ -87,7 +87,7 @@ func compileLink(spec string) (linkTest, error) {
 			return nil, fmt.Errorf("link %s: %w", k, err)
 		}
 	}
-	lower := strings.ToLower(v)
+	folded := Fold(strings.ToLower(v))
 	switch k {
 	case "regex":
 		re, err := regexp.Compile(v)
@@ -102,13 +102,13 @@ func compileLink(spec string) (linkTest, error) {
 		}
 		return func(l *webLink) bool { return slices.Contains(l.pairs, [2]string{key, value}) }, nil
 	case "host":
-		return func(l *webLink) bool { return l.host == lower }, nil
+		return func(l *webLink) bool { return Fold(l.host) == folded }, nil
 	case "domain":
 		return func(l *webLink) bool {
-			return l.host == lower || (!l.ip.IsValid() && strings.HasSuffix(l.host, "."+lower))
+			return Fold(l.host) == folded || (!l.ip.IsValid() && strings.HasSuffix(Fold(l.host), "."+folded))
 		}, nil
 	case "host-prefix":
-		return func(l *webLink) bool { return strings.HasPrefix(l.host, lower) }, nil
+		return func(l *webLink) bool { return strings.HasPrefix(Fold(l.host), folded) }, nil
 	case "port":
 		if n == 0 || n > 65535 {
 			return nil, fmt.Errorf("port must be 1 to 65535")
@@ -121,7 +121,7 @@ func compileLink(spec string) (linkTest, error) {
 	case "path-contains":
 		return func(l *webLink) bool { return strings.Contains(l.path, v) }, nil
 	case "extension-is":
-		return func(l *webLink) bool { return l.extension == lower }, nil
+		return func(l *webLink) bool { return Fold(l.extension) == folded }, nil
 	case "filename":
 		return func(l *webLink) bool { return l.filename == v }, nil
 	case "query-key":
@@ -146,11 +146,11 @@ func compileLink(spec string) (linkTest, error) {
 	case "key-prefix":
 		return func(l *webLink) bool { return l.keyPrefix(v) }, nil
 	case "origin":
-		return func(l *webLink) bool { return l.origin == lower }, nil
+		return func(l *webLink) bool { return Fold(l.origin) == folded }, nil
 	case "path-suffix":
 		return func(l *webLink) bool { return strings.HasSuffix(l.path, v) }, nil
 	case "host-contains":
-		return func(l *webLink) bool { return strings.Contains(l.host, lower) }, nil
+		return func(l *webLink) bool { return strings.Contains(Fold(l.host), folded) }, nil
 	case "max-depth":
 		return func(l *webLink) bool { return len(l.segments) <= n }, nil
 	case "min-params":

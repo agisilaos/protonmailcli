@@ -52,3 +52,16 @@ func TestWebLinkSortedPage(t *testing.T) {
 		}
 	}
 }
+
+func TestWebLinkCaseFolding(t *testing.T) {
+	l := parseWebLink("https://ΟΣ.example/file.ΟΣ")
+	if l == nil || l.host != "οσ.example" || l.extension != "οσ" {
+		t.Fatal(l)
+	}
+	for _, spec := range []string{"host=ος.example", "domain=ος.example", "host-prefix=ος", "host-contains=ς.", "origin=https://ος.example", "extension-is=ος"} {
+		f, err := compileLink(spec)
+		if err != nil || !f(l) {
+			t.Errorf("%s failed: %v", spec, err)
+		}
+	}
+}

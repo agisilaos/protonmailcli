@@ -73,7 +73,7 @@ decode percent escapes and preserve plus signs.
 
 Use marker names alone or pass `name=value`. Quote arguments containing
 shell syntax or spaces. Values must be nonempty. Comparisons are exact
-unless indicated. Host, domain, origin and extension tests ignore case.
+unless indicated. Host, domain, origin and extension tests ignore case using Unicode simple folding after lowercasing.
 Domain includes the named host and dot-separated subdomains. Ports use
 80 for HTTP and 443 for HTTPS when omitted. Bounds are inclusive except
 for before and after. Integers are decimal from 0 to 2147483647 with
