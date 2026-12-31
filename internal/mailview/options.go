@@ -17,14 +17,15 @@ type Scope struct {
 func (s Scope) sender() bool { return !s.Local || !s.Drafts }
 
 type Options struct {
-	links                      linkOptions
-	excerpts                   excerptOptions
-	clusters                   clusterOptions
-	scope                      Scope
-	all, anyOf, excluded       []string
-	sort, view, fields, report string
-	top, minimum, maximum      int
-	groupOrder, groupFields    string
+	groupAll, groupAny, groupExclude []string
+	links                            linkOptions
+	excerpts                         excerptOptions
+	clusters                         clusterOptions
+	scope                            Scope
+	all, anyOf, excluded             []string
+	sort, view, fields, report       string
+	top, minimum, maximum            int
+	groupOrder, groupFields          string
 }
 
 func (s Scope) conditionHelp() string {
@@ -57,6 +58,9 @@ func Bind(fs *flag.FlagSet, s Scope) *Options {
 	add := func(key, usage string, dest *[]string) {
 		fs.Func(key, usage, func(v string) error { *dest = append(*dest, v); return nil })
 	}
+	add("group-match", "require all group tests before --top (repeat)\nkey, prefix, suffix, contains, regex use name=text\nmin, max, eq use name=FIELD:N, above, below, same use name=FIELD:FIELD", &o.groupAll)
+	add("group-any", "require at least one of these group tests (repeat)", &o.groupAny)
+	add("group-exclude", "remove groups matching any of these tests (repeat)", &o.groupExclude)
 	add("match", s.conditionHelp(), &o.all)
 	add("any", "require at least one of these --match conditions (repeat)", &o.anyOf)
 	add("exclude", "reject records matching any of these --match conditions (repeat)", &o.excluded)
@@ -64,7 +68,7 @@ func Bind(fs *flag.FlagSet, s Scope) *Options {
 	fs.StringVar(&o.report, "report", "", "summarize all matches instead of paging: "+strings.Join(s.reports(), ", "))
 	fs.IntVar(&o.top, "top", 0, "return the first N groups after ordering")
 	fs.IntVar(&o.maximum, "max-count", 0, "only groups with at most this many records")
-	fs.StringVar(&o.groupOrder, "group-order", "count", "order groups by count or a selected numeric group field (descending), or key (ascending)")
+	fs.StringVar(&o.groupOrder, "group-order", "count", "order by count or selected numeric field (descending), key (ascending), or asc:FIELD / desc:FIELD including selected first and last")
 	fs.StringVar(&o.groupFields, "group-fields", "", "additional comma-separated group totals and dates: "+strings.Join(groupColumns(), ", "))
 	fs.IntVar(&o.minimum, "min-count", 1, "only groups with at least this many records")
 	return o
@@ -72,6 +76,8 @@ func Bind(fs *flag.FlagSet, s Scope) *Options {
 
 // Plan is immutable after validation. A nil plan keeps the original response.
 type Plan struct {
+	groupAscending, groupDate            bool
+	groupFilters                         groupFilters
 	links                                *linkPlan
 	excerpts                             *excerptPlan
 	clusters                             *clusterPlan
@@ -90,7 +96,7 @@ func (o *Options) Compile(fs *flag.FlagSet) (*Plan, error) {
 	set := map[string]bool{}
 	fs.Visit(func(f *flag.Flag) { set[f.Name] = true })
 	s := o.scope
-	active := len(o.links) > 0 || len(o.excerpts) > 0 || set["cluster-by"] || set["cluster-match"] || set["keep"] || len(o.all)+len(o.anyOf)+len(o.excluded) > 0 || set["view"] || set["fields"] || set["sort"] || set["top"] || set["min-count"] || set["report"] || set["group-order"] || set["group-fields"] || set["max-count"]
+	active := o.hasGroupTests() || len(o.links) > 0 || len(o.excerpts) > 0 || set["cluster-by"] || set["cluster-match"] || set["keep"] || len(o.all)+len(o.anyOf)+len(o.excluded) > 0 || set["view"] || set["fields"] || set["sort"] || set["top"] || set["min-count"] || set["report"] || set["group-order"] || set["group-fields"] || set["max-count"]
 	if !active && !(s.Local && (set["limit"] || set["cursor"] || s.DraftList && set["query"])) {
 		return nil, nil
 	}
@@ -184,4 +190,8 @@ func (o *Options) Compile(fs *flag.FlagSet) (*Plan, error) {
 		}
 	}
 	return p, nil
+}
+
+func (o *Options) hasGroupTests() bool {
+	return len(o.groupAll)+len(o.groupAny)+len(o.groupExclude) > 0
 }

@@ -1,0 +1,35 @@
+{
+  "name": "mail_rollups",
+  "argv": [
+    "--json",
+    "search",
+    "messages",
+    "--report",
+    "task-status",
+    "--group-fields",
+    "urls,line-checked",
+    "--group-match",
+    "eq=urls:0"
+  ],
+  "expected": {
+    "exitCode": 0,
+    "stateUnchanged": true,
+    "stdoutJson": {
+      "ok": true,
+      "data": {
+        "source": "local",
+        "total": 1,
+        "report": "task-status",
+        "groups": [
+          {
+            "key": "none",
+            "count": 1,
+            "urls": 0,
+            "line-checked": 0
+          }
+        ]
+      }
+    },
+    "stderrEmpty": true
+  }
+}

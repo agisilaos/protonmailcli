@@ -1,7 +1,6 @@
 package mailview
 
 import (
-	"cmp"
 	"slices"
 	"strings"
 	"time"
@@ -15,7 +14,7 @@ func (s Scope) reports() []string {
 	if !s.Local {
 		names = append(names, "flag", "thread")
 	}
-	return append(names, strings.Fields(insightReports)...)
+	return append(names, strings.Fields(insightReports+" "+urlReports+" "+lineReports)...)
 }
 
 type group struct {
@@ -53,40 +52,31 @@ func (p *Plan) summarize(data map[string]any, records []*Record) {
 	}
 	counts := map[string]int{}
 	extras := map[string]groupTotals{}
+	body := compileBodyReport(p.report, p.groupFields)
 	values := make([]contribution, len(p.groupFields))
 	for _, m := range records {
-		seen := map[string]bool{}
+		clear(values)
 		m.measure(p.groupFields, values)
-		for _, key := range m.groupKeys(p.report) {
-			if key != "" && !seen[key] {
-				counts[key]++
-				if len(p.groupFields) > 0 {
-					if extras[key] == nil {
-						extras[key] = make(groupTotals, len(p.groupFields))
-					}
-					for i, name := range p.groupFields {
-						extras[key][i].add(name, values[i], m.Date, counts[key] == 1)
-					}
+		for key := range body.keys(m, values) {
+			counts[key]++
+			if len(p.groupFields) > 0 {
+				if extras[key] == nil {
+					extras[key] = make(groupTotals, len(p.groupFields))
 				}
-				seen[key] = true
+				for i, name := range p.groupFields {
+					extras[key][i].add(name, values[i], m.Date, counts[key] == 1)
+				}
 			}
 		}
 	}
 	groups := make([]group, 0, len(counts))
 	for k, n := range counts {
-		if n >= p.minimum && (p.maximum == 0 || n <= p.maximum) {
+		if n >= p.minimum && (p.maximum == 0 || n <= p.maximum) && p.groupFilters.accept(group{k, n}, extras[k]) {
 			groups = append(groups, group{k, n})
 		}
 	}
 	slices.SortFunc(groups, func(a, b group) int {
-		if len(p.groupFields) > 0 && p.groupRank >= 0 {
-			if diff := cmp.Compare(extras[b.Key][p.groupRank].number, extras[a.Key][p.groupRank].number); diff != 0 {
-				return diff
-			}
-		} else if !p.byKey && a.Count != b.Count {
-			return cmp.Compare(b.Count, a.Count)
-		}
-		return strings.Compare(a.Key, b.Key)
+		return p.compareGroups(a, b, extras)
 	})
 	if p.top > 0 && len(groups) > p.top {
 		groups = groups[:p.top]

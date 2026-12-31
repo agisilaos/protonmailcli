@@ -126,6 +126,8 @@ Body output can include private text, hidden HTML and quoted history.
 
 ## Reports
 
+See [group filters and body reports](mail-rollups.md) for link and task groupings, totals, column comparisons and date ordering.
+
 Use `--report` instead of sorting, paging, views or fields. JSON data
 contains `source`, Bridge `mailbox`, `total` and `report`. The `count` report
 stops there. The `summary` report adds `summary` with decoded `bytes`,
@@ -231,7 +233,7 @@ Use any of these grouping keys with `--report`.
   and 1024, 10240, 102400 decoded bytes for `size-band`.
 
 For any grouped report, apply `--min-count` and `--max-count` inclusively,
-then `--group-order count` (default) or `--group-order key` (ascending text,
+then group filters and `--group-order count` (default) or `--group-order key` (ascending text,
 including numeric keys) or a selected numeric group field (descending),
 then `--top`. Maximum must be at least minimum.
 Use positive decimal integers without leading zeros for `--limit`, `--top`,

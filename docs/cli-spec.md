@@ -375,6 +375,9 @@ search also supports `--query`, `--limit` and `--cursor`.
 
 [Mail inspection](mail-insights.md) includes text layout, calendar groups and
 ranking by a selected numeric `--group-fields` column.
+[Grouped reports](mail-rollups.md) support `--group-match`, `--group-any`
+and `--group-exclude` before ordering and `--top`, plus `asc:` and `desc:`
+ordering on selected fields, count and key.
 
 [Related mail](mail-clusters.md) adds `--cluster-by`, `--cluster-match`,
 `--keep` and cluster fields to searches and draft listings on both backends.

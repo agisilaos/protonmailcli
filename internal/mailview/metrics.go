@@ -81,6 +81,7 @@ var distinctKeys = map[string]func(*Record) string{
 func groupColumns() []string {
 	names := slices.Collect(maps.Keys(measures))
 	names = slices.AppendSeq(names, maps.Keys(distinctKeys))
+	names = append(names, bodyColumns()...)
 	names = append(names, "first", "last")
 	slices.Sort(names)
 	return names

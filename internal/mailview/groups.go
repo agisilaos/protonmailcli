@@ -10,7 +10,7 @@ import (
 
 func (p *Plan) configureGroups(o *Options, set map[string]bool) error {
 	p.groupRank = -1
-	if !set["max-count"] && !set["group-order"] && !set["group-fields"] {
+	if !o.hasGroupTests() && !set["max-count"] && !set["group-order"] && !set["group-fields"] {
 		return nil
 	}
 	if p.report == "" || p.report == "summary" || p.report == "count" {
@@ -20,7 +20,7 @@ func (p *Plan) configureGroups(o *Options, set map[string]bool) error {
 		return fmt.Errorf("--max-count must be at least --min-count")
 	}
 	p.maximum = o.maximum
-	p.byKey = o.groupOrder == "key"
+
 	if set["group-fields"] {
 		valid := groupColumns()
 		for key := range strings.SplitSeq(o.groupFields, ",") {
@@ -31,13 +31,22 @@ func (p *Plan) configureGroups(o *Options, set map[string]bool) error {
 			p.groupFields = append(p.groupFields, key)
 		}
 	}
-	if !p.byKey && o.groupOrder != "count" {
-		p.groupRank = slices.Index(p.groupFields, o.groupOrder)
-		if p.groupRank < 0 || o.groupOrder == "first" || o.groupOrder == "last" {
-			return fmt.Errorf("--group-order needs count, key or a selected numeric group field")
+	for _, set := range []struct {
+		name  string
+		specs []string
+		dest  *[]groupTest
+	}{
+		{"group-match", o.groupAll, &p.groupFilters.all}, {"group-any", o.groupAny, &p.groupFilters.anyOf}, {"group-exclude", o.groupExclude, &p.groupFilters.exclude},
+	} {
+		for _, spec := range set.specs {
+			test, err := p.groupTest(spec)
+			if err != nil {
+				return fmt.Errorf("--%s: %w", set.name, err)
+			}
+			*set.dest = append(*set.dest, test)
 		}
 	}
-	return nil
+	return p.configureGroupOrder(o.groupOrder)
 }
 
 func band(n int, limits ...int) string {
