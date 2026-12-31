@@ -17,7 +17,7 @@ func (s Scope) orders() []string {
 	if s.Local && s.Drafts {
 		keys = append(keys, "updated")
 	}
-	return keys
+	return append(keys, calendarNames(calendarOrders)...)
 }
 
 func first(list []string) string {
@@ -30,6 +30,22 @@ func first(list []string) string {
 // Cache computed keys before sorting to avoid rescanning long bodies.
 func (r *Record) prepareOrder(key string) {
 	r.sortText, r.sortNumber = "", 0
+	if isCalendar(key) {
+		if !r.Date.IsZero() {
+			c := r.civilTime
+			switch key {
+			case "cal-offset":
+				r.sortNumber = c.offset()
+			case "cal-date":
+				r.sortNumber = c.Year()*10000 + int(c.Month())*100 + c.Day()
+			case "cal-clock":
+				r.sortNumber = c.minute()*60 + c.Second()
+			default:
+				r.sortNumber = c.field(strings.TrimPrefix(key, "cal-")).(int)
+			}
+		}
+		return
+	}
 	switch key {
 	case "", "cluster", "date", "updated", "subject", "from", "to", "recipients", "bytes", "tags":
 		return
@@ -77,7 +93,7 @@ func (p *Plan) compare(a, b *Record) int {
 	case "tags":
 		order = cmp.Compare(a.tagCount, b.tagCount)
 	default:
-		if (p.order == "weekday" || p.order == "hour") && a.Date.IsZero() != b.Date.IsZero() {
+		if (p.order == "weekday" || p.order == "hour" || isCalendar(p.order)) && a.Date.IsZero() != b.Date.IsZero() {
 			if a.Date.IsZero() {
 				return 1
 			}
@@ -114,6 +130,16 @@ func (p *Plan) Run(records []Record, mailbox string) map[string]any {
 	for i := range records {
 		r := &records[i]
 		r.prepare(p.scope.Local)
+		if p.zone != nil {
+			r.civilTime = civil{r.Date.In(p.zone)}
+			r.dateSource = "Date"
+			if p.scope.Local {
+				r.dateSource = "sentAt"
+				if p.scope.Drafts {
+					r.dateSource = "createdAt"
+				}
+			}
+		}
 		matched := p.matches(r)
 		r.matchLines = nil // Release the filter index before scanning the next body.
 		if matched {
@@ -122,6 +148,9 @@ func (p *Plan) Run(records []Record, mailbox string) map[string]any {
 		}
 	}
 	data := map[string]any{"source": source}
+	if p.zone != nil {
+		data["calendarZone"] = p.zone.String()
+	}
 	if p.clusters != nil {
 		selected = p.clusterRows(selected, data)
 	}
@@ -161,7 +190,7 @@ func (p *Plan) Run(records []Record, mailbox string) map[string]any {
 }
 
 func (s Scope) views() []string {
-	keys := strings.Fields("ids envelope full domains addresses lines snippet flags metrics body excerpts links")
+	keys := strings.Fields("ids envelope full domains addresses lines snippet flags metrics body excerpts links calendar")
 	if !s.Local {
 		keys = append(keys, "thread")
 	}
@@ -170,6 +199,7 @@ func (s Scope) views() []string {
 
 func (s Scope) fields() []string {
 	fields := append(s.baseFields(), s.columns()...)
+	fields = append(fields, calendarFieldNames...)
 	if !s.Single {
 		fields = append(fields, s.clusterColumns()...)
 	}
@@ -217,6 +247,10 @@ func snippet(body string) string {
 func (p *Plan) project(r *Record) map[string]any {
 	row := map[string]any{"id": r.ID}
 	switch p.view {
+	case "calendar":
+		for _, key := range calendarFieldNames {
+			row[key] = r.calendarField(key)
+		}
 	case "links":
 		return p.links.project(r)
 	case "excerpts":
@@ -272,6 +306,9 @@ func list(v []string) []string {
 }
 
 func (r *Record) field(key string) any {
+	if isCalendar(key) {
+		return r.calendarField(key)
+	}
 	switch key {
 	case "id":
 		return r.ID

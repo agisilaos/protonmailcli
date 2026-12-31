@@ -10,6 +10,8 @@ import (
 // Record contains only the fields available on read commands. Date is the
 // decoded Date header, local send time or local draft creation time.
 type Record struct {
+	civilTime                        civil
+	dateSource                       string
 	cluster                          *cluster
 	ToUnparsed                       bool `json:"-"`
 	tagCount                         int

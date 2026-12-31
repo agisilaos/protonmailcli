@@ -1,8 +1,10 @@
 Usage of draft get:
+  -calendar-zone value
+    	time zone for cal- options or --view calendar (default UTC, e.g. Europe/Athens)
   -draft-id string
     	draft id
   -fields string
-    	return only comma-separated fields: id, date, to, subject, tags, body, from, uid, flags, message-id, in-reply-to, references, topic, subject-length, snippet, first-line, last-line, words, lines, bytes, characters, longest-line, blank-lines, quoted-lines, distinct-to, to-domains, domain-count, tag-count, date-day, date-hour, weekday, iso-week, quarter, unix, sender-local, sender-name, sender-domain, bullet-lines, first-token, first-unquoted, last-token, last-unquoted, longest-word, minute-of-day, paragraphs, plus-labels, prefix-chain, question-lines, quote-depth, signature-line, subject-words, to-locals, topic-label, topic-length, topic-rest, unique-tags, week-start
+    	return only comma-separated fields: id, date, to, subject, tags, body, from, uid, flags, message-id, in-reply-to, references, topic, subject-length, snippet, first-line, last-line, words, lines, bytes, characters, longest-line, blank-lines, quoted-lines, distinct-to, to-domains, domain-count, tag-count, date-day, date-hour, weekday, iso-week, quarter, unix, sender-local, sender-name, sender-domain, bullet-lines, first-token, first-unquoted, last-token, last-unquoted, longest-word, minute-of-day, paragraphs, plus-labels, prefix-chain, question-lines, quote-depth, signature-line, subject-words, to-locals, topic-label, topic-length, topic-rest, unique-tags, week-start, cal-date, cal-clock, cal-offset, cal-dst, cal-zone, cal-source, cal-year, cal-month, cal-day, cal-weekday, cal-iso-day, cal-iso-year, cal-iso-week, cal-ordinal, cal-quarter, cal-half, cal-hour, cal-minute, cal-minute-of-day, cal-minute-of-week, cal-week-start, cal-week-end, cal-month-start, cal-month-end, cal-quarter-start, cal-quarter-end, cal-days-in-month, cal-days-left, cal-days-left-year, cal-week-of-month, cal-weekday-index, cal-weekend, cal-leap-year, cal-utc-shift, cal-daypart
   -line-after value
     	include up to 100 lines after each hit
   -line-any value
@@ -48,7 +50,7 @@ Usage of draft get:
   -link-unique value
     	retain the first match per url, host, origin or base
   -view string
-    	return a named view: ids, envelope, full, domains, addresses, lines, snippet, flags, metrics, body, excerpts, links, thread
+    	return a named view: ids, envelope, full, domains, addresses, lines, snippet, flags, metrics, body, excerpts, links, calendar, thread
 
 Copy the full --draft-id from draft list, including any mailbox prefix.
 In Bash, set BRIDGE_CONFIG and BRIDGE_STATE to absolute paths, BRIDGE_PROFILE to the profile

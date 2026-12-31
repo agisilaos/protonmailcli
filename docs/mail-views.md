@@ -24,6 +24,9 @@ The CLI applies the inclusive `--since-id` bound and decoded conditions
 before counting, reporting or paging. Matching and reading never mark mail
 as read. Local mode uses the selected state file and needs no Bridge.
 
+[Calendar options](mail-calendar.md) add `--view calendar` and `cal-` fields,
+conditions, reports and sort keys in a chosen `--calendar-zone` (default UTC).
+
 See [Inspect and rank mail](mail-insights.md) for additional conditions,
 fields, groups and metrics, including ranking groups by a numeric field.
 

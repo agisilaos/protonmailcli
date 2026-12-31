@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 )
 
 // Scope determines which data actually exists on this backend and command.
@@ -17,6 +18,7 @@ type Scope struct {
 func (s Scope) sender() bool { return !s.Local || !s.Drafts }
 
 type Options struct {
+	zones                            []string
 	groupAll, groupAny, groupExclude []string
 	links                            linkOptions
 	excerpts                         excerptOptions
@@ -31,13 +33,13 @@ type Options struct {
 func (s Scope) conditionHelp() string {
 	var names, values []string
 	for _, key := range s.keys() {
-		if switches[key] != nil || layoutTests[key] != nil {
+		if switches[key] != nil || layoutTests[key] != nil || calendarFlag(key) {
 			names = append(names, key)
 		} else {
 			values = append(values, key)
 		}
 	}
-	return "require all repeated conditions on decoded mail before paging (To only, UTC dates)" +
+	return "require all repeated conditions on decoded mail before paging (To only, UTC dates except cal- tests)" +
 		"\nUse a name alone: " + strings.Join(names, ", ") +
 		"\nUse name=value: " + strings.Join(values, ", ") +
 		"\nTry --match 'subject=invoice' --sort=-date --view snippet"
@@ -45,6 +47,7 @@ func (s Scope) conditionHelp() string {
 
 func Bind(fs *flag.FlagSet, s Scope) *Options {
 	o := &Options{scope: s, excerpts: bindExcerpts(fs), links: bindLinks(fs)}
+	fs.Func("calendar-zone", "time zone for cal- options or --view calendar (default UTC, e.g. Europe/Athens)", func(v string) error { o.zones = append(o.zones, v); return nil })
 	fs.StringVar(&o.view, "view", "", "return a named view: "+strings.Join(s.views(), ", "))
 	fs.StringVar(&o.fields, "fields", "", "return only comma-separated fields: "+strings.Join(s.fields(), ", "))
 	if s.Single {
@@ -76,6 +79,7 @@ func Bind(fs *flag.FlagSet, s Scope) *Options {
 
 // Plan is immutable after validation. A nil plan keeps the original response.
 type Plan struct {
+	zone                                 *time.Location
 	groupAscending, groupDate            bool
 	groupFilters                         groupFilters
 	links                                *linkPlan
@@ -96,7 +100,7 @@ func (o *Options) Compile(fs *flag.FlagSet) (*Plan, error) {
 	set := map[string]bool{}
 	fs.Visit(func(f *flag.Flag) { set[f.Name] = true })
 	s := o.scope
-	active := o.hasGroupTests() || len(o.links) > 0 || len(o.excerpts) > 0 || set["cluster-by"] || set["cluster-match"] || set["keep"] || len(o.all)+len(o.anyOf)+len(o.excluded) > 0 || set["view"] || set["fields"] || set["sort"] || set["top"] || set["min-count"] || set["report"] || set["group-order"] || set["group-fields"] || set["max-count"]
+	active := set["calendar-zone"] || o.hasGroupTests() || len(o.links) > 0 || len(o.excerpts) > 0 || set["cluster-by"] || set["cluster-match"] || set["keep"] || len(o.all)+len(o.anyOf)+len(o.excluded) > 0 || set["view"] || set["fields"] || set["sort"] || set["top"] || set["min-count"] || set["report"] || set["group-order"] || set["group-fields"] || set["max-count"]
 	if !active && !(s.Local && (set["limit"] || set["cursor"] || s.DraftList && set["query"])) {
 		return nil, nil
 	}
@@ -188,6 +192,9 @@ func (o *Options) Compile(fs *flag.FlagSet) (*Plan, error) {
 			}
 			*group.target = append(*group.target, f)
 		}
+	}
+	if err := p.configureCalendar(o); err != nil {
+		return nil, err
 	}
 	return p, nil
 }

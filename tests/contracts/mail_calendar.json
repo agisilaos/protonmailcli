@@ -1,0 +1,34 @@
+{
+  "name": "mail_calendar",
+  "argv": [
+    "--json",
+    "search",
+    "messages",
+    "--calendar-zone",
+    "Europe/Athens",
+    "--fields",
+    "id,cal-source,cal-zone"
+  ],
+  "expected": {
+    "exitCode": 0,
+    "stateUnchanged": true,
+    "stdoutJson": {
+      "ok": true,
+      "data": {
+        "source": "local",
+        "total": 1,
+        "count": 1,
+        "calendarZone": "Europe/Athens",
+        "view": "fields",
+        "rows": [
+          {
+            "id": "m_123",
+            "cal-source": "sentAt",
+            "cal-zone": "Europe/Athens"
+          }
+        ]
+      }
+    },
+    "stderrEmpty": true
+  }
+}

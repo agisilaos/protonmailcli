@@ -14,6 +14,7 @@ func (s Scope) reports() []string {
 	if !s.Local {
 		names = append(names, "flag", "thread")
 	}
+	names = append(names, calendarNames(calendarReports)...)
 	return append(names, strings.Fields(insightReports+" "+urlReports+" "+lineReports)...)
 }
 
@@ -93,6 +94,12 @@ func (p *Plan) summarize(data map[string]any, records []*Record) {
 }
 
 func (r *Record) groupKeys(report string) []string {
+	if isCalendar(report) {
+		if r.Date.IsZero() {
+			return nil
+		}
+		return []string{r.civilTime.group(strings.TrimPrefix(report, "cal-"))}
+	}
 	var keys []string
 	switch report {
 	case "tag-root", "tag-leaf":

@@ -45,6 +45,7 @@ func (s Scope) keys() []string {
 		names = append(names, "draft-id")
 	}
 	names = append(names, s.analysisKeys()...)
+	names = append(names, calendarNames(calendarFlags+" "+calendarValues)...)
 	for key := range layoutTests {
 		names = append(names, key)
 	}
@@ -106,6 +107,9 @@ func (s Scope) compile(input string) (predicate, error) {
 	key, value, provided := strings.Cut(input, "=")
 	if !slices.Contains(s.keys(), key) {
 		return nil, fmt.Errorf("unknown or unavailable condition %q", key)
+	}
+	if isCalendar(key) {
+		return calendarPredicate(key, value, provided)
 	}
 	test := switches[key]
 	if test == nil {

@@ -382,6 +382,9 @@ ordering on selected fields, count and key.
 [Related mail](mail-clusters.md) adds `--cluster-by`, `--cluster-match`,
 `--keep` and cluster fields to searches and draft listings on both backends.
 
+[Calendar options](mail-calendar.md) add `--view calendar` and `cal-` fields,
+conditions, reports and sort keys in a chosen `--calendar-zone` (default UTC).
+
 [Link inspection](mail-links.md) adds `--view links` on message and draft reads and `--match has-url=TEST` on searches and draft lists.
 
 [Body excerpts](mail-excerpts.md) support `--match has-line=TEST` on searches
