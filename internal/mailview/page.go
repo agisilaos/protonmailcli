@@ -10,7 +10,7 @@ import (
 )
 
 func (s Scope) orders() []string {
-	keys := strings.Fields("date subject to recipients bytes tags topic subject-length words lines characters longest-line blank-lines quoted-lines distinct-to domain-count weekday hour first-line")
+	keys := strings.Fields("date subject to recipients bytes tags topic subject-length words lines characters longest-line blank-lines quoted-lines distinct-to domain-count weekday hour first-line cluster")
 	if s.sender() {
 		keys = append(keys, "from", "sender-name", "sender-domain")
 	}
@@ -31,7 +31,7 @@ func first(list []string) string {
 func (r *Record) prepareOrder(key string) {
 	r.sortText, r.sortNumber = "", 0
 	switch key {
-	case "", "date", "updated", "subject", "from", "to", "recipients", "bytes", "tags":
+	case "", "cluster", "date", "updated", "subject", "from", "to", "recipients", "bytes", "tags":
 		return
 	case "weekday":
 		r.sortNumber = (int(r.Date.UTC().Weekday()) + 6) % 7
@@ -50,6 +50,8 @@ func (r *Record) prepareOrder(key string) {
 func (p *Plan) compare(a, b *Record) int {
 	order := 0
 	switch p.order {
+	case "cluster":
+		order = cmp.Or(p.tie(a.cluster.anchor, b.cluster.anchor), cmp.Compare(a.cluster.ordinal, b.cluster.ordinal))
 	case "date", "updated":
 		x, y := a.Date, b.Date
 		if p.order == "updated" {
@@ -89,6 +91,10 @@ func (p *Plan) compare(a, b *Record) int {
 		}
 		return order
 	}
+	return p.tie(a, b)
+}
+
+func (p *Plan) tie(a, b *Record) int {
 	if p.scope.Local {
 		return strings.Compare(a.ID, b.ID)
 	}
@@ -113,8 +119,12 @@ func (p *Plan) Run(records []Record, mailbox string) map[string]any {
 			selected = append(selected, r)
 		}
 	}
+	data := map[string]any{"source": source}
+	if p.clusters != nil {
+		selected = p.clusterRows(selected, data)
+	}
 	total := len(selected)
-	data := map[string]any{"source": source, "total": total}
+	data["total"] = total
 	if mailbox != "" {
 		data["mailbox"] = mailbox
 	}
@@ -156,7 +166,13 @@ func (s Scope) views() []string {
 	return keys
 }
 
-func (s Scope) fields() []string { return append(s.baseFields(), s.columns()...) }
+func (s Scope) fields() []string {
+	fields := append(s.baseFields(), s.columns()...)
+	if !s.Single {
+		fields = append(fields, s.clusterColumns()...)
+	}
+	return fields
+}
 func (s Scope) baseFields() []string {
 	fields := strings.Fields("id date to subject tags body")
 	if s.sender() {
@@ -281,6 +297,9 @@ func (r *Record) field(key string) any {
 		return r.InReplyTo
 	case "references":
 		return r.References
+	}
+	if field := clusterColumns[key]; field != nil {
+		return field(r.cluster)
 	}
 	return r.derived(key)
 }

@@ -376,6 +376,9 @@ search also supports `--query`, `--limit` and `--cursor`.
 [Mail inspection](mail-insights.md) includes text layout, calendar groups and
 ranking by a selected numeric `--group-fields` column.
 
+[Related mail](mail-clusters.md) adds `--cluster-by`, `--cluster-match`,
+`--keep` and cluster fields to searches and draft listings on both backends.
+
 The following options apply to Bridge.
 See [validation order and pagination](imap-behavior.md#search-validation-order).
 

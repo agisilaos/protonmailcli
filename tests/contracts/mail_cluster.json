@@ -1,0 +1,21 @@
+{
+  "name": "mail_cluster",
+  "argv": ["--json", "search", "messages", "--cluster-by", "topic", "--keep", "newest", "--fields", "id,cluster-count"],
+  "expected": {
+    "exitCode": 0,
+    "stateUnchanged": true,
+    "stdoutJson": {
+      "ok": true,
+      "data": {
+        "source": "local",
+        "total": 1,
+        "clustered": 1,
+        "unclustered": 0,
+        "count": 1,
+        "view": "fields",
+        "rows": [{"id":"m_123","cluster-count":1}]
+      }
+    },
+    "stderrEmpty": true
+  }
+}

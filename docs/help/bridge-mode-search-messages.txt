@@ -5,12 +5,16 @@ Usage of search:
     	require at least one of these --match conditions (repeat)
   -before string
     	before this day (exclusive, YYYY-MM-DD or RFC3339)
+  -cluster-by value
+    	group matching rows before paging or reporting, skipping missing keys: audience, audience-day, body, content, day, domain-topic, domains, folded-subject, hour, month, quarter, sender, sender-body, sender-day, sender-domain, sender-topic, subject, subject-audience, tags, topic, topic-audience, topic-day, topic-label, topic-month, topic-rest, topic-week, trimmed-body, week, weekday, year
+  -cluster-match value
+    	require a property of the whole cluster (repeat for AND): changed-audience, duplicate-body, duplicate-content, has-forward, has-link, has-original, has-question, has-quote, has-reply, latest-question, latest-reply, latest-untagged, mixed-tags, multi-day, multi-month, multiple-domains, multiple-senders, repeated, same-day, shared-audience, shared-sender, singleton, tag-changes, varied-bodies, varied-subjects
   -cursor string
     	nextCursor from the same search criteria
   -exclude value
     	reject records matching any of these --match conditions (repeat)
   -fields string
-    	return only comma-separated fields: id, date, to, subject, tags, body, from, uid, flags, message-id, in-reply-to, references, topic, subject-length, snippet, first-line, last-line, words, lines, bytes, characters, longest-line, blank-lines, quoted-lines, distinct-to, to-domains, domain-count, tag-count, date-day, date-hour, weekday, iso-week, quarter, unix, sender-local, sender-name, sender-domain, bullet-lines, first-token, first-unquoted, last-token, last-unquoted, longest-word, minute-of-day, paragraphs, plus-labels, prefix-chain, question-lines, quote-depth, signature-line, subject-words, to-locals, topic-label, topic-length, topic-rest, unique-tags, week-start
+    	return only comma-separated fields: id, date, to, subject, tags, body, from, uid, flags, message-id, in-reply-to, references, topic, subject-length, snippet, first-line, last-line, words, lines, bytes, characters, longest-line, blank-lines, quoted-lines, distinct-to, to-domains, domain-count, tag-count, date-day, date-hour, weekday, iso-week, quarter, unix, sender-local, sender-name, sender-domain, bullet-lines, first-token, first-unquoted, last-token, last-unquoted, longest-word, minute-of-day, paragraphs, plus-labels, prefix-chain, question-lines, quote-depth, signature-line, subject-words, to-locals, topic-label, topic-length, topic-rest, unique-tags, week-start, cluster-audiences, cluster-bodies, cluster-bytes, cluster-count, cluster-days, cluster-first, cluster-first-id, cluster-forwards, cluster-id, cluster-last, cluster-last-id, cluster-links, cluster-months, cluster-questions, cluster-quoted, cluster-recipient-domains, cluster-recipients, cluster-replies, cluster-sender-domains, cluster-senders, cluster-subjects, cluster-tags, cluster-topics, cluster-untagged, cluster-words
   -from string
     	from filter
   -group-fields string
@@ -19,6 +23,8 @@ Usage of search:
     	order groups by count or a selected numeric group field (descending), or key (ascending) (default "count")
   -has-tag string
     	imap keyword/tag
+  -keep value
+    	retain one eligible row per cluster (default all rows): fewest-recipients, fewest-words, first-original, largest, latest-forward, latest-link, latest-question, latest-reply, latest-text, latest-untagged, least-quoted, most-domains, most-lines, most-questions, most-recipients, most-tags, most-words, newest, oldest, smallest
   -limit int
     	page size up to 500 (Bridge still fetches all matches) (default 50)
   -mailbox string
@@ -39,7 +45,7 @@ Usage of search:
   -since-id string
     	minimum UID (inclusive)
   -sort string
-    	sort before paging, prefix with - for descending: date, subject, to, recipients, bytes, tags, topic, subject-length, words, lines, characters, longest-line, blank-lines, quoted-lines, distinct-to, domain-count, weekday, hour, first-line, from, sender-name, sender-domain
+    	sort before paging, prefix with - for descending: date, subject, to, recipients, bytes, tags, topic, subject-length, words, lines, characters, longest-line, blank-lines, quoted-lines, distinct-to, domain-count, weekday, hour, first-line, cluster, from, sender-name, sender-domain
   -subject string
     	subject filter
   -to string

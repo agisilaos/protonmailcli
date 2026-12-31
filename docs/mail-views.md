@@ -27,6 +27,9 @@ as read. Local mode uses the selected state file and needs no Bridge.
 See [Inspect and rank mail](mail-insights.md) for additional conditions,
 fields, groups and metrics, including ranking groups by a numeric field.
 
+Use [related mail](mail-clusters.md) to compare matching rows and select
+one representative per group before sorting, paging or reporting.
+
 ## Combine conditions
 
 Repeat `--match` for requirements that must all hold. Repeat `--any` to

@@ -10,6 +10,7 @@ import (
 // Record contains only the fields available on read commands. Date is the
 // decoded Date header, local send time or local draft creation time.
 type Record struct {
+	cluster                          *cluster
 	ToUnparsed                       bool `json:"-"`
 	tagCount                         int
 	statsCache                       *bodyStats
@@ -30,6 +31,7 @@ type Record struct {
 func (r *Record) prepare(local bool) {
 	// Group reports skip empty keys. Match that convention for counts
 	// without removing any raw tag from a projected record.
+	r.cluster = nil
 	r.tagCount = 0
 	r.statsCache = nil
 	r.layoutCache = nil

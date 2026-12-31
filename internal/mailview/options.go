@@ -17,6 +17,7 @@ type Scope struct {
 func (s Scope) sender() bool { return !s.Local || !s.Drafts }
 
 type Options struct {
+	clusters                   clusterOptions
 	scope                      Scope
 	all, anyOf, excluded       []string
 	sort, view, fields, report string
@@ -46,6 +47,7 @@ func Bind(fs *flag.FlagSet, s Scope) *Options {
 	if s.Single {
 		return o
 	}
+	o.bindClusters(fs)
 	if s.Local {
 		fs.Int("limit", 0, "page size (1–500, omit for all local matches)")
 		fs.String("cursor", "", "result offset with the same filters and order")
@@ -68,6 +70,7 @@ func Bind(fs *flag.FlagSet, s Scope) *Options {
 
 // Plan is immutable after validation. A nil plan keeps the original response.
 type Plan struct {
+	clusters                             *clusterPlan
 	scope                                Scope
 	all, anyOf, excluded                 []predicate
 	order, view, report                  string
@@ -83,7 +86,7 @@ func (o *Options) Compile(fs *flag.FlagSet) (*Plan, error) {
 	set := map[string]bool{}
 	fs.Visit(func(f *flag.Flag) { set[f.Name] = true })
 	s := o.scope
-	active := len(o.all)+len(o.anyOf)+len(o.excluded) > 0 || set["view"] || set["fields"] || set["sort"] || set["top"] || set["min-count"] || set["report"] || set["group-order"] || set["group-fields"] || set["max-count"]
+	active := set["cluster-by"] || set["cluster-match"] || set["keep"] || len(o.all)+len(o.anyOf)+len(o.excluded) > 0 || set["view"] || set["fields"] || set["sort"] || set["top"] || set["min-count"] || set["report"] || set["group-order"] || set["group-fields"] || set["max-count"]
 	if !active && !(s.Local && (set["limit"] || set["cursor"] || s.DraftList && set["query"])) {
 		return nil, nil
 	}
@@ -133,6 +136,9 @@ func (o *Options) Compile(fs *flag.FlagSet) (*Plan, error) {
 			}
 			p.fields = append(p.fields, key)
 		}
+	}
+	if err := p.configureClusters(o.clusters); err != nil {
+		return nil, err
 	}
 	if !s.Local {
 		p.limit = 50

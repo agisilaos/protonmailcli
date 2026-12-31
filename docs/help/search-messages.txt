@@ -1,16 +1,22 @@
 Usage of search:
   -any value
     	require at least one of these --match conditions (repeat)
+  -cluster-by value
+    	group matching rows before paging or reporting, skipping missing keys: audience, audience-day, body, content, day, domain-topic, domains, folded-subject, hour, month, quarter, sender, sender-body, sender-day, sender-domain, sender-topic, subject, subject-audience, tags, topic, topic-audience, topic-day, topic-label, topic-month, topic-rest, topic-week, trimmed-body, week, weekday, year
+  -cluster-match value
+    	require a property of the whole cluster (repeat for AND): changed-audience, duplicate-body, duplicate-content, has-forward, has-link, has-original, has-question, has-quote, has-reply, latest-question, latest-reply, latest-untagged, mixed-tags, multi-day, multi-month, multiple-domains, multiple-senders, repeated, same-day, shared-audience, shared-sender, singleton, tag-changes, varied-bodies, varied-subjects
   -cursor string
     	result offset with the same filters and order
   -exclude value
     	reject records matching any of these --match conditions (repeat)
   -fields string
-    	return only comma-separated fields: id, date, to, subject, tags, body, from, draft-id, topic, subject-length, snippet, first-line, last-line, words, lines, bytes, characters, longest-line, blank-lines, quoted-lines, distinct-to, to-domains, domain-count, tag-count, date-day, date-hour, weekday, iso-week, quarter, unix, sender-local, sender-name, sender-domain, bullet-lines, first-token, first-unquoted, last-token, last-unquoted, longest-word, minute-of-day, paragraphs, plus-labels, prefix-chain, question-lines, quote-depth, signature-line, subject-words, to-locals, topic-label, topic-length, topic-rest, unique-tags, week-start
+    	return only comma-separated fields: id, date, to, subject, tags, body, from, draft-id, topic, subject-length, snippet, first-line, last-line, words, lines, bytes, characters, longest-line, blank-lines, quoted-lines, distinct-to, to-domains, domain-count, tag-count, date-day, date-hour, weekday, iso-week, quarter, unix, sender-local, sender-name, sender-domain, bullet-lines, first-token, first-unquoted, last-token, last-unquoted, longest-word, minute-of-day, paragraphs, plus-labels, prefix-chain, question-lines, quote-depth, signature-line, subject-words, to-locals, topic-label, topic-length, topic-rest, unique-tags, week-start, cluster-audiences, cluster-bodies, cluster-bytes, cluster-count, cluster-days, cluster-first, cluster-first-id, cluster-forwards, cluster-id, cluster-last, cluster-last-id, cluster-links, cluster-months, cluster-questions, cluster-quoted, cluster-recipient-domains, cluster-recipients, cluster-replies, cluster-sender-domains, cluster-senders, cluster-subjects, cluster-tags, cluster-topics, cluster-untagged, cluster-words
   -group-fields string
     	additional comma-separated group totals and dates: active-days, active-months, blank-lines, bullet-lines, bytes, characters, first, forwards, last, lines, max-bytes, max-domains, max-line-length, max-lines, max-quote-depth, max-recipients, max-subject-length, max-tags, max-words, min-bytes, missing-body, missing-subject, missing-to, multi-domain, new-text-lines, non-ascii-subjects, paragraphs, plus-addressed, question-lines, quoted-lines, recipient-domains, recipient-repeats, recipients, replies, subject-characters, subject-words, tag-uses, topics, undated, untagged, weekend, with-code, with-links, with-lists, with-questions, with-quotes, with-signatures, words
   -group-order string
     	order groups by count or a selected numeric group field (descending), or key (ascending) (default "count")
+  -keep value
+    	retain one eligible row per cluster (default all rows): fewest-recipients, fewest-words, first-original, largest, latest-forward, latest-link, latest-question, latest-reply, latest-text, latest-untagged, least-quoted, most-domains, most-lines, most-questions, most-recipients, most-tags, most-words, newest, oldest, smallest
   -limit int
     	page size (1–500, omit for all local matches)
   -match value
@@ -27,7 +33,7 @@ Usage of search:
   -report string
     	summarize all matches instead of paging: count, summary, to, to-domain, tag, subject, day, month, weekday, hour, topic, subject-kind, subject-length-band, word-band, size-band, line-band, quote-status, recipient-count, domain-count, tag-count, tag-status, recipient-local, year, quarter, iso-week, month-day, day-kind, weekday-hour, contacts, from, from-domain, route, sender-name, sender-local, topic-label, topic-rest, prefix-path, topic-words, tag-root, tag-leaf, plus-label, first-to-domain, audience, duplicate-status, line-endings, quote-layout, signature-status, question-source, body-charset, week-start, half-year, month-of-year, month-week, hour-block
   -sort string
-    	sort before paging, prefix with - for descending: date, subject, to, recipients, bytes, tags, topic, subject-length, words, lines, characters, longest-line, blank-lines, quoted-lines, distinct-to, domain-count, weekday, hour, first-line, from, sender-name, sender-domain
+    	sort before paging, prefix with - for descending: date, subject, to, recipients, bytes, tags, topic, subject-length, words, lines, characters, longest-line, blank-lines, quoted-lines, distinct-to, domain-count, weekday, hour, first-line, cluster, from, sender-name, sender-domain
   -top int
     	return the first N groups after ordering
   -view string
